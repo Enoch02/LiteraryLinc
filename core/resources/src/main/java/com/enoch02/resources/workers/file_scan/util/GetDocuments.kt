@@ -59,6 +59,16 @@ internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean 
 private fun DocumentFile.isSupportedDocument(): Boolean =
     isSupportedDocument(type, name)
 
+internal fun isAutoTrackable(mimeType: String?, fileName: String?): Boolean {
+    val cbzMimeTypes = setOf("application/x-cbz", "application/vnd.comicbook+zip")
+    val extension = fileName
+        ?.substringAfterLast('.', missingDelimiterValue = "")
+        ?.lowercase()
+        ?: ""
+
+    return mimeType !in cbzMimeTypes && extension != "cbz"
+}
+
 /**
  * Get files from specified app directory
  *
@@ -88,6 +98,23 @@ suspend fun addDocumentsToDb(
         return
     }
     val semaphore = Semaphore(permits = 10)
+    addDocumentsToDb(context, documentFile, scanned, dao, semaphore)
+}
+
+private suspend fun addDocumentsToDb(
+    context: Context,
+    documentFile: DocumentFile,
+    scanned: List<Uri?>,
+    dao: DocumentDao,
+    semaphore: Semaphore
+) {
+    currentCoroutineContext().ensureActive()
+
+    if (!documentFile.isDirectory) return
+
+    val files = documentFile
+        .listFiles()
+        .filterNot { df -> scanned.contains(df.uri) && df.exists() }
 
     coroutineScope {
         for (file in files) {
@@ -121,13 +148,13 @@ suspend fun addDocumentsToDb(
                                     ?.substringAfterLast('.', missingDelimiterValue = "")
                                     ?.uppercase()
                                     .orEmpty(),
-                                autoTrackable = file.type != "application/vnd.comicbook+zip"
+                                autoTrackable = isAutoTrackable(file.type, file.name)
                             )
                         )
                     }
                 }
             } else if (file.isDirectory) {
-                addDocumentsToDb(context, file.uri, scanned, dao)
+                addDocumentsToDb(context, file, scanned, dao, semaphore)
             }
         }
     }
