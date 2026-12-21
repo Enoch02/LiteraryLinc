@@ -32,7 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -47,19 +47,25 @@ fun StatsScreen(
     snackbarHostState: SnackbarHostState,
     onSaveProgressData: (goal: Int, progress: Int) -> Unit
 ) {
-    val context = LocalContext.current
     val currentStreak by viewModel.currentReadingStreak.collectAsState(0)
     val longestStreak by viewModel.longestReadingStreak.collectAsState(0)
 
-    val formattedStreakMessage = remember(currentStreak) {
-        viewModel.formatCurrentStreakMessage(currentStreak)
+    val formattedStreakMessage = if (currentStreak == 0) {
+        stringResource(LLString.startReadingToBuildStreak)
+    } else {
+        val streakDays = pluralStringResource(com.enoch02.resources.R.plurals.streak_days, currentStreak, currentStreak)
+        stringResource(LLString.readingStreak, if (currentStreak > 7) "🔥$streakDays" else streakDays)
     }
-    val formattedLongestStreakMessage = remember(longestStreak) {
-        viewModel.formatLongestStreakMessage(longestStreak)
+    val formattedLongestStreakMessage = if (longestStreak == 0) {
+        stringResource(LLString.none)
+    } else {
+        pluralStringResource(com.enoch02.resources.R.plurals.streak_days, longestStreak, longestStreak)
     }
 
     val readingGoal by viewModel.readingGoal.collectAsState(0)
     val readingProgress by viewModel.readingProgress.collectAsState(0)
+    val readingGoalAchievedMessage = stringResource(LLString.readingGoalAchieved)
+    val setGoalActionLabel = stringResource(LLString.setGoalActionLabel)
     var showGoalEditDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -69,8 +75,8 @@ fun StatsScreen(
     LaunchedEffect(readingGoal, readingProgress) {
         if (readingGoal > 0 && readingProgress == readingGoal) {
             val result = snackbarHostState.showSnackbar(
-                message = context.getString(LLString.readingGoalAchieved),
-                actionLabel = context.getString(LLString.setGoalActionLabel),
+                message = readingGoalAchievedMessage,
+                actionLabel = setGoalActionLabel,
                 duration = SnackbarDuration.Short
             )
 
@@ -148,7 +154,7 @@ fun StatsScreen(
 
                 item {
                     QuickStatCard(
-                        title = "Reading",
+                        title = stringResource(LLString.reading),
                         value = stringResource(
                             LLString.currentlyReading,
                             viewModel.currentlyReadingCount
@@ -159,7 +165,7 @@ fun StatsScreen(
 
                 item {
                     QuickStatCard(
-                        title = "Longest Streak",
+                        title = stringResource(LLString.longestStreak),
                         value = formattedLongestStreakMessage,
                         icon = Icons.Rounded.CalendarMonth
                     )

@@ -44,42 +44,6 @@ class StatsViewModel @Inject constructor(
         getStreak()
     }
 
-    fun formatCurrentStreakMessage(value: Int): String {
-        if (value == 0) {
-            return "Start Reading to build a streak!"
-        }
-
-        return buildString {
-            if (value > 7) {
-                append("🔥")
-            }
-
-            append("Reading Streak: $value")
-            if (value == 1) {
-                append(" day")
-            } else {
-                append(" days")
-            }
-        }
-    }
-
-    fun formatLongestStreakMessage(value: Int): String {
-        if (value == 0) {
-            return "None"
-        }
-
-        return buildString {
-            append(value)
-
-            if (value == 1) {
-                append(" day")
-
-            } else {
-                append(" days")
-            }
-        }
-    }
-
     private fun collectOtherStats() {
         viewModelScope.launch(Dispatchers.IO) {
             booksFlow.collect { books ->

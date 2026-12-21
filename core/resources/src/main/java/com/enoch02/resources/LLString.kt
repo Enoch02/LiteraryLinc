@@ -174,4 +174,9 @@ object LLString {
     val readingGoalAchieved = R.string.goal_achieved
     val setGoalActionLabel = R.string.set_new_goal_action_label
     val editReadingGoalDialogWarning = R.string.edit_reading_goal_warning
+    val reading = R.string.reading
+    val longestStreak = R.string.longest_streak
+    val startReadingToBuildStreak = R.string.start_reading_to_build_streak
+    val readingStreak = R.string.reading_streak
+    val none = R.string.none
 }

@@ -188,4 +188,14 @@
     <string name="set_new_goal_action_label">Set New Goal</string>
     <string name="edit_reading_goal_warning">Your progress can\'t be greater than the goal!🤨</string>
     <string name="average_rating">Average Rating</string>
+    <string name="reading">Reading</string>
+    <string name="longest_streak">Longest Streak</string>
+    <string name="start_reading_to_build_streak">Start Reading to build a streak!</string>
+    <string name="reading_streak">Reading Streak: %1$s</string>
+    <string name="none">None</string>
+
+    <plurals name="streak_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
 </resources>
