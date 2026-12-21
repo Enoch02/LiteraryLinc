@@ -15,6 +15,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import javax.inject.Provider
 import javax.inject.Singleton
 
 @Module
@@ -42,10 +43,10 @@ class WorkerModule {
 
     @Provides
     fun providesWorkerFactory(
-        bookDao: BookDao,
-        documentDao: DocumentDao,
-        bookCoverRepository: BookCoverRepository,
-        csvManager: CSVManager
+        bookDao: Provider<BookDao>,
+        documentDao: Provider<DocumentDao>,
+        bookCoverRepository: Provider<BookCoverRepository>,
+        csvManager: Provider<CSVManager>
     ) =
         WorkerFactory(bookDao, documentDao, bookCoverRepository, csvManager)
 }

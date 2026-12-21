@@ -13,12 +13,13 @@ import com.enoch02.resources.workers.backup_restore.RestoreWorker
 import com.enoch02.resources.workers.file_scan.CoverScanWorker
 import com.enoch02.resources.workers.file_scan.FileScanWorker
 import com.enoch02.resources.workers.file_scan.PeriodicFileScanWorker
+import javax.inject.Provider
 
 class WorkerFactory(
-    private val bookDao: BookDao,
-    private val documentDao: DocumentDao,
-    private val bookCoverRepository: BookCoverRepository,
-    private val csvManager: CSVManager
+    private val bookDao: Provider<BookDao>,
+    private val documentDao: Provider<DocumentDao>,
+    private val bookCoverRepository: Provider<BookCoverRepository>,
+    private val csvManager: Provider<CSVManager>
 ) : WorkerFactory() {
     override fun createWorker(
         appContext: Context,
@@ -27,23 +28,29 @@ class WorkerFactory(
     ): CoroutineWorker? {
         return when (workerClassName) {
             FileScanWorker::class.java.name -> {
-                FileScanWorker(appContext, workerParameters, documentDao)
+                FileScanWorker(appContext, workerParameters, documentDao.get())
             }
 
             CoverScanWorker::class.java.name -> {
-                CoverScanWorker(appContext, workerParameters, bookCoverRepository, documentDao, bookDao)
+                CoverScanWorker(
+                    appContext,
+                    workerParameters,
+                    bookCoverRepository.get(),
+                    documentDao.get(),
+                    bookDao.get(),
+                )
             }
 
             BackupWorker::class.java.name -> {
-                BackupWorker(appContext, workerParameters, csvManager)
+                BackupWorker(appContext, workerParameters, csvManager.get())
             }
 
             RestoreWorker::class.java.name -> {
-                RestoreWorker(appContext, workerParameters, csvManager)
+                RestoreWorker(appContext, workerParameters, csvManager.get())
             }
 
             PeriodicFileScanWorker::class.java.name -> {
-                PeriodicFileScanWorker(appContext, workerParameters, documentDao)
+                PeriodicFileScanWorker(appContext, workerParameters, documentDao.get())
             }
 
             else -> {
