@@ -1,0 +1,104 @@
+package com.enoch02.database
+
+import com.enoch02.database.model.Book
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class BookValidationTest {
+    private fun createBook(
+        pagesRead: String = "0",
+        pageCount: String = "100",
+        dateStarted: Long? = null,
+        dateCompleted: Long? = null,
+        timesReread: String = "0",
+        personalRating: String = "0",
+        volumesRead: String = "0",
+        totalVolumes: String = "0"
+    ): Book {
+        return Book.createBook(
+            title = "Test",
+            author = "",
+            pagesRead = pagesRead,
+            pageCount = pageCount,
+            dateStarted = dateStarted,
+            dateCompleted = dateCompleted,
+            timesReread = timesReread,
+            personalRating = personalRating,
+            isbn = "",
+            genre = "",
+            type = Book.Companion.BookType.NOVEL.strName,
+            coverImageName = null,
+            notes = "",
+            status = Book.Companion.BookStatus.PLANNING.strName,
+            volumesRead = volumesRead,
+            totalVolumes = totalVolumes
+        )
+    }
+
+    @Test
+    fun pagesReadIsValidatedNumerically() {
+        val exception = assertThrows(Exception::class.java) {
+            createBook(pagesRead = "10", pageCount = "9")
+        }
+
+        assertEquals("Pages read can not be greater than the page count", exception.message)
+    }
+
+    @Test
+    fun equalNumericValuesAreAccepted() {
+        val book = createBook(pagesRead = "10", pageCount = "10")
+
+        assertEquals(10, book.pagesRead)
+        assertEquals(10, book.pageCount)
+    }
+
+    @Test
+    fun malformedPageCountsAreRejected() {
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            createBook(pagesRead = "abc", pageCount = "100")
+        }
+
+        assertEquals("Pages Read must be a whole number", exception.message)
+    }
+
+    @Test
+    fun negativePageCountsAreRejected() {
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            createBook(pagesRead = "-1")
+        }
+
+        assertEquals("Pages Read can not be negative", exception.message)
+    }
+
+    @Test
+    fun volumesReadCannotExceedTotalVolumes() {
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            createBook(volumesRead = "11", totalVolumes = "10")
+        }
+
+        assertEquals("Volumes read can not be greater than the total volumes", exception.message)
+    }
+
+    @Test
+    fun emptyOptionalNumericFieldsAreRejected() {
+        val rereadException = assertThrows(IllegalArgumentException::class.java) {
+            createBook(timesReread = "")
+        }
+        val ratingException = assertThrows(IllegalArgumentException::class.java) {
+            createBook(personalRating = "")
+        }
+
+        assertEquals("Please enter the Times Reread", rereadException.message)
+        assertEquals("Please enter the Personal Rating", ratingException.message)
+    }
+
+    @Test
+    fun completionDateBeforeStartDateIsRejected() {
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            createBook(dateStarted = 2000L, dateCompleted = 1000L)
+        }
+
+        assertEquals("Completion date can not come before start date", exception.message)
+    }
+}

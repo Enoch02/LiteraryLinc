@@ -66,54 +66,96 @@ data class Book(
         ): Book {
             when {
                 title.isEmpty() -> {
-                    throw Exception("Please enter a Title")
+                    throw IllegalArgumentException("Please enter a Title")
                 }
 
                 pagesRead.isEmpty() -> {
-                    throw Exception("Please enter the Pages Read")
+                    throw IllegalArgumentException("Please enter the Pages Read")
                 }
 
                 pageCount.isEmpty() -> {
-                    throw Exception("Please enter the Page Count")
+                    throw IllegalArgumentException("Please enter the Page Count")
+                }
+
+                timesReread.isEmpty() -> {
+                    throw IllegalArgumentException("Please enter the Times Reread")
+                }
+
+                personalRating.isEmpty() -> {
+                    throw IllegalArgumentException("Please enter the Personal Rating")
                 }
 
                 volumesRead.isEmpty() -> {
-                    throw Exception("Please enter the Volumes Read")
+                    throw IllegalArgumentException("Please enter the Volumes Read")
                 }
 
                 totalVolumes.isEmpty() -> {
-                    throw Exception("Please enter the Total Volumes")
+                    throw IllegalArgumentException("Please enter the Total Volumes")
                 }
 
                 (dateStarted != null && dateCompleted != null) -> {
                     if (dateCompleted < dateStarted) {
-                        throw Exception("Completion date can not come before start date")
+                        throw IllegalArgumentException("Completion date can not come before start date")
                     }
                 }
+            }
 
-                (pagesRead > pageCount) -> {
-                    throw Exception("Pages read can not be greater than the page count")
-                }
+            val parsedPagesRead = pagesRead.toIntOrNull()
+                ?: throw IllegalArgumentException("Pages Read must be a whole number")
+            val parsedPageCount = pageCount.toIntOrNull()
+                ?: throw IllegalArgumentException("Page Count must be a whole number")
+            val parsedTimesReread = timesReread.toIntOrNull()
+                ?: throw IllegalArgumentException("Times Reread must be a whole number")
+            val parsedPersonalRating = personalRating.toIntOrNull()
+                ?: throw IllegalArgumentException("Personal Rating must be a whole number")
+            val parsedVolumesRead = volumesRead.toIntOrNull()
+                ?: throw IllegalArgumentException("Volumes Read must be a whole number")
+            val parsedTotalVolumes = totalVolumes.toIntOrNull()
+                ?: throw IllegalArgumentException("Total Volumes must be a whole number")
+
+            if (parsedPagesRead < 0) {
+                throw IllegalArgumentException("Pages Read can not be negative")
+            }
+            if (parsedPageCount < 0) {
+                throw IllegalArgumentException("Page Count can not be negative")
+            }
+            if (parsedVolumesRead < 0) {
+                throw IllegalArgumentException("Volumes Read can not be negative")
+            }
+            if (parsedTotalVolumes < 0) {
+                throw IllegalArgumentException("Total Volumes can not be negative")
+            }
+            if (parsedTimesReread < 0) {
+                throw IllegalArgumentException("Times Reread can not be negative")
+            }
+            if (parsedPersonalRating < 0) {
+                throw IllegalArgumentException("Personal Rating can not be negative")
+            }
+            if (parsedPagesRead > parsedPageCount) {
+                throw IllegalArgumentException("Pages read can not be greater than the page count")
+            }
+            if (parsedTotalVolumes > 0 && parsedVolumesRead > parsedTotalVolumes) {
+                throw IllegalArgumentException("Volumes read can not be greater than the total volumes")
             }
 
             return Book(
                 id = id,
                 title = title,
                 author = author,
-                pagesRead = pagesRead.toInt(),
-                pageCount = pageCount.toInt(),
+                pagesRead = parsedPagesRead,
+                pageCount = parsedPageCount,
                 dateStarted = dateStarted,
                 dateCompleted = dateCompleted,
-                timesReread = timesReread.toInt(),
-                personalRating = personalRating.toInt(),
+                timesReread = parsedTimesReread,
+                personalRating = parsedPersonalRating,
                 isbn = isbn,
                 genre = genre,
                 type = type,
                 coverImageName = coverImageName,
                 notes = notes,
                 status = status,
-                volumesRead = volumesRead.toInt(),
-                totalVolumes = totalVolumes.toInt(),
+                volumesRead = parsedVolumesRead,
+                totalVolumes = parsedTotalVolumes,
                 documentMd5 = documentMd5
             )
         }
