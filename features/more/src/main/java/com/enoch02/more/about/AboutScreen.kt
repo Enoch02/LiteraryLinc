@@ -116,7 +116,7 @@ fun AboutScreen(navController: NavController) {
                                             Text(stringResource(LLString.ossLicensesDesc))
                                         },
                                         modifier = Modifier.clickable {
-                                            navController.navigate(MoreScreenDestination.Licenses.route)
+                                            navController.navigate(MoreScreenDestination.Licenses)
                                         },
                                         tonalElevation = 30.dp
                                     )

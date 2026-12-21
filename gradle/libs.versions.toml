@@ -18,6 +18,7 @@ hiltNavigationCompose = "1.4.0"
 junit = "4.13.2"
 junitVersion = "1.3.0"
 kotlinxCoroutinesAndroid = "1.11.0"
+kotlinxSerializationCore = "1.11.0"
 lifecycleRuntimeKtx = "2.11.1"
 material = "1.14.0"
 materialIconsExtended = "1.7.8"
@@ -90,6 +91,7 @@ hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "dagge
 hilt-android-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hiltAndroidCompiler" }
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutinesAndroid" }
+kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerializationCore" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
 opencsv = { module = "com.opencsv:opencsv", version.ref = "opencsv" }
 slf4j-android = { module = "org.slf4j:slf4j-android", version.ref = "slf4jAndroid" }
@@ -107,5 +109,6 @@ zoomable-image-coil = { module = "me.saket.telephoto:zoomable-image-coil", versi
 
 [plugins]
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 android-library = { id = "com.android.library", version.ref = "agpVersion" }
 aboutLibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutLibraries" }
