@@ -17,13 +17,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import com.enoch02.literarylinc.R
 import com.enoch02.resources.LLString
-import com.mikepenz.aboutlibraries.ui.compose.android.rememberLibraries
+import com.mikepenz.aboutlibraries.ui.compose.android.produceLibraries
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LicensesScreen(navController: NavController) {
-    val libraries by rememberLibraries(R.raw.aboutlibraries)
+    val libraries by produceLibraries(R.raw.aboutlibraries)
 
     Scaffold(
         topBar = {

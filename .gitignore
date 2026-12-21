@@ -17,3 +17,10 @@ local.properties
 mupdf-lib/build/
 /.kotlin/
 /document-viewer/build/
+/app/release
+/.idea/AndroidProjectSystem.xml
+/.idea/doNotAskNotifications.xml
+
+# build-logic outputs
+/build-logic/.kotlin/
+/build-logic/convention/build/
