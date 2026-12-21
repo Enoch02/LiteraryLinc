@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.Instant
 import java.util.Calendar
 import java.util.Date
@@ -140,72 +141,88 @@ class LLDocumentViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val cr: ContentResolver = context.contentResolver
-                val inputStream = cr.openInputStream(uri)
                 var buf: ByteArray? = null
-                var used = -1
+
                 try {
                     val limit = 8 * 1024 * 1024
-                    if (size < 0) { // size is unknown
-                        buf = ByteArray(limit)
-                        used = inputStream!!.read(buf)
-                        val atEOF = inputStream.read() == -1
-                        if (used < 0 || (used == limit && !atEOF))  // no or partial data
-                            buf = null
-                    } else if (size <= limit) { // size is known and below limit
-                        buf = ByteArray(size.toInt())
-                        used = inputStream!!.read(buf)
-                        if (used < 0 || used < size)  // no or partial data
-                            buf = null
-                    }
-                    if (buf != null && buf.size != used) {
-                        val newbuf = ByteArray(used)
-                        System.arraycopy(buf, 0, newbuf, 0, used)
-                        buf = newbuf
-                    }
+                    // SAF providers may deny access or return no stream, so use the stream only when it exists.
+                    cr.openInputStream(uri)?.use { inputStream ->
+                        if (size in 0..limit) {
+                            // InputStream.read() may return only part of a buffer, so keep reading until complete.
+                            val bytes = ByteArray(size.toInt())
+                            var offset = 0
+                            while (offset < bytes.size) {
+                                val read = inputStream.read(bytes, offset, bytes.size - offset)
+                                if (read < 0) break
+                                offset += read
+                            }
+                            if (offset == bytes.size) buf = bytes
+                        } else if (size < 0) {
+                            val bytes = ByteArray(limit)
+                            var offset = 0
+                            while (offset < bytes.size) {
+                                val read = inputStream.read(bytes, offset, bytes.size - offset)
+                                if (read < 0) break
+                                offset += read
+                            }
+                            if (offset < limit) {
+                                buf = bytes.copyOf(offset)
+                            }
+                        }
+                    } ?: throw IllegalStateException("Unable to open SAF URI stream")
                 } catch (e: OutOfMemoryError) {
                     buf = null
-                } finally {
-                    inputStream!!.close()
                 }
 
-                if (buf != null) {
-                    Log.i(TAG, "  Opening document from memory buffer of size " + buf.size)
-                    document = Document.openDocument(buf, mimetype)
+                val bufferedDocument = buf
+                // A stable local reference avoids smart-cast issues and makes which buffer is opened explicit.
+                val openedDocument = if (bufferedDocument != null) {
+                    Log.i(TAG, "  Opening document from memory buffer of size " + bufferedDocument.size)
+                    Document.openDocument(bufferedDocument, mimetype)
                 } else {
                     Log.i(TAG, "  Opening document from stream")
-                    document = Document.openDocument(
-                        ContentInputStream(
-                            cr,
-                            uri,
-                            size
-                        ), mimetype
-                    )
+                    val stream = try {
+                        ContentInputStream(cr, uri, size)
+                    } catch (e: IOException) {
+                        throw IllegalStateException("Unable to open SAF URI stream", e)
+                    }
+                    Document.openDocument(stream, mimetype)
                 }
 
-                if (document!!.needsPassword()) {
+                if (openedDocument == null) {
+                    throw IllegalStateException("Document could not be created")
+                }
+
+                // Replace, rather than leave, any previously opened document.
+                document?.destroy()
+                document = openedDocument
+
+                if (openedDocument.needsPassword()) {
                     requiresPassword = true
                 } else {
-                    documentPageCount = document!!.countPages()
+                    documentPageCount = openedDocument.countPages()
                     getCurrentPage()
                     loadOutline()
                     loadPages()
                     getDocumentLinks()
                     _documentInfo.value = DocumentInfo(
-                        document!!.getMetaData(Document.META_INFO_TITLE),
-                        document!!.getMetaData(Document.META_INFO_AUTHOR),
-                        document!!.getMetaData(Document.META_INFO_SUBJECT),
-                        document!!.getMetaData(Document.META_INFO_CREATIONDATE),
-                        document!!.getMetaData(Document.META_INFO_MODIFICATIONDATE),
-                        document!!.getMetaData(Document.META_INFO_CREATOR),
-                        document!!.getMetaData(Document.META_INFO_PRODUCER),
-                        document!!.getMetaData(Document.META_INFO_KEYWORDS),
-                        document!!.getMetaData(Document.META_ENCRYPTION),
+                        openedDocument.getMetaData(Document.META_INFO_TITLE),
+                        openedDocument.getMetaData(Document.META_INFO_AUTHOR),
+                        openedDocument.getMetaData(Document.META_INFO_SUBJECT),
+                        openedDocument.getMetaData(Document.META_INFO_CREATIONDATE),
+                        openedDocument.getMetaData(Document.META_INFO_MODIFICATIONDATE),
+                        openedDocument.getMetaData(Document.META_INFO_CREATOR),
+                        openedDocument.getMetaData(Document.META_INFO_PRODUCER),
+                        openedDocument.getMetaData(Document.META_INFO_KEYWORDS),
+                        openedDocument.getMetaData(Document.META_ENCRYPTION),
                     )
                     contentState = ContentState.NOT_LOADING
 
                     hasBookBeenCompleted()
                 }
-            } catch (e: RuntimeException) {
+            } catch (e: Exception) {
+                document?.destroy()
+                document = null
                 // catch exception that occurs when user closes the viewer before a document loads
                 contentState = ContentState.DOCUMENT_CANT_BE_OPENED
                 Log.e(TAG, "openDocument: ${e.message}")
@@ -588,7 +605,6 @@ class LLDocumentViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        super.onCleared()
         document?.destroy()
     }
 }
