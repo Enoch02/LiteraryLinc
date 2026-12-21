@@ -20,6 +20,7 @@ mupdf-lib/build/
 /app/release
 /.idea/AndroidProjectSystem.xml
 /.idea/doNotAskNotifications.xml
+/.idea/deploymentTargetSelector.xml
 
 # build-logic outputs
 /build-logic/.kotlin/

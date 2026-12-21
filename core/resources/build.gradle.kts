@@ -17,6 +17,7 @@ dependencies {
     implementation(project(":core:database"))
     implementation(project(":core:coverfile"))
     implementation(libs.androidx.documentfile)
+    testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 

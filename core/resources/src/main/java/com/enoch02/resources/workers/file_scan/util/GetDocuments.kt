@@ -27,17 +27,27 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val TAG = "GetDocuments"
-val allowedTypes = arrayOf(
+
+private val allowedTypes = setOf(
     "application/pdf",
     "application/epub+zip",
     "application/x-cbz",
-    "application/vnd.comicbook+zip",
-   // might allow support (or not)
-    /*"application/vnd.ms-xpsdocument",
-    "application/oxps",
-    "application/x-fictionbook",
-    "application/x-mobipocket-ebook",*/
+    "application/vnd.comicbook+zip"
 )
+
+private val allowedExtensions = setOf("pdf", "epub", "cbz")
+
+internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean {
+    val extension = fileName
+        ?.substringAfterLast('.', missingDelimiterValue = "")
+        ?.lowercase()
+        ?: ""
+
+    return mimeType in allowedTypes || extension in allowedExtensions
+}
+
+private fun DocumentFile.isSupportedDocument(): Boolean =
+    isSupportedDocument(type, name)
 
 /**
  * Get files from specified app directory
@@ -69,7 +79,7 @@ suspend fun addDocumentsToDb(
 
     coroutineScope {
         for (file in files) {
-            if (file.isFile && allowedTypes.contains(file.type)) {
+            if (file.isFile && file.isSupportedDocument()) {
                 launch(Dispatchers.IO) {
                     semaphore.withPermit {
                         val fileUri = file.uri
