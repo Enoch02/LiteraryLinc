@@ -14,9 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
-import java.util.Calendar
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
@@ -41,7 +39,6 @@ class StatsViewModel @Inject constructor(
 
     init {
         collectOtherStats()
-        getStreak()
     }
 
     private fun collectOtherStats() {
@@ -64,22 +61,11 @@ class StatsViewModel @Inject constructor(
     }
 
     private fun computeTotalHoursRead(books: List<Book>) {
-        books.forEach { book ->
-            if (book.dateStarted != null && book.dateCompleted != null) {
-                val difference = book.dateCompleted!! - book.dateStarted!!
-                totalHoursRead += TimeUnit.MILLISECONDS.toHours(difference).toInt()
-            }
-        }
+        totalHoursRead = calculateTotalHoursRead(books)
     }
 
     private fun computeFastestCompletedBook(books: List<Book>) {
-        val filteredBooks =
-            books.filter { it.dateCompleted != null && it.dateStarted != null && it.status == Book.Companion.BookStatus.COMPLETED.strName }
-        val fastest = filteredBooks.minByOrNull { book ->
-            book.dateCompleted!! - book.dateStarted!!
-        }
-
-        fastestCompletedBook = fastest?.title ?: ""
+        fastestCompletedBook = findFastestCompletedBookTitle(books)
     }
 
     private fun computeBooksReadThisYear(books: List<Book>): Int {
@@ -97,17 +83,7 @@ class StatsViewModel @Inject constructor(
     }
 
     private fun isThisYear(timestamp: Long?): Boolean {
-        if (timestamp == null) {
-            return false
-        }
-
-        val calendar = Calendar.getInstance()
-        val currentYear = calendar.get(Calendar.YEAR)
-
-        calendar.timeInMillis = timestamp
-        val yearFromTimestamp = calendar.get(Calendar.YEAR)
-
-        return yearFromTimestamp == currentYear
+        return isTimestampInYear(timestamp, currentYearUtc())
     }
 
     fun updateReadingStreak() {
