@@ -1,25 +1,35 @@
 package com.enoch02.literarylinc.navigation
 
-enum class TopLevelDestination(val route: String) {
-    BOOK_LIST("top_level_book_list"),
-    READER("top_level_reader"),
-    STATS("top_level_stats"),
-    MORE("top_level_more")
+import kotlinx.serialization.Serializable
+
+sealed interface TopLevelDestination {
+    @Serializable
+    data object BookList : TopLevelDestination
+
+    @Serializable
+    data object Reader : TopLevelDestination
+
+    @Serializable
+    data object Stats : TopLevelDestination
+
+    @Serializable
+    data object More : TopLevelDestination
+
+    companion object {
+        val entries: List<TopLevelDestination> = listOf(BookList, Reader, Stats, More)
+    }
 }
 
-sealed class Screen(val route: String) {
+sealed interface Screen {
+    @Serializable
+    data object LiteraryLincApp : Screen
 
-    data object LiteraryLincApp : Screen("literarylinc_app")
-    data object AddBook : Screen("add_book_screen")
-    data object EditBook : Screen("edit_book_screen")
-    data object BookDetail : Screen("book_detail_screen")
+    @Serializable
+    data object AddBook : Screen
 
-    fun withArgs(vararg args: String): String {
-        return buildString {
-            append(route)
-            args.forEach { arg ->
-                append("/$arg")
-            }
-        }
-    }
+    @Serializable
+    data class EditBook(val id: Int) : Screen
+
+    @Serializable
+    data class BookDetail(val id: Int) : Screen
 }

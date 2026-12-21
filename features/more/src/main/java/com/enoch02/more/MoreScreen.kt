@@ -31,7 +31,7 @@ fun MoreScreen(navController: NavController, modifier: Modifier) {
                     supportingContent = {
                         Text(stringResource(LLString.fileScanDesc))
                     },
-                    modifier = Modifier.clickable { navController.navigate(MoreScreenDestination.FileScan.route) }
+                    modifier = Modifier.clickable { navController.navigate(MoreScreenDestination.FileScan) }
                 )
             }
 
@@ -47,7 +47,7 @@ fun MoreScreen(navController: NavController, modifier: Modifier) {
                     supportingContent = {
                         Text(stringResource(LLString.settingsDesc))
                     },
-                    modifier = Modifier.clickable { navController.navigate(MoreScreenDestination.Settings.route) }
+                    modifier = Modifier.clickable { navController.navigate(MoreScreenDestination.Settings) }
                 )
             }
 
@@ -64,7 +64,7 @@ fun MoreScreen(navController: NavController, modifier: Modifier) {
                         Text(stringResource(LLString.backupRestoreDesc))
                     },
                     modifier = Modifier.clickable {
-                        navController.navigate(MoreScreenDestination.BackupRestore.route)
+                        navController.navigate(MoreScreenDestination.BackupRestore)
                     }
                 )
             }
@@ -82,7 +82,7 @@ fun MoreScreen(navController: NavController, modifier: Modifier) {
                         Text(stringResource(LLString.aboutDesc))
                     },
                     modifier = Modifier.clickable {
-                        navController.navigate(MoreScreenDestination.About.route)
+                        navController.navigate(MoreScreenDestination.About)
                     }
                 )
             }

@@ -1,20 +1,26 @@
 package com.enoch02.more.navigation
 
-sealed class MoreScreenDestination(val route: String) {
+import kotlinx.serialization.Serializable
 
-    data object More : MoreScreenDestination("more_screen")
-    data object Settings : MoreScreenDestination("settings_screen")
-    data object BackupRestore : MoreScreenDestination("backup_restore_screen")
-    data object About : MoreScreenDestination("about_app_screen")
-    data object FileScan: MoreScreenDestination("file_scanner_screen")
-    data object Licenses: MoreScreenDestination("licenses_screen")
+sealed interface MoreScreenDestination {
+    @Serializable
+    data object Graph : MoreScreenDestination
 
-    fun withArgs(vararg args: String): String {
-        return buildString {
-            append(route)
-            args.forEach { arg ->
-                append("/$arg")
-            }
-        }
-    }
+    @Serializable
+    data object More : MoreScreenDestination
+
+    @Serializable
+    data object Settings : MoreScreenDestination
+
+    @Serializable
+    data object BackupRestore : MoreScreenDestination
+
+    @Serializable
+    data object About : MoreScreenDestination
+
+    @Serializable
+    data object FileScan : MoreScreenDestination
+
+    @Serializable
+    data object Licenses : MoreScreenDestination
 }

@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -69,9 +70,10 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
     val scope = rememberCoroutineScope()
     val tabNavController = rememberNavController()
     val currentBackStackEntry by tabNavController.currentBackStackEntryAsState()
-    val currentScreen = TopLevelDestination.entries.firstOrNull {
-        it.route == currentBackStackEntry?.destination?.route
-    } ?: TopLevelDestination.READER
+    val currentDestination = currentBackStackEntry?.destination
+    val currentScreen = TopLevelDestination.entries.firstOrNull { destination ->
+        currentDestination?.hasRoute(destination::class) == true
+    } ?: TopLevelDestination.Reader
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -94,13 +96,13 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
     val readingProgress by viewModel.readingProgress.collectAsState(0)
 
     val enableDrawerGestures =
-        currentScreen == TopLevelDestination.BOOK_LIST || currentScreen == TopLevelDestination.READER
+        currentScreen == TopLevelDestination.BookList || currentScreen == TopLevelDestination.Reader
 
     ModalNavigationDrawer(
         gesturesEnabled = enableDrawerGestures,
         drawerContent = {
             when (currentScreen) {
-                TopLevelDestination.BOOK_LIST -> {
+                TopLevelDestination.BookList -> {
                     BookListDrawerSheet(
                         selectedStatusFilter = statusFilter,
                         onStatusSelected = { selected ->
@@ -110,7 +112,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                     )
                 }
 
-                TopLevelDestination.READER -> {
+                TopLevelDestination.Reader -> {
                     ReaderListDrawerSheet(
                         selectedFilter = currentReaderListFilter,
                         onFilterSelected = { selected ->
@@ -132,7 +134,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
             Scaffold(
                 topBar = {
                     when (currentScreen) {
-                        TopLevelDestination.BOOK_LIST -> {
+                        TopLevelDestination.BookList -> {
                             statusFilter?.let {
                                 BookListTopAppBar(
                                     statusFilter = it,
@@ -159,7 +161,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                             }
                         }
 
-                        TopLevelDestination.READER -> {
+                        TopLevelDestination.Reader -> {
                             currentReaderListFilter?.let {
                                 ReaderTopAppBar(
                                     readerFilter = it,
@@ -178,7 +180,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                             }
                         }
 
-                        TopLevelDestination.STATS -> {
+                        TopLevelDestination.Stats -> {
                             StatsTopAppBar(
                                 readingGoal = readingGoal,
                                 readingProgress = readingProgress,
@@ -188,13 +190,13 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                             )
                         }
 
-                        TopLevelDestination.MORE -> {
+                        TopLevelDestination.More -> {
                             MoreTopAppBar()
                         }
                     }
                 },
                 bottomBar = {
-                    val screens = TopLevelDestination.entries.toTypedArray()
+                    val screens = TopLevelDestination.entries
                     val icons = listOf(
                         Icons.AutoMirrored.Rounded.ListAlt,
                         Icons.AutoMirrored.Rounded.InsertDriveFile,
@@ -214,7 +216,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                                 selected = screen == currentScreen,
                                 onClick = {
                                     if (screen != currentScreen) {
-                                        tabNavController.navigate(screen.route) {
+                                        tabNavController.navigate(screen) {
                                             popUpTo(
                                                 tabNavController.graph.findStartDestination().id
                                             ) {
@@ -241,9 +243,9 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                     }
                 },
                 floatingActionButton = {
-                    if (currentScreen == TopLevelDestination.BOOK_LIST) {
+                    if (currentScreen == TopLevelDestination.BookList) {
                         FloatingActionButton(
-                            onClick = { navController.navigate(Screen.AddBook.route) },
+                            onClick = { navController.navigate(Screen.AddBook) },
                             content = {
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
@@ -258,11 +260,11 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
 
                     NavHost(
                         navController = tabNavController,
-                        startDestination = TopLevelDestination.READER.route,
+                        startDestination = TopLevelDestination.Reader,
                         enterTransition = { fadeIn(animationSpec = tween(300)) },
                         exitTransition = { fadeOut(animationSpec = tween(300)) },
                         builder = {
-                            composable(TopLevelDestination.BOOK_LIST.route) {
+                            composable<TopLevelDestination.BookList> {
                                 BookListSortOptionsAlert(
                                     showBookListSortOptions = showBookListSortOptions,
                                     currentBookListSorting = currentBookListSorting,
@@ -287,10 +289,10 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                                             statusFilter = statusFilter!!,
                                             listViewMode = bookViewMode,
                                             onItemClick = { id ->
-                                                navController.navigate(Screen.BookDetail.withArgs(id.toString()))
+                                                navController.navigate(Screen.BookDetail(id = id))
                                             },
                                             onItemEdit = { id ->
-                                                navController.navigate(Screen.EditBook.withArgs(id.toString()))
+                                                navController.navigate(Screen.EditBook(id = id))
                                             },
                                             isSearching = isSearchingInBookList,
                                             onDismissSearching = {
@@ -301,7 +303,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                                 }
                             }
 
-                            composable(TopLevelDestination.READER.route) {
+                            composable<TopLevelDestination.Reader> {
                                 ReaderListSortOptionsAlert(
                                     showReaderListSortOptions = showReaderListSortOptions,
                                     currentReaderListSorting = currentReaderListSorting,
@@ -326,7 +328,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                                             filter = currentReaderListFilter!!,
                                             isSearching = isSearchingInReaderList,
                                             onScanForDocs = {
-                                                navController.navigate(MoreScreenDestination.FileScan.route)
+                                                navController.navigate(MoreScreenDestination.FileScan)
                                             },
                                             onDismissSearching = {
                                                 isSearchingInReaderList = false
@@ -337,7 +339,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                                 }
                             }
 
-                            composable(TopLevelDestination.STATS.route) {
+                            composable<TopLevelDestination.Stats> {
                                 StatsScreen(
                                     modifier = Modifier.padding(paddingValues),
                                     snackbarHostState = snackbarHostState,
@@ -347,7 +349,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                                 )
                             }
 
-                            composable(TopLevelDestination.MORE.route) {
+                            composable<TopLevelDestination.More> {
                                 MoreScreen(
                                     navController = navController,
                                     modifier = Modifier.padding(paddingValues)

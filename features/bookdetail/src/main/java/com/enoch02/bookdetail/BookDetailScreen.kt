@@ -57,7 +57,7 @@ import com.enoch02.resources.LLString
 fun BookDetailScreen(
     navController: NavController,
     id: Int,
-    editScreenRoute: () -> String,
+    onEditClick: () -> Unit,
     viewModel: BookDetailViewModel = hiltViewModel()
 ) {
     val nullableBook by viewModel.getBookWith(id).collectAsState(Book())
@@ -98,7 +98,7 @@ fun BookDetailScreen(
                                 onClick = {
                                     when (index) {
                                         0 -> {
-                                            navController.navigate(editScreenRoute())
+                                            onEditClick()
                                         }
 
                                         1 -> {

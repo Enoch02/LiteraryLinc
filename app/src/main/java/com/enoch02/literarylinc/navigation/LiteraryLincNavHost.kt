@@ -5,12 +5,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import androidx.navigation.navigation
+import androidx.navigation.toRoute
 import com.enoch02.bookdetail.BookDetailScreen
 import com.enoch02.literarylinc.ui.LiteraryLincApp
 import com.enoch02.modifybook.AddBookScreen
@@ -27,7 +26,7 @@ import com.enoch02.more.settings.SettingsScreen
 fun LiteraryLincNavHost(navController: NavHostController = rememberNavController()) {
     NavHost(
         navController = navController,
-        startDestination = Screen.LiteraryLincApp.route,
+        startDestination = Screen.LiteraryLincApp,
         enterTransition = {
             slideInHorizontally(
                 initialOffsetX = { it },
@@ -35,64 +34,56 @@ fun LiteraryLincNavHost(navController: NavHostController = rememberNavController
             )
         },
         builder = {
-            composable(Screen.LiteraryLincApp.route) {
+            composable<Screen.LiteraryLincApp> {
                 LiteraryLincApp(navController = navController)
             }
 
-            composable(Screen.AddBook.route) {
+            composable<Screen.AddBook> {
                 AddBookScreen(
                     navController = navController,
                     modifier = Modifier
                 )
             }
 
-            composable(
-                route = Screen.EditBook.route + "/{id}",
-                arguments = listOf(navArgument(name = "id") { type = NavType.IntType })
-            ) { entry ->
-                entry.arguments?.getInt("id")?.let { id ->
-                    EditBookScreen(navController = navController, id = id)
-                }
+            composable<Screen.EditBook> { entry ->
+                val route = entry.toRoute<Screen.EditBook>()
+                EditBookScreen(navController = navController, id = route.id)
             }
 
-            composable(
-                route = Screen.BookDetail.route + "/{id}",
-                arguments = listOf(navArgument(name = "id") { type = NavType.IntType })
-            ) { entry ->
-                entry.arguments?.getInt("id")?.let { id ->
-                    BookDetailScreen(
-                        navController = navController,
-                        id = id,
-                        editScreenRoute = {
-                            Screen.EditBook.withArgs(id.toString())
-                        }
-                    )
-                }
+            composable<Screen.BookDetail> { entry ->
+                val route = entry.toRoute<Screen.BookDetail>()
+                BookDetailScreen(
+                    navController = navController,
+                    id = route.id,
+                    onEditClick = {
+                        navController.navigate(Screen.EditBook(id = route.id))
+                    }
+                )
             }
 
             // nested destinations from MoreScreen
-            navigation(startDestination = MoreScreenDestination.More.route, route = "more_stuff") {
-                composable(route = MoreScreenDestination.More.route) {
+            navigation<MoreScreenDestination.Graph>(startDestination = MoreScreenDestination.More) {
+                composable<MoreScreenDestination.More> {
                     MoreScreen(navController = navController, modifier = Modifier)
                 }
 
-                composable(route = MoreScreenDestination.Settings.route) {
+                composable<MoreScreenDestination.Settings> {
                     SettingsScreen(navController = navController)
                 }
 
-                composable(route = MoreScreenDestination.BackupRestore.route) {
+                composable<MoreScreenDestination.BackupRestore> {
                     BackupRestoreScreen(navController = navController)
                 }
 
-                composable(route = MoreScreenDestination.About.route) {
+                composable<MoreScreenDestination.About> {
                     AboutScreen(navController = navController)
                 }
 
-                composable(route = MoreScreenDestination.FileScan.route) {
+                composable<MoreScreenDestination.FileScan> {
                     FileScanScreen(navController = navController)
                 }
 
-                composable(route = MoreScreenDestination.Licenses.route) {
+                composable<MoreScreenDestination.Licenses> {
                     LicensesScreen(navController = navController)
                 }
             }

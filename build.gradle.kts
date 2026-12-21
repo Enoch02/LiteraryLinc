@@ -5,5 +5,6 @@ plugins {
     id("com.google.devtools.ksp") version "2.3.15" apply false
     id("com.google.dagger.hilt.android") version "2.61" apply false
     alias(libs.plugins.compose.compiler) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.aboutLibraries) apply false
 }

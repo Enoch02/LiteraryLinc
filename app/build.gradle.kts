@@ -5,6 +5,7 @@ plugins {
     id("literarylinc.android.compose")
     id("literarylinc.android.hilt")
     id("dagger.hilt.android.plugin")
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.aboutLibraries)
 }
 
@@ -84,6 +85,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.kotlinx.serialization.core)
 
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.work.runtime.ktx)
