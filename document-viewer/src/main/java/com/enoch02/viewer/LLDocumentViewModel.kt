@@ -24,6 +24,7 @@ import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book.Companion.BookStatus
 import com.enoch02.database.model.LLDocument
+import com.enoch02.database.util.currentDateEpochMillis
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.model.Item
 import com.enoch02.resources.mupdf.model.LinkItem
@@ -437,11 +438,7 @@ class LLDocumentViewModel @Inject constructor(
     private suspend fun updateBookListEntry(document: LLDocument) {
         val book = bookDao.getBookByMd5(document.id)
         val isComplete = document.currentPage == document.pages
-        val completionDate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Instant.now().toEpochMilli()
-        } else {
-            Calendar.getInstance().time.time
-        }
+        val completionDate = currentDateEpochMillis()
 
         book?.let { theBook ->
             if (theBook.pagesRead <= document.currentPage) {

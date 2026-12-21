@@ -2,6 +2,7 @@ package com.enoch02.database.model
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.enoch02.database.util.normalizeDateToUtcStartOfDay
 
 @Entity(tableName = "books")
 data class Book(
@@ -144,8 +145,8 @@ data class Book(
                 author = author,
                 pagesRead = parsedPagesRead,
                 pageCount = parsedPageCount,
-                dateStarted = dateStarted,
-                dateCompleted = dateCompleted,
+                dateStarted = dateStarted?.let(::normalizeDateToUtcStartOfDay),
+                dateCompleted = dateCompleted?.let(::normalizeDateToUtcStartOfDay),
                 timesReread = parsedTimesReread,
                 personalRating = parsedPersonalRating,
                 isbn = isbn,

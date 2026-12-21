@@ -1,9 +1,12 @@
 package com.enoch02.database
 
 import com.enoch02.database.model.Book
+import com.enoch02.database.util.normalizeDateToUtcStartOfDay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
 
 class BookValidationTest {
     private fun createBook(
@@ -100,5 +103,20 @@ class BookValidationTest {
         }
 
         assertEquals("Completion date can not come before start date", exception.message)
+    }
+
+    @Test
+    fun dateOnlyValuesAreNormalizedToUtcStartOfDay() {
+        val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(2026, Calendar.DECEMBER, 21, 15, 30, 0)
+        }
+        val timestamp = calendar.timeInMillis
+        val expected = normalizeDateToUtcStartOfDay(timestamp)
+
+        val book = createBook(dateStarted = timestamp, dateCompleted = timestamp)
+
+        assertEquals(expected, book.dateStarted)
+        assertEquals(expected, book.dateCompleted)
     }
 }

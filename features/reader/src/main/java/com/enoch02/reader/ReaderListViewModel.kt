@@ -1,7 +1,6 @@
 package com.enoch02.reader
 
 import android.content.Context
-import android.os.Build
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,6 +13,7 @@ import com.enoch02.database.model.ReaderFilter
 import com.enoch02.database.model.ReaderSorting
 import com.enoch02.database.model.deleteDocument
 import com.enoch02.database.model.existsAsFile
+import com.enoch02.database.util.currentDateEpochMillis
 import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.resources.extensions.uniqueAddAll
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,8 +30,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.util.Calendar
 import javax.inject.Inject
 
 
@@ -133,7 +131,7 @@ class ReaderListViewModel @Inject constructor(
                 temp?.let { theBook ->
                     bookDao.updateBook(
                         theBook.copy(
-                            dateCompleted = getCurrentTime(),
+                            dateCompleted = currentDateEpochMillis(),
                             pagesRead = document.pages,
                             // just in case..
                             pageCount = document.pages
@@ -163,7 +161,7 @@ class ReaderListViewModel @Inject constructor(
     fun createBookListEntry(document: LLDocument) {
         viewModelScope.launch(Dispatchers.IO) {
             if (!bookDao.doesBookExistByMd5(document.id) && document.autoTrackable) {
-                val now = getCurrentTime()
+                val now = currentDateEpochMillis()
                 val pagesRead = if (document.currentPage < 0) {
                     0
                 } else {
@@ -206,14 +204,6 @@ class ReaderListViewModel @Inject constructor(
      * */
     fun isDocumentInBookList(documentId: String): Flow<Boolean> {
         return bookDao.doesBookExistByMd5Flow(documentId)
-    }
-
-    private fun getCurrentTime(): Long {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Instant.now().toEpochMilli()
-        } else {
-            Calendar.getInstance().time.time
-        }
     }
 
     fun toggleDocumentAutoTracking(document: LLDocument) {
