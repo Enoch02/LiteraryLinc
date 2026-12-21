@@ -1,7 +1,6 @@
 package com.enoch02.viewer.components
 
 import android.content.Intent
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.FileUriExposedException
 import android.view.KeyEvent
@@ -40,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +56,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -81,12 +78,10 @@ import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.LLDocumentViewModel
 import com.enoch02.viewer.model.ContentState
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
-import me.saket.telephoto.zoomable.coil.ZoomableAsyncImage
-import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
+import me.saket.telephoto.zoomable.zoomable
 
 @Composable
 fun DocumentView(
@@ -189,59 +184,44 @@ fun DocumentView(
                             .fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        val zoomState = rememberZoomableState(
-                            zoomSpec = ZoomSpec(maxZoomFactor = 3f)
-                        )
-                        val imageZoomState = rememberZoomableImageState(zoomState)
-
                         HorizontalPager(
                             state = pagerState,
                             beyondViewportPageCount = 1,
                             pageSpacing = 8.dp
                         ) { index ->
+                            val zoomState = rememberZoomableState(
+                                zoomSpec = ZoomSpec(maxZoomFactor = 3f)
+                            )
                             var pageContainerSize by remember {
-                                mutableStateOf(
-                                    IntSize.Zero
-                                )
+                                mutableStateOf(IntSize.Zero)
                             }
-                            val pageZoom by remember {
-                                derivedStateOf { scaleZoom(zoomState.zoomFraction ?: 0f) }
-                            }
-                            var pageBitmap by remember {
-                                mutableStateOf<Bitmap?>(null)
-                            }
-
-                            LaunchedEffect(key1 = pageZoom) {
-                                pageBitmap = viewModel.getPageBitmap(index, pageZoom).first()
+                            var pageReady by remember(index) {
+                                mutableStateOf(false)
                             }
 
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .clipToBounds(),
+                                    .clipToBounds()
+                                    .zoomable(
+                                        state = zoomState,
+                                        onClick = { showBars = !showBars },
+                                    )
+                                    .onGloballyPositioned { coordinates ->
+                                        pageContainerSize = coordinates.size
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (pageBitmap != null) {
-                                    val pageBounds = viewModel.getPageBounds(index)
+                                PageTileCanvas(
+                                    viewModel = viewModel,
+                                    pageIndex = index,
+                                    zoomState = zoomState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    onPageReady = { pageReady = it },
+                                )
 
-                                    ZoomableAsyncImage(
-                                        model = pageBitmap,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Fit,
-                                        state = imageZoomState,
-                                        modifier = Modifier
-                                            .background(MaterialTheme.colorScheme.background)
-                                            .fillMaxSize()
-                                            .onGloballyPositioned { coordinates ->
-                                                pageContainerSize = coordinates.size
-                                            },
-                                        onLongClick = {
-                                            //TODO: can I initiate text selection from here😅?
-                                        },
-                                        onClick = {
-                                            showBars = !showBars
-                                        }
-                                    )
+                                if (pageReady) {
+                                    val pageBounds = viewModel.getPageBounds(index)
 
                                     if (viewModel.showSearchResults) {
                                         pageContainerSize.let { size ->
@@ -823,13 +803,4 @@ fun VolumeButtonDetector(
             ViewCompat.removeOnUnhandledKeyEventListener(view, keyEventDispatcher)
         }
     }
-}
-
-fun scaleZoom(value: Float): Float {
-    // ensure input is in expected range
-    val clampedValue = value.coerceIn(0.0f, 1.0f)
-    val scaled = clampedValue * 2.0f + 1.0f
-    val final = scaled.toInt().coerceIn(1, 3)
-
-    return final.toFloat()
 }

@@ -20,12 +20,10 @@ import com.artifex.mupdf.fitz.Document
 import com.artifex.mupdf.fitz.Link
 import com.artifex.mupdf.fitz.Outline
 import com.artifex.mupdf.fitz.Page
-import com.artifex.mupdf.fitz.android.AndroidDrawDevice
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book.Companion.BookStatus
 import com.enoch02.database.model.LLDocument
-import com.enoch02.resources.BitmapManager
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.model.Item
 import com.enoch02.resources.mupdf.model.LinkItem
@@ -33,12 +31,17 @@ import com.enoch02.resources.mupdf.model.SearchResult
 import com.enoch02.settings.ReadingProgressManager
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.model.ContentState
+import com.enoch02.viewer.rendering.MuPdfPageTileRenderer
+import com.enoch02.viewer.rendering.PagePixelSize
+import com.enoch02.viewer.rendering.PageTile
+import com.enoch02.viewer.rendering.PageTileBitmapCache
+import com.enoch02.viewer.rendering.PageTileKey
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -50,13 +53,35 @@ import java.util.Date
 import javax.inject.Inject
 
 private const val TAG = "LLDocumentView"
+private const val PAGE_TILE_SIZE = 512
+
+data class PageTileRegion(
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+) {
+    fun intersects(tile: PageTile): Boolean =
+        tile.left < right && tile.top < bottom &&
+            tile.left + tile.width > left && tile.top + tile.height > top
+}
+
+data class RenderedPageTile(
+    val tile: PageTile,
+    val bitmap: Bitmap,
+)
+
+data class PageTileFrame(
+    val pageSize: PagePixelSize,
+    val scale: Int,
+    val tiles: List<RenderedPageTile>,
+)
 
 @HiltViewModel
 class LLDocumentViewModel @Inject constructor(
     private val bookDao: BookDao,
     private val documentDao: DocumentDao,
     private val settingsRepository: SettingsRepository,
-    private val bitmapManager: BitmapManager,
     val readingProgressManager: ReadingProgressManager
 ) : ViewModel() {
     var contentState by mutableStateOf(ContentState.LOADING)
@@ -91,6 +116,8 @@ class LLDocumentViewModel @Inject constructor(
     private var documentId: String? = null
 
     private val pageLock = Any()
+    private val pageTileRenderers = mutableMapOf<Int, MuPdfPageTileRenderer>()
+    private val pageTileCache = PageTileBitmapCache()
     private val updateJobMutex = Mutex()
     private val documentAccessLock = Any()
 
@@ -194,6 +221,7 @@ class LLDocumentViewModel @Inject constructor(
                 }
 
                 // Replace, rather than leave, any previously opened document.
+                releasePageTileResources()
                 document?.destroy()
                 document = openedDocument
 
@@ -221,6 +249,7 @@ class LLDocumentViewModel @Inject constructor(
                     hasBookBeenCompleted()
                 }
             } catch (e: Exception) {
+                releasePageTileResources()
                 document?.destroy()
                 document = null
                 // catch exception that occurs when user closes the viewer before a document loads
@@ -243,36 +272,50 @@ class LLDocumentViewModel @Inject constructor(
         }
     }
 
-    fun getPageBitmap(index: Int, zoom: Float): Flow<Bitmap?> = flow {
-        if (document != null) {
-            val pageKey = "${docTitle}-$index-z=$zoom"
-            Log.d(TAG, "getPageBitmap: loading page $pageKey")
-            val cachedBitmap = bitmapManager.getCachedBitmap(pageKey)
+    suspend fun renderPageTiles(
+        index: Int,
+        scale: Int,
+        visibleRegion: PageTileRegion? = null,
+    ): PageTileFrame? = withContext(Dispatchers.IO) {
+        require(scale in 1..3) { "scale must be between 1 and 3" }
+        val coroutineContext = currentCoroutineContext()
 
-            if (cachedBitmap != null && !cachedBitmap.isRecycled) {
-                Log.i(TAG, "getPageBitmap: using cached bitmap!")
-                emit(cachedBitmap)
-            } else {
-                Log.i(TAG, "getPageBitmap: page not in cache")
-                val page: Page = pages[index]
-                val ctm = AndroidDrawDevice.fitPageWidth(page, deviceWidth)
-                if (zoom != 1f) {
-                    ctm.scale(zoom)
-                }
-                val bitmap = synchronized(pageLock) { AndroidDrawDevice.drawPage(page, ctm) }
-
-                // Current workaround to avoid memory related crashes, only cache the default scale.
-                // Zoomed variants will be loaded on demand instead.
-                if (zoom == 1f) {
-                    bitmapManager.cacheBitmap(pageKey, bitmap)
-                }
-
-                emit(bitmap)
+        synchronized(pageLock) {
+            val page = pages.getOrNull(index) ?: return@synchronized null
+            val renderer = pageTileRenderers.getOrPut(index) {
+                MuPdfPageTileRenderer(page, deviceWidth)
             }
-        } else {
-            emit(null)
+            val basePageSize = renderer.getPixelSize(1)
+            val renderedPageSize = renderer.getPixelSize(scale)
+            val scaledRegion = visibleRegion?.let {
+                PageTileRegion(
+                    left = it.left * scale,
+                    top = it.top * scale,
+                    right = it.right * scale,
+                    bottom = it.bottom * scale,
+                )
+            }
+            val tiles = PageTile.covering(renderedPageSize, PAGE_TILE_SIZE)
+                .filter { scaledRegion == null || scaledRegion.intersects(it) }
+                .map { tile ->
+                    coroutineContext.ensureActive()
+                    val key = PageTileKey(
+                        documentKey = docKey,
+                        pageIndex = index,
+                        fitWidth = deviceWidth,
+                        scale = scale,
+                        left = tile.left,
+                        top = tile.top,
+                    )
+                    val bitmap = pageTileCache.get(key) ?: renderer.renderTile(tile, scale).also {
+                        pageTileCache.put(key, it)
+                    }
+                    RenderedPageTile(tile, bitmap)
+                }
+
+            PageTileFrame(basePageSize, scale, tiles)
         }
-    }.flowOn(Dispatchers.IO)
+    }
 
     private suspend fun getCurrentPage() {
         val doc = documentId?.let { documentDao.getDocument(it) }
@@ -604,7 +647,17 @@ class LLDocumentViewModel @Inject constructor(
         _askForRating.value = false
     }
 
+    private fun releasePageTileResources() {
+        synchronized(pageLock) {
+            pageTileRenderers.values.forEach { runCatching { it.close() } }
+            pageTileRenderers.clear()
+            pageTileCache.clear()
+            pages.clear()
+        }
+    }
+
     override fun onCleared() {
+        releasePageTileResources()
         document?.destroy()
     }
 }
