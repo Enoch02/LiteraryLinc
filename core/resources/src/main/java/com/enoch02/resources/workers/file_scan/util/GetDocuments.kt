@@ -89,9 +89,15 @@ suspend fun addDocumentsToDb(
                         val documentName =
                             if (metadata?.title.isNullOrEmpty()) nameWithoutExtension else metadata.title
 
+                        val documentId = file.getDocumentFileMd5(context.contentResolver)
+                        if (documentId == null) {
+                            Log.e(TAG, "Skipping unreadable document: $fileName")
+                            return@withPermit
+                        }
+
                         dao.insertDocument(
                             LLDocument(
-                                id = file.getDocumentFileMd5(context.contentResolver).toString(),
+                                id = documentId,
                                 contentUri = fileUri,
                                 name = documentName.toString(),
                                 author = metadata?.author ?: "",
@@ -199,32 +205,24 @@ private fun openStream(stm: SeekableInputStream, magic: String): MuPDFCore? {
  * @return A [String] of the MD5 or null if no MD5 can be obtained.
  */
 fun DocumentFile.getDocumentFileMd5(contentResolver: ContentResolver): String? {
-    try {
-        // Create an MD5 digest instance
+    return try {
         val md = MessageDigest.getInstance("MD5")
+        val inputStream: InputStream = contentResolver.openInputStream(this.uri) ?: return null
 
-        // Use ContentResolver to open an InputStream for the DocumentFile
-        val inputStream: InputStream? = contentResolver.openInputStream(this.uri)
+        inputStream.use { stream ->
+            val buffer = ByteArray(1024)
+            var bytesRead: Int
 
-        inputStream.use { fis ->
-            if (fis != null) {
-                val buffer = ByteArray(1024)
-                var bytesRead: Int
-
-                // Read the file in chunks and update the digest
-                while (fis.read(buffer).also { bytesRead = it } != -1) {
-                    md.update(buffer, 0, bytesRead)
-                }
+            while (stream.read(buffer).also { bytesRead = it } != -1) {
+                md.update(buffer, 0, bytesRead)
             }
         }
 
-        // Convert the digest to a hex string
-        val digest = md.digest()
-        return digest.joinToString("") { "%02x".format(it) }
+        md.digest().joinToString("") { "%02x".format(it) }
     } catch (e: Exception) {
-        e.printStackTrace()
+        Log.e(TAG, "Could not generate MD5 for ${this.name}: ${e.message}")
+        null
     }
-    return null
 }
 
 private fun getCurrentDate(): Date {
