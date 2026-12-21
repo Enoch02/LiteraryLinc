@@ -56,6 +56,7 @@ import com.enoch02.components.IncrementalFormIntField
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.Book.Companion.BookStatus
 import com.enoch02.database.model.Book.Companion.BookType
+import com.enoch02.database.util.normalizeDateToUtcStartOfDay
 import com.enoch02.resources.LLString
 import kotlinx.coroutines.launch
 
@@ -101,8 +102,8 @@ fun EditBookScreen(
         status = book.status
         pagesRead = book.pagesRead.toString()
         pageCount = book.pageCount.toString()
-        dateStarted.selectedDateMillis = book.dateStarted
-        dateCompleted.selectedDateMillis = book.dateCompleted
+        dateStarted.selectedDateMillis = book.dateStarted?.let(::normalizeDateToUtcStartOfDay)
+        dateCompleted.selectedDateMillis = book.dateCompleted?.let(::normalizeDateToUtcStartOfDay)
         timesReread = book.timesReread.toString()
         personalRating = book.personalRating.toString()
         isbn = book.isbn
@@ -134,8 +135,8 @@ fun EditBookScreen(
                             author = author,
                             pagesRead = pagesRead,
                             pageCount = pageCount,
-                            dateStarted = dateStarted.selectedDateMillis,
-                            dateCompleted = dateCompleted.selectedDateMillis,
+                            dateStarted = dateStarted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
+                            dateCompleted = dateCompleted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
                             timesReread = timesReread,
                             personalRating = personalRating,
                             isbn = isbn,

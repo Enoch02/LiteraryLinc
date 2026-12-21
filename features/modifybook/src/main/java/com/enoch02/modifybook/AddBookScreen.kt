@@ -1,6 +1,5 @@
 package com.enoch02.modifybook
 
-import android.icu.util.Calendar
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,6 +56,8 @@ import com.enoch02.components.IncrementalFormIntField
 import com.enoch02.components.ProgressForm
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.Book.Companion.BookStatus
+import com.enoch02.database.util.currentDateEpochMillis
+import com.enoch02.database.util.normalizeDateToUtcStartOfDay
 import com.enoch02.resources.LLString
 import kotlinx.coroutines.launch
 
@@ -67,7 +68,6 @@ fun AddBookScreen(
     modifier: Modifier,
     viewModel: ModifyBookViewModel = hiltViewModel()
 ) {
-    val calendar = Calendar.getInstance()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
@@ -75,7 +75,7 @@ fun AddBookScreen(
     var author by rememberSaveable { mutableStateOf("") }
     var pagesRead by rememberSaveable { mutableStateOf("0") }
     var pageCount by rememberSaveable { mutableStateOf("0") }
-    val dateStarted = rememberDatePickerState(initialSelectedDateMillis = calendar.timeInMillis)
+    val dateStarted = rememberDatePickerState(initialSelectedDateMillis = currentDateEpochMillis())
     val dateCompleted = rememberDatePickerState(initialSelectedDateMillis = null)
     var timesReread by rememberSaveable { mutableStateOf("0") }
     var personalRating by rememberSaveable { mutableStateOf("0") }
@@ -112,8 +112,8 @@ fun AddBookScreen(
                             author = author,
                             pagesRead = pagesRead,
                             pageCount = pageCount,
-                            dateStarted = dateStarted.selectedDateMillis,
-                            dateCompleted = dateCompleted.selectedDateMillis,
+                            dateStarted = dateStarted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
+                            dateCompleted = dateCompleted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
                             timesReread = timesReread,
                             personalRating = personalRating,
                             isbn = isbn,
