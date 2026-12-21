@@ -10,7 +10,7 @@ android {
 }
 
 dependencies {
-    api("com.artifex.mupdf:fitz:1.26.2")
+    api(libs.mupdf.fitz)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

@@ -32,6 +32,7 @@ rules = "1.7.0"
 runtimeLivedata = "1.13.1"
 slf4jAndroid = "1.7.36"
 materialAndroid = "1.13.1"
+mupdfFitz = "1.26.12"
 documentfile = "1.1.0"
 workRuntimeKtx = "2.12.0"
 hiltWork = "1.4.0"
@@ -93,6 +94,7 @@ junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutinesAndroid" }
 kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerializationCore" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
+mupdf-fitz = { module = "com.artifex.mupdf:fitz", version.ref = "mupdfFitz" }
 opencsv = { module = "com.opencsv:opencsv", version.ref = "opencsv" }
 slf4j-android = { module = "org.slf4j:slf4j-android", version.ref = "slf4jAndroid" }
 androidx-material-android = { group = "androidx.compose.material", name = "material-android", version.ref = "materialAndroid" }
