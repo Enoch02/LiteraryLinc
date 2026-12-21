@@ -44,6 +44,9 @@ interface BookDao {
     @Query(value = "SELECT id FROM books WHERE title = :bookTitle LIMIT 1")
     fun getIdByTitle(bookTitle: String): Flow<Int>
 
+    @Query(value = "SELECT * FROM books WHERE title = :bookTitle LIMIT 1")
+    suspend fun getBookByTitle(bookTitle: String): Book?
+
     @Query(value = "SELECT EXISTS (SELECT 1 FROM books WHERE documentMd5 = :md5 LIMIT 1)")
     fun doesBookExistByMd5Flow(md5: String): Flow<Boolean>
 

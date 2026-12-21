@@ -22,6 +22,12 @@ import kotlin.uuid.Uuid
 
 private const val TAG = "CSVManager"
 
+enum class CsvImportConflictMode {
+    SKIP,
+    MERGE,
+    OVERWRITE
+}
+
 class CSVManager(
     private val application: Application,
     private val bookDao: BookDao,
@@ -151,7 +157,10 @@ class CSVManager(
         }
     }
 
-    suspend fun import(uri: Uri): Result<Unit> {
+    suspend fun import(
+        uri: Uri,
+        conflictMode: CsvImportConflictMode = CsvImportConflictMode.SKIP
+    ): Result<Unit> {
         try {
             val inputStream = application.contentResolver.openInputStream(uri)
             inputStream?.use { stream ->
@@ -170,12 +179,24 @@ class CSVManager(
                     val row = iterator.next()
                     val title = row.title.trim()
                     val comparisonTitle = title.lowercase(java.util.Locale.ROOT)
-                    if (processedTitles.add(comparisonTitle) &&
-                        !bookDao.doesBookTitleExist(title).first()
-                    ) {
-                        processRow(row)
-                    } else {
+                    if (!processedTitles.add(comparisonTitle)) {
                         Log.i(TAG, "import: skipping duplicate $title")
+                    } else {
+                        val existingBook = bookDao.getBookByTitle(title)
+                        if (existingBook == null) {
+                            processRow(row)
+                        } else {
+                            when (conflictMode) {
+                                CsvImportConflictMode.SKIP ->
+                                    Log.i(TAG, "import: skipping $title, title already in db")
+
+                                CsvImportConflictMode.MERGE ->
+                                    processRow(row, existingBook)
+
+                                CsvImportConflictMode.OVERWRITE ->
+                                    processRow(row, existingBook, overwrite = true)
+                            }
+                        }
                     }
                 }
             }
@@ -187,7 +208,11 @@ class CSVManager(
         return Result.success(Unit)
     }
 
-    private suspend fun processRow(restoreObj: CSVRestoreObject) {
+    private suspend fun processRow(
+        restoreObj: CSVRestoreObject,
+        existingBook: Book? = null,
+        overwrite: Boolean = false
+    ) {
         var decodedImage: Bitmap? = null
         Log.d(TAG, "import: Restoring ${restoreObj.title}")
 
@@ -197,32 +222,60 @@ class CSVManager(
             decodedImage = bitmap
         }
 
-        bookDao.insertBook(
-            Book(
-                title = restoreObj.title,
-                author = restoreObj.author,
-                pagesRead = restoreObj.pagesRead ?: 0,
-                pageCount = restoreObj.pageCount ?: 0,
-                dateStarted = getEpochFromString(restoreObj.dateStarted ?: ""),
-                dateCompleted = getEpochFromString(restoreObj.dateCompleted ?: ""),
-                timesReread = restoreObj.timesReread ?: 0,
-                personalRating = restoreObj.personalRating ?: 0,
-                isbn = restoreObj.isbn,
-                genre = restoreObj.genre,
-                type = restoreObj.type,
-                coverImageName = decodedImage?.let { bitmap ->
-                    bookCoverRepository.copyCoverFrom(
-                        bitmap = bitmap,
-                        name = restoreObj.documentMd5 ?: Uuid.random().toString()
-                    )
-                },
-                notes = restoreObj.notes,
-                status = restoreObj.status,
-                volumesRead = restoreObj.volumesRead ?: 0,
-                totalVolumes = restoreObj.totalVolumes ?: 0,
-                documentMd5 = restoreObj.documentMd5
-            )
+        val restoredBook = Book(
+            id = if (overwrite || existingBook != null) existingBook?.id else null,
+            title = restoreObj.title,
+            author = restoreObj.author,
+            pagesRead = restoreObj.pagesRead ?: 0,
+            pageCount = restoreObj.pageCount ?: 0,
+            dateStarted = getEpochFromString(restoreObj.dateStarted ?: ""),
+            dateCompleted = getEpochFromString(restoreObj.dateCompleted ?: ""),
+            timesReread = restoreObj.timesReread ?: 0,
+            personalRating = restoreObj.personalRating ?: 0,
+            isbn = restoreObj.isbn,
+            genre = restoreObj.genre,
+            type = restoreObj.type,
+            coverImageName = decodedImage?.let { bitmap ->
+                bookCoverRepository.copyCoverFrom(
+                    bitmap = bitmap,
+                    name = restoreObj.documentMd5 ?: Uuid.random().toString()
+                )
+            } ?: existingBook?.coverImageName,
+            notes = restoreObj.notes,
+            status = restoreObj.status,
+            volumesRead = restoreObj.volumesRead ?: 0,
+            totalVolumes = restoreObj.totalVolumes ?: 0,
+            documentMd5 = restoreObj.documentMd5
         )
+
+        val mergedBook = if (existingBook != null && !overwrite) {
+            existingBook.copy(
+                author = restoredBook.author.ifBlank { existingBook.author },
+                pagesRead = restoreObj.pagesRead?.let { restoredBook.pagesRead } ?: existingBook.pagesRead,
+                pageCount = restoreObj.pageCount?.let { restoredBook.pageCount } ?: existingBook.pageCount,
+                dateStarted = restoredBook.dateStarted ?: existingBook.dateStarted,
+                dateCompleted = restoredBook.dateCompleted ?: existingBook.dateCompleted,
+                timesReread = restoreObj.timesReread?.let { restoredBook.timesReread } ?: existingBook.timesReread,
+                personalRating = restoreObj.personalRating?.let { restoredBook.personalRating } ?: existingBook.personalRating,
+                isbn = restoredBook.isbn.ifBlank { existingBook.isbn },
+                genre = restoredBook.genre.ifBlank { existingBook.genre },
+                type = restoredBook.type.ifBlank { existingBook.type },
+                coverImageName = restoredBook.coverImageName,
+                notes = restoredBook.notes.ifBlank { existingBook.notes },
+                status = restoredBook.status.ifBlank { existingBook.status },
+                volumesRead = restoreObj.volumesRead?.let { restoredBook.volumesRead } ?: existingBook.volumesRead,
+                totalVolumes = restoreObj.totalVolumes?.let { restoredBook.totalVolumes } ?: existingBook.totalVolumes,
+                documentMd5 = restoredBook.documentMd5 ?: existingBook.documentMd5
+            )
+        } else {
+            restoredBook
+        }
+
+        if (existingBook != null) {
+            bookDao.updateBook(mergedBook)
+        } else {
+            bookDao.insertBook(mergedBook)
+        }
     }
 }
 

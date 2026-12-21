@@ -11,7 +11,9 @@ import com.enoch02.database.export_and_import.csv.CSVManager
 import com.enoch02.resources.createIndeterminateProgressNotification
 import com.enoch02.resources.createProgressNotificationChannel
 import com.enoch02.resources.makeStatusNotification
+import com.enoch02.database.export_and_import.csv.CsvImportConflictMode
 import com.enoch02.resources.workers.BACKUP_FILE_URI_KEY
+import com.enoch02.resources.workers.CSV_IMPORT_CONFLICT_MODE_KEY
 import com.enoch02.resources.workers.RESTORE_NOTIFICATION_ID
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -29,6 +31,9 @@ class RestoreWorker @AssistedInject constructor(
 ) : CoroutineWorker(ctx, parameters) {
     override suspend fun doWork(): Result {
         val backupUri = inputData.getString(BACKUP_FILE_URI_KEY)
+        val conflictMode = inputData.getString(CSV_IMPORT_CONFLICT_MODE_KEY)
+            ?.let { value -> runCatching { CsvImportConflictMode.valueOf(value) }.getOrNull() }
+            ?: CsvImportConflictMode.SKIP
         val notificationManager = NotificationManagerCompat.from(applicationContext)
 
         createProgressNotificationChannel(applicationContext)
@@ -47,7 +52,10 @@ class RestoreWorker @AssistedInject constructor(
 
             try {
                 Log.d(TAG, "doWork: Opening backup file for import")
-                val importResult = csvManager.import(uri = backupUri.toUri())
+                val importResult = csvManager.import(
+                    uri = backupUri.toUri(),
+                    conflictMode = conflictMode
+                )
 
                 importResult
                     .onSuccess {

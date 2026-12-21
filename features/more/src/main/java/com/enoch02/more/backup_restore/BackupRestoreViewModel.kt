@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import com.enoch02.database.export_and_import.csv.CsvImportConflictMode
 import com.enoch02.resources.workers.backup_restore.BackupRestoreRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -21,8 +22,8 @@ class BackupRestoreViewModel @Inject constructor(
         backupRestoreRepository.createBackup(uri, excelFriendly = true)
     }
 
-    fun restoreCSVBackup(uri: Uri) {
-        backupRestoreRepository.restoreBackup(uri)
+    fun restoreCSVBackup(uri: Uri, conflictMode: CsvImportConflictMode) {
+        backupRestoreRepository.restoreBackup(uri, conflictMode)
     }
 
     val backupWorkInfo: Flow<Boolean?> = backupRestoreRepository

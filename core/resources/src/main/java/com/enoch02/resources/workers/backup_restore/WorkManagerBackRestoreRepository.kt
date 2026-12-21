@@ -12,6 +12,8 @@ import com.enoch02.resources.workers.BACKUP_FILE_URI_KEY
 import com.enoch02.resources.workers.CREATE_BACKUP_WORKER_ID
 import com.enoch02.resources.workers.EXCEL_FRIENDLY_KEY
 import com.enoch02.resources.workers.RESTORE_BACKUP_WORKER_ID
+import com.enoch02.resources.workers.CSV_IMPORT_CONFLICT_MODE_KEY
+import com.enoch02.database.export_and_import.csv.CsvImportConflictMode
 
 class WorkManagerBackRestoreRepository(private val workManager: WorkManager) :
     BackupRestoreRepository {
@@ -32,8 +34,11 @@ class WorkManagerBackRestoreRepository(private val workManager: WorkManager) :
         )
     }
 
-    override fun restoreBackup(backupUri: Uri) {
-        val data = Data.Builder().putString(BACKUP_FILE_URI_KEY, backupUri.toString()).build()
+    override fun restoreBackup(backupUri: Uri, conflictMode: CsvImportConflictMode) {
+        val data = Data.Builder()
+            .putString(BACKUP_FILE_URI_KEY, backupUri.toString())
+            .putString(CSV_IMPORT_CONFLICT_MODE_KEY, conflictMode.name)
+            .build()
         val restoreBackup = OneTimeWorkRequestBuilder<RestoreWorker>()
             .setInputData(data)
             .setId(RESTORE_BACKUP_WORKER_ID)
