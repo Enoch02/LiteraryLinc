@@ -47,7 +47,9 @@ class RestoreWorker @AssistedInject constructor(
 
             try {
                 Log.d(TAG, "doWork: Opening backup file for import")
-                csvManager.import(uri = backupUri.toUri())
+                val importResult = csvManager.import(uri = backupUri.toUri())
+
+                importResult
                     .onSuccess {
                         withContext(Dispatchers.Main) {
                             notificationManager.cancel(RESTORE_NOTIFICATION_ID)
@@ -67,7 +69,7 @@ class RestoreWorker @AssistedInject constructor(
                         )
                     }
 
-                Result.success()
+                if (importResult.isSuccess) Result.success() else Result.failure()
             } catch (e: Exception) {
                 Log.e(TAG, "doWork: $e")
                 Result.failure()

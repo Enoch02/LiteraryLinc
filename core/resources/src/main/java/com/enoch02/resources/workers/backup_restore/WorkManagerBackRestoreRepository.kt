@@ -4,7 +4,10 @@ import android.net.Uri
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.lifecycle.LiveData
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import java.util.UUID
 import com.enoch02.resources.workers.BACKUP_FILE_URI_KEY
 import com.enoch02.resources.workers.CREATE_BACKUP_WORKER_ID
 import com.enoch02.resources.workers.EXCEL_FRIENDLY_KEY
@@ -42,4 +45,14 @@ class WorkManagerBackRestoreRepository(private val workManager: WorkManager) :
             restoreBackup
         )
     }
+
+    override fun getBackupWorkId(): UUID = CREATE_BACKUP_WORKER_ID
+
+    override fun getRestoreWorkId(): UUID = RESTORE_BACKUP_WORKER_ID
+
+    override fun observeBackupWork(workId: UUID): LiveData<WorkInfo?> =
+        workManager.getWorkInfoByIdLiveData(workId)
+
+    override fun observeRestoreWork(workId: UUID): LiveData<WorkInfo?> =
+        workManager.getWorkInfoByIdLiveData(workId)
 }

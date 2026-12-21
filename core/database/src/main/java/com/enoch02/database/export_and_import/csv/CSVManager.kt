@@ -14,16 +14,10 @@ import com.opencsv.CSVWriter
 import com.opencsv.bean.CsvBindByName
 import com.opencsv.bean.CsvToBeanBuilder
 import com.opencsv.enums.CSVReaderNullFieldIndicator
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 private const val TAG = "CSVManager"
@@ -39,62 +33,67 @@ class CSVManager(
         val books = bookDao.getBooksNonFlow()
         val covers = bookCoverRepository.latestCoverPath
 
-        if (outputStream != null) {
-            val writer = OutputStreamWriter(outputStream)
-            val csvWriter = CSVWriter(writer)
+        outputStream?.use { stream ->
+            OutputStreamWriter(stream).use { writer ->
+                CSVWriter(writer).use { csvWriter ->
+                    val header = arrayOf(
+                        "Title",
+                        "Author",
+                        "Pages Read",
+                        "Page Count",
+                        "Volumes Read",
+                        "Total Volumes",
+                        "Date Started",
+                        "Date Completed",
+                        "Times Reread",
+                        "Personal Rating",
+                        "ISBN",
+                        "Genre",
+                        "Type",
+                        "Cover Image[Base64]",
+                        "Notes",
+                        "Status",
+                        "Linked file md5"
+                    )
 
-            val header = arrayOf(
-                "Title",
-                "Author",
-                "Pages Read",
-                "Page Count",
-                "Date Started",
-                "Date Completed",
-                "Times Reread",
-                "Personal Rating",
-                "ISBN",
-                "Genre",
-                "Type",
-                "Cover Image[Base64]",
-                "Notes",
-                "Status",
-                "Linked file md5"
-            )
+                    csvWriter.writeNext(header)
+                    books.forEach {
+                        val coverImagePath = it.coverImageName
+                            ?.let { name -> covers.first()[name] }
+                            ?.takeIf { path -> path.isNotBlank() && java.io.File(path).isFile }
+                        var encodedImage = ""
 
-            csvWriter.writeNext(header)
-            books.forEach {
-                val coverImagePath = covers.first()[it.coverImageName]
-                val encodedImageResult = Base64Functions.encode(coverImagePath.toString())
-                var encodedImage = ""
+                        if (coverImagePath != null) {
+                            Base64Functions.encode(coverImagePath).onSuccess { encodedStr ->
+                                encodedImage = encodedStr
+                            }
+                        }
 
-                encodedImageResult.onSuccess { encodedStr ->
-                    encodedImage = encodedStr
+                        val row = arrayOf(
+                            it.title,
+                            it.author,
+                            it.pagesRead.toString(),
+                            it.pageCount.toString(),
+                            it.volumesRead.toString(),
+                            it.totalVolumes.toString(),
+                            formatEpochAsString(it.dateStarted),
+                            formatEpochAsString(it.dateCompleted),
+                            it.timesReread.toString(),
+                            it.personalRating.toString(),
+                            it.isbn,
+                            it.genre,
+                            it.type,
+                            encodedImage,
+                            it.notes,
+                            it.status,
+                            it.documentMd5
+                        )
+
+                        csvWriter.writeNext(row)
+                        Log.d(TAG, "export: ${it.title} exported")
+                    }
                 }
-
-                val row = arrayOf(
-                    it.title,
-                    it.author,
-                    it.pagesRead.toString(),
-                    it.pageCount.toString(),
-                    formatEpochAsString(it.dateStarted),
-                    formatEpochAsString(it.dateCompleted),
-                    it.timesReread.toString(),
-                    it.personalRating.toString(),
-                    it.isbn,
-                    it.genre,
-                    it.type,
-                    encodedImage,
-                    it.notes,
-                    it.status,
-                    it.documentMd5
-                )
-
-                csvWriter.writeNext(row)
-                Log.d(TAG, "export: ${it.title} exported")
             }
-
-            csvWriter.flush()
-            csvWriter.close()
         }
     }
 
@@ -103,54 +102,56 @@ class CSVManager(
         val outputStream = contentResolver.openOutputStream(uri)
         val books = bookDao.getBooksNonFlow().sortedBy { it.title }
 
-        if (outputStream != null) {
-            val writer = OutputStreamWriter(outputStream)
-            val csvWriter = CSVWriter(writer)
+        outputStream?.use { stream ->
+            OutputStreamWriter(stream).use { writer ->
+                CSVWriter(writer).use { csvWriter ->
+                    val header = arrayOf(
+                        "Title",
+                        "Author",
+                        "Pages Read",
+                        "Page Count",
+                        "Volumes Read",
+                        "Total Volumes",
+                        "Date Started",
+                        "Date Completed",
+                        "Times Reread",
+                        "Personal Rating",
+                        "ISBN",
+                        "Genre",
+                        "Type",
+                        "Notes",
+                        "Status"
+                    )
 
-            val header = arrayOf(
-                "Title",
-                "Author",
-                "Pages Read",
-                "Page Count",
-                "Date Started",
-                "Date Completed",
-                "Times Reread",
-                "Personal Rating",
-                "ISBN",
-                "Genre",
-                "Type",
-                "Notes",
-                "Status"
-            )
+                    csvWriter.writeNext(header)
+                    books.forEach {
+                        val row = arrayOf(
+                            it.title,
+                            it.author,
+                            it.pagesRead.toString(),
+                            it.pageCount.toString(),
+                            it.volumesRead.toString(),
+                            it.totalVolumes.toString(),
+                            formatEpochAsString(it.dateStarted),
+                            formatEpochAsString(it.dateCompleted),
+                            it.timesReread.toString(),
+                            it.personalRating.toString(),
+                            it.isbn,
+                            it.genre,
+                            it.type,
+                            it.notes,
+                            it.status
+                        )
 
-            csvWriter.writeNext(header)
-            books.forEach {
-                val row = arrayOf(
-                    it.title,
-                    it.author,
-                    it.pagesRead.toString(),
-                    it.pageCount.toString(),
-                    formatEpochAsString(it.dateStarted),
-                    formatEpochAsString(it.dateCompleted),
-                    it.timesReread.toString(),
-                    it.personalRating.toString(),
-                    it.isbn,
-                    it.genre,
-                    it.type,
-                    it.notes,
-                    it.status
-                )
-
-                csvWriter.writeNext(row)
-                Log.d(TAG, "export: ${it.title} exported")
+                        csvWriter.writeNext(row)
+                        Log.d(TAG, "export: ${it.title} exported")
+                    }
+                }
             }
-
-            csvWriter.flush()
-            csvWriter.close()
         }
     }
 
-    fun import(uri: Uri): Result<Unit> {
+    suspend fun import(uri: Uri): Result<Unit> {
         try {
             val inputStream = application.contentResolver.openInputStream(uri)
             inputStream?.use { stream ->
@@ -163,23 +164,19 @@ class CSVManager(
                     .build()
                 val iterator = csvBean.iterator()
 
-                runBlocking {
-                    val jobs = mutableListOf<Deferred<Unit>>()
+                val processedTitles = mutableSetOf<String>()
 
-                    while (iterator.hasNext()) {
-                        val row = iterator.next()
-                        if (!bookDao.doesBookTitleExist(row.title).first()) {
-                            jobs.add(
-                                async(Dispatchers.IO) {
-                                    processRow(row)
-                                }
-                            )
-                        } else {
-                            Log.i(TAG, "import: skipping ${row.title}, title already in db")
-                        }
+                while (iterator.hasNext()) {
+                    val row = iterator.next()
+                    val title = row.title.trim()
+                    val comparisonTitle = title.lowercase(java.util.Locale.ROOT)
+                    if (processedTitles.add(comparisonTitle) &&
+                        !bookDao.doesBookTitleExist(title).first()
+                    ) {
+                        processRow(row)
+                    } else {
+                        Log.i(TAG, "import: skipping duplicate $title")
                     }
-
-                    jobs.awaitAll()
                 }
             }
         } catch (e: Exception) {
@@ -190,7 +187,6 @@ class CSVManager(
         return Result.success(Unit)
     }
 
-    @OptIn(ExperimentalUuidApi::class)
     private suspend fun processRow(restoreObj: CSVRestoreObject) {
         var decodedImage: Bitmap? = null
         Log.d(TAG, "import: Restoring ${restoreObj.title}")
@@ -205,21 +201,25 @@ class CSVManager(
             Book(
                 title = restoreObj.title,
                 author = restoreObj.author,
-                pagesRead = restoreObj.pagesRead,
-                pageCount = restoreObj.pageCount,
+                pagesRead = restoreObj.pagesRead ?: 0,
+                pageCount = restoreObj.pageCount ?: 0,
                 dateStarted = getEpochFromString(restoreObj.dateStarted ?: ""),
                 dateCompleted = getEpochFromString(restoreObj.dateCompleted ?: ""),
-                timesReread = restoreObj.timesReread,
-                personalRating = restoreObj.personalRating,
+                timesReread = restoreObj.timesReread ?: 0,
+                personalRating = restoreObj.personalRating ?: 0,
                 isbn = restoreObj.isbn,
                 genre = restoreObj.genre,
                 type = restoreObj.type,
-                coverImageName = bookCoverRepository.copyCoverFrom(
-                    bitmap = decodedImage,
-                    name = restoreObj.documentMd5 ?: Uuid.random().toString()
-                ),
+                coverImageName = decodedImage?.let { bitmap ->
+                    bookCoverRepository.copyCoverFrom(
+                        bitmap = bitmap,
+                        name = restoreObj.documentMd5 ?: Uuid.random().toString()
+                    )
+                },
                 notes = restoreObj.notes,
                 status = restoreObj.status,
+                volumesRead = restoreObj.volumesRead ?: 0,
+                totalVolumes = restoreObj.totalVolumes ?: 0,
                 documentMd5 = restoreObj.documentMd5
             )
         )
@@ -235,10 +235,16 @@ data class CSVRestoreObject(
     val author: String = "",
 
     @CsvBindByName(column = "Pages Read")
-    val pagesRead: Int = 0,
+    val pagesRead: Int? = null,
 
     @CsvBindByName(column = "Page Count")
-    val pageCount: Int = 0,
+    val pageCount: Int? = null,
+
+    @CsvBindByName(column = "Volumes Read")
+    val volumesRead: Int? = null,
+
+    @CsvBindByName(column = "Total Volumes")
+    val totalVolumes: Int? = null,
 
     @CsvBindByName(column = "Date Started")
     val dateStarted: String? = null,
@@ -247,10 +253,10 @@ data class CSVRestoreObject(
     val dateCompleted: String? = null,
 
     @CsvBindByName(column = "Times Reread")
-    val timesReread: Int = 0,
+    val timesReread: Int? = null,
 
     @CsvBindByName(column = "Personal Rating")
-    val personalRating: Int = 0,
+    val personalRating: Int? = null,
 
     @CsvBindByName(column = "ISBN")
     val isbn: String = "",

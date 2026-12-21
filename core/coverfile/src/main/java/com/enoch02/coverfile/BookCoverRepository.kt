@@ -62,17 +62,19 @@ class BookCoverRepository(private val context: Context) {
         return coverFile.getOrThrow().name
     }
 
-    suspend fun copyCoverFrom(bitmap: Bitmap?, name: String): String {
+    suspend fun copyCoverFrom(bitmap: Bitmap, name: String): String {
         val coverFile = File(coverFolder, "$name.jpg")
 
         return withContext(Dispatchers.IO) {
             try {
-                FileOutputStream(coverFile).use {
-                    bitmap?.compress(Bitmap.CompressFormat.JPEG, 100, it)
+                val compressed = FileOutputStream(coverFile).use { outputStream ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 100, outputStream)
                 }
-                bitmap?.recycle()
-                coverFile.name
+                bitmap.recycle()
+
+                if (compressed) coverFile.name else ""
             } catch (e: Exception) {
+                coverFile.delete()
                 ""
             }
         }

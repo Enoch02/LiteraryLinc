@@ -2,6 +2,7 @@ package com.enoch02.more.backup_restore
 
 import android.app.Activity.RESULT_OK
 import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -19,7 +20,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -33,6 +38,26 @@ fun BackupRestoreScreen(
     navController: NavController,
     viewModel: BackupRestoreViewModel = hiltViewModel()
 ) {
+    val context = LocalContext.current
+    val backupSucceeded by viewModel.backupWorkInfo.collectAsState(initial = null)
+    val restoreSucceeded by viewModel.restoreWorkInfo.collectAsState(initial = null)
+
+    LaunchedEffect(backupSucceeded) {
+        when (backupSucceeded) {
+            true -> Toast.makeText(context, "Backup complete", Toast.LENGTH_SHORT).show()
+            false -> Toast.makeText(context, "Backup failed", Toast.LENGTH_SHORT).show()
+            null -> Unit
+        }
+    }
+
+    LaunchedEffect(restoreSucceeded) {
+        when (restoreSucceeded) {
+            true -> Toast.makeText(context, "Restore complete", Toast.LENGTH_SHORT).show()
+            false -> Toast.makeText(context, "Restore failed", Toast.LENGTH_SHORT).show()
+            null -> Unit
+        }
+    }
+
     val tonalElevation = 30.dp
     val createFileIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
         addCategory(Intent.CATEGORY_OPENABLE)
@@ -41,17 +66,17 @@ fun BackupRestoreScreen(
     val csvBackupLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.StartActivityForResult(),
-            onResult = {
-                if (it.resultCode == RESULT_OK) {
-                    viewModel.createCSVBackup(it.data?.data!!)
+            onResult = { result ->
+                if (result.resultCode == RESULT_OK) {
+                    result.data?.data?.let(viewModel::createCSVBackup)
                 }
             }
         )
     val excelFriendlyBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
-        onResult = {
-            if (it.resultCode == RESULT_OK) {
-                viewModel.createExcelFriendlyBackup(it.data?.data!!)
+        onResult = { result ->
+            if (result.resultCode == RESULT_OK) {
+                result.data?.data?.let(viewModel::createExcelFriendlyBackup)
             }
         }
     )

@@ -3,11 +3,11 @@
   <component name="deploymentTargetSelector">
     <selectionStates>
       <SelectionState runConfigName="app">
-        <option name="selectionMode" value="DIALOG" />
-        <DropdownSelection timestamp="2025-07-26T19:26:29.602528916Z">
+        <option name="selectionMode" value="DROPDOWN" />
+        <DropdownSelection timestamp="2026-12-21T11:31:02.740473979Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="LocalEmulator" identifier="path=/home/adesa/.android/avd/Pixel_3a.avd" />
+              <DeviceId pluginId="Default" identifier="serial=192.168.240.112:5555;connection=ff5230af" />
             </handle>
           </Target>
         </DropdownSelection>
