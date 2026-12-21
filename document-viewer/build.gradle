@@ -1,7 +1,6 @@
 apply plugin: 'com.android.library'
 apply plugin: 'maven-publish'
 //apply plugin: 'com.android.application'
-apply plugin: 'org.jetbrains.kotlin.android'
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 apply plugin: 'com.google.devtools.ksp'
 apply plugin: 'dagger.hilt.android.plugin'
@@ -47,7 +46,8 @@ dependencies {
 
 android {
     namespace = "com.artifex.mupdf.viewer"
-    compileSdk 35
+    compileSdk = 37
+    compileSdkMinor = 1
     defaultConfig {
         minSdkVersion 24
         targetSdkVersion 35
@@ -58,14 +58,11 @@ android {
         }
     }
     buildFeatures {
-        compose true
+        compose = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-    }
-    kotlinOptions {
-        jvmTarget = '11'
     }
 }
 
@@ -73,7 +70,7 @@ project.afterEvaluate {
     publishing {
         publications {
             release(MavenPublication) {
-                artifactId 'viewer'
+                artifactId = 'viewer'
                 artifact(bundleReleaseAar)
 
                 pom {
@@ -99,7 +96,7 @@ project.afterEvaluate {
         }
         repositories {
             maven {
-                name 'Local'
+                name = 'Local'
                 if (project.hasProperty('MAVEN_REPO')) {
                     url = MAVEN_REPO
                 } else {
@@ -113,5 +110,11 @@ project.afterEvaluate {
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
     }
 }

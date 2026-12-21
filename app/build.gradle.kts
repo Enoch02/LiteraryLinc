@@ -2,16 +2,20 @@
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
     id("dagger.hilt.android.plugin")
     alias(libs.plugins.aboutLibraries)
     alias(libs.plugins.compose.compiler)
 }
 
+base {
+    archivesName.set("Literarylinc")
+}
+
 android {
     namespace = "com.enoch02.literarylinc"
-    compileSdk = 35
+    compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.enoch02.literarylinc"
@@ -25,7 +29,6 @@ android {
             useSupportLibrary = true
         }
 
-        setProperty("archivesBaseName", "Literarylinc")
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
         }
@@ -50,11 +53,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    kotlinOptions {
-        jvmTarget = "11"
-    }
     buildFeatures {
         compose = true
+        resValues = true
     }
     packaging {
         resources {
@@ -89,7 +90,6 @@ android {
 
 dependencies {
     api(project(":document-viewer"))
-    val daggerVersion: String by rootProject.extra
 
     implementation(project(":features:booklist"))
     implementation(project(":features:modifybook"))
@@ -131,5 +131,11 @@ dependencies {
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
     }
 }

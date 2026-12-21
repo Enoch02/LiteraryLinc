@@ -17,3 +17,4 @@ local.properties
 mupdf-lib/build/
 /.kotlin/
 /document-viewer/build/
+/app/release
