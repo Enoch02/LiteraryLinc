@@ -161,13 +161,20 @@ private fun getDocumentMetadata(context: Context, uri: Uri): DocumentMetadata? {
     val fileSizeInMb = if (fileSize > 0L) fileSize.toDouble() / (1024 * 1024) else 0.0
 
     if (core != null) {
-        return DocumentMetadata(
-            author = core.author,
-            title = core.title,
-            sizeInMb = roundToTwoDecimalPlaces(fileSizeInMb),
-            pages = core.countPages(),
-            currentPage = max(core.currentPage, 0)
-        )
+        try {
+            return DocumentMetadata(
+                author = core.author,
+                title = core.title,
+                sizeInMb = roundToTwoDecimalPlaces(fileSizeInMb),
+                pages = core.countPages(),
+                currentPage = max(core.currentPage, 0)
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Error reading document metadata: $e")
+            return null
+        } finally {
+            core.onDestroy()
+        }
     }
 
     return null
