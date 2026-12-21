@@ -15,6 +15,8 @@ import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.MuPDFCore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -36,6 +38,14 @@ private val allowedTypes = setOf(
 )
 
 private val allowedExtensions = setOf("pdf", "epub", "cbz")
+
+internal fun documentNameWithoutExtension(fileName: String?): String {
+    val name = fileName?.trim().orEmpty()
+    if (name.isEmpty() || name == ".") return "Unknown"
+
+    val nameWithoutExtension = name.substringBeforeLast('.', missingDelimiterValue = name)
+    return nameWithoutExtension.trim().ifEmpty { "Unknown" }
+}
 
 internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean {
     val extension = fileName
@@ -62,6 +72,8 @@ suspend fun addDocumentsToDb(
     scanned: List<Uri?>,
     dao: DocumentDao
 ) {
+    currentCoroutineContext().ensureActive()
+
     val documentFile = DocumentFile.fromTreeUri(context, directoryUri)
     if (documentFile == null || !documentFile.isDirectory) {
         Log.e("DocumentFile", "Invalid directory URI or not a directory.")
@@ -79,15 +91,15 @@ suspend fun addDocumentsToDb(
 
     coroutineScope {
         for (file in files) {
+            currentCoroutineContext().ensureActive()
             if (file.isFile && file.isSupportedDocument()) {
                 launch(Dispatchers.IO) {
                     semaphore.withPermit {
                         val fileUri = file.uri
-                        val fileName = file.name ?: "Unknown"
-                        val nameWithoutExtension = fileName.substringBeforeLast(".")
+                        val fileName = file.name
+                        val nameWithoutExtension = documentNameWithoutExtension(fileName)
                         val metadata = getDocumentMetadata(context, fileUri)
-                        val documentName =
-                            if (metadata?.title.isNullOrEmpty()) nameWithoutExtension else metadata.title
+                        val documentName = metadata?.title?.takeIf { it.isNotBlank() } ?: nameWithoutExtension
 
                         val documentId = file.getDocumentFileMd5(context.contentResolver)
                         if (documentId == null) {
@@ -105,7 +117,10 @@ suspend fun addDocumentsToDb(
                                 currentPage = 0,
                                 sizeInMb = metadata?.sizeInMb ?: 0.0,
                                 lastRead = getCurrentDate(),
-                                type = fileName.substringAfterLast(".").uppercase(),
+                                type = fileName
+                                    ?.substringAfterLast('.', missingDelimiterValue = "")
+                                    ?.uppercase()
+                                    .orEmpty(),
                                 autoTrackable = file.type != "application/vnd.comicbook+zip"
                             )
                         )
@@ -146,8 +161,13 @@ private fun getDocumentMetadata(context: Context, uri: Uri): DocumentMetadata? {
 
         if (cursor != null && cursor.moveToFirst()) {
             val idx = cursor.getColumnIndex(OpenableColumns.SIZE)
-            if (idx >= 0 && cursor.getType(idx) == Cursor.FIELD_TYPE_INTEGER) {
-                fileSize = cursor.getLong(idx)
+            if (idx >= 0) {
+                fileSize = when (cursor.getType(idx)) {
+                    Cursor.FIELD_TYPE_INTEGER,
+                    Cursor.FIELD_TYPE_FLOAT,
+                    Cursor.FIELD_TYPE_STRING -> cursor.getString(idx)?.toLongOrNull() ?: 0L
+                    else -> 0L
+                }
             }
         }
     } catch (e: Exception) {
@@ -157,33 +177,44 @@ private fun getDocumentMetadata(context: Context, uri: Uri): DocumentMetadata? {
         cursor?.close()
     }
 
-    val core = openStream(
-        ContentInputStream(
-            context.contentResolver,
-            uri,
-            fileSize
-        ), mimeType
-    )
+    val contentStream = try {
+        ContentInputStream(context.contentResolver, uri, fileSize)
+    } catch (e: Exception) {
+        Log.e(TAG, "Could not open document stream: ${e.message}")
+        null
+    } ?: return null
+
+    val core = openStream(contentStream, mimeType)
     val fileSizeInMb = if (fileSize > 0L) fileSize.toDouble() / (1024 * 1024) else 0.0
 
-    if (core != null) {
+    if (core == null) {
         try {
-            return DocumentMetadata(
-                author = core.author,
-                title = core.title,
-                sizeInMb = roundToTwoDecimalPlaces(fileSizeInMb),
-                pages = core.countPages(),
-                currentPage = max(core.currentPage, 0)
-            )
+            contentStream.close()
         } catch (e: Exception) {
-            Log.e(TAG, "Error reading document metadata: $e")
-            return null
-        } finally {
-            core.onDestroy()
+            Log.e(TAG, "Could not close document stream: ${e.message}")
         }
+        return null
     }
 
-    return null
+    try {
+        return DocumentMetadata(
+            author = core.author,
+            title = core.title,
+            sizeInMb = roundToTwoDecimalPlaces(fileSizeInMb),
+            pages = core.countPages(),
+            currentPage = max(core.currentPage, 0)
+        )
+    } catch (e: Exception) {
+        Log.e(TAG, "Error reading document metadata: $e")
+        return null
+    } finally {
+        core.onDestroy()
+        try {
+            contentStream.close()
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not close document stream: ${e.message}")
+        }
+    }
 }
 
 private fun openStream(stm: SeekableInputStream, magic: String): MuPDFCore? {

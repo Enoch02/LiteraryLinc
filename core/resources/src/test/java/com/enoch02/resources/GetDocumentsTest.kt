@@ -1,6 +1,8 @@
 package com.enoch02.resources
 
+import com.enoch02.resources.workers.file_scan.util.documentNameWithoutExtension
 import com.enoch02.resources.workers.file_scan.util.isSupportedDocument
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,6 +21,14 @@ class GetDocumentsTest {
         assertTrue(isSupportedDocument("application/octet-stream", "book.pdf"))
         assertTrue(isSupportedDocument("application/zip", "novel.epub"))
         assertTrue(isSupportedDocument("application/zip", "comic.CBZ"))
+    }
+
+    @Test
+    fun filenameFallbackRemovesExtensionAndHandlesMissingNames() {
+        assertEquals("My Book", documentNameWithoutExtension("My Book.pdf"))
+        assertEquals("README", documentNameWithoutExtension("README"))
+        assertEquals("Unknown", documentNameWithoutExtension(null))
+        assertEquals("Unknown", documentNameWithoutExtension(".pdf"))
     }
 
     @Test
