@@ -65,6 +65,9 @@ data class Book(
             totalVolumes: String,
             documentMd5: String? = null
         ): Book {
+            val normalizedDateStarted = dateStarted?.let(::normalizeDateToUtcStartOfDay)
+            val normalizedDateCompleted = dateCompleted?.let(::normalizeDateToUtcStartOfDay)
+
             when {
                 title.isEmpty() -> {
                     throw IllegalArgumentException("Please enter a Title")
@@ -94,8 +97,8 @@ data class Book(
                     throw IllegalArgumentException("Please enter the Total Volumes")
                 }
 
-                (dateStarted != null && dateCompleted != null) -> {
-                    if (dateCompleted < dateStarted) {
+                (normalizedDateStarted != null && normalizedDateCompleted != null) -> {
+                    if (normalizedDateCompleted < normalizedDateStarted) {
                         throw IllegalArgumentException("Completion date can not come before start date")
                     }
                 }
@@ -145,8 +148,8 @@ data class Book(
                 author = author,
                 pagesRead = parsedPagesRead,
                 pageCount = parsedPageCount,
-                dateStarted = dateStarted?.let(::normalizeDateToUtcStartOfDay),
-                dateCompleted = dateCompleted?.let(::normalizeDateToUtcStartOfDay),
+                dateStarted = normalizedDateStarted,
+                dateCompleted = normalizedDateCompleted,
                 timesReread = parsedTimesReread,
                 personalRating = parsedPersonalRating,
                 isbn = isbn,

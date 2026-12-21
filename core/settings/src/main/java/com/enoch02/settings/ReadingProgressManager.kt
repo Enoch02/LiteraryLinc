@@ -196,7 +196,7 @@ class ReadingProgressManager(private val settingsRepository: SettingsRepository)
             }
 
             Build.VERSION.SDK_INT <= Build.VERSION_CODES.O && date != null -> {
-                val formatter = SimpleDateFormat("dd MMM yyyy hh:mm", Locale.ROOT)
+                val formatter = SimpleDateFormat("dd MMM yyyy hh:mm", Locale.getDefault())
                 formatter.format(Date(date))
             }
 

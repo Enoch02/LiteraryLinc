@@ -16,6 +16,9 @@ private fun utcDateFormatter(): SimpleDateFormat {
     }
 }
 
+// Book start/completion dates are date-only values. Material3's date picker
+// represents them as UTC midnight, so normalize every date-only timestamp to
+// the same form to avoid time-of-day and timezone shifts in display and checks.
 fun normalizeDateToUtcStartOfDay(date: Long): Long {
     val calendar = Calendar.getInstance(UTC_TIME_ZONE).apply {
         timeInMillis = date

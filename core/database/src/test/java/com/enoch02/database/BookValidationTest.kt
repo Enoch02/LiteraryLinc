@@ -7,6 +7,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.util.Calendar
 import java.util.TimeZone
+import java.util.concurrent.TimeUnit
 
 class BookValidationTest {
     private fun createBook(
@@ -99,24 +100,41 @@ class BookValidationTest {
     @Test
     fun completionDateBeforeStartDateIsRejected() {
         val exception = assertThrows(IllegalArgumentException::class.java) {
-            createBook(dateStarted = 2000L, dateCompleted = 1000L)
+            createBook(
+                dateStarted = TimeUnit.DAYS.toMillis(2),
+                dateCompleted = TimeUnit.DAYS.toMillis(1)
+            )
         }
 
         assertEquals("Completion date can not come before start date", exception.message)
     }
 
     @Test
+    fun sameDayDatesAreAcceptedRegardlessOfTimeOfDay() {
+        val start = utcMillis(2026, Calendar.DECEMBER, 21, 18, 0)
+        val completed = utcMillis(2026, Calendar.DECEMBER, 21, 9, 0)
+
+        val book = createBook(dateStarted = start, dateCompleted = completed)
+
+        assertEquals(normalizeDateToUtcStartOfDay(start), book.dateStarted)
+        assertEquals(normalizeDateToUtcStartOfDay(completed), book.dateCompleted)
+    }
+
+    @Test
     fun dateOnlyValuesAreNormalizedToUtcStartOfDay() {
-        val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
-            clear()
-            set(2026, Calendar.DECEMBER, 21, 15, 30, 0)
-        }
-        val timestamp = calendar.timeInMillis
+        val timestamp = utcMillis(2026, Calendar.DECEMBER, 21, 15, 30)
         val expected = normalizeDateToUtcStartOfDay(timestamp)
 
         val book = createBook(dateStarted = timestamp, dateCompleted = timestamp)
 
         assertEquals(expected, book.dateStarted)
         assertEquals(expected, book.dateCompleted)
+    }
+
+    private fun utcMillis(year: Int, month: Int, day: Int, hour: Int, minute: Int): Long {
+        return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(year, month, day, hour, minute)
+        }.timeInMillis
     }
 }
