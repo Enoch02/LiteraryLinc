@@ -10,7 +10,7 @@ private const val DATE_PATTERN = "dd MMM yyyy"
 private val UTC_TIME_ZONE: TimeZone = TimeZone.getTimeZone("UTC")
 
 private fun utcDateFormatter(): SimpleDateFormat {
-    return SimpleDateFormat(DATE_PATTERN, Locale.ROOT).apply {
+    return SimpleDateFormat(DATE_PATTERN, Locale.getDefault()).apply {
         timeZone = UTC_TIME_ZONE
         isLenient = false
     }
