@@ -1,10 +1,10 @@
 package com.enoch02.literarylinc.navigation
 
-enum class TopLevelDestination {
-    BOOK_LIST,
-    READER,
-    STATS,
-    MORE
+enum class TopLevelDestination(val route: String) {
+    BOOK_LIST("top_level_book_list"),
+    READER("top_level_reader"),
+    STATS("top_level_stats"),
+    MORE("top_level_more")
 }
 
 sealed class Screen(val route: String) {

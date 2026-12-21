@@ -1,7 +1,9 @@
 package com.enoch02.literarylinc.ui
 
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
@@ -23,7 +25,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import com.enoch02.booklist.BookListScreen
 import com.enoch02.booklist.components.BookViewMode
 import com.enoch02.database.model.ReaderSorting
@@ -61,7 +67,11 @@ import kotlinx.coroutines.launch
 @Composable
 fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hiltViewModel()) {
     val scope = rememberCoroutineScope()
-    var currentScreen by rememberSaveable { mutableStateOf(TopLevelDestination.READER) }
+    val tabNavController = rememberNavController()
+    val currentBackStackEntry by tabNavController.currentBackStackEntryAsState()
+    val currentScreen = TopLevelDestination.entries.firstOrNull {
+        it.route == currentBackStackEntry?.destination?.route
+    } ?: TopLevelDestination.READER
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -79,19 +89,12 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
         .collectAsState(initial = null)
     var isSearchingInReaderList by rememberSaveable { mutableStateOf(false) }
 
-    var enableDrawerGestures by rememberSaveable { mutableStateOf(true) }
-
     // stats
     val readingGoal by viewModel.readingGoal.collectAsState(0)
     val readingProgress by viewModel.readingProgress.collectAsState(0)
 
-    LaunchedEffect(
-        key1 = currentScreen,
-        block = {
-            enableDrawerGestures =
-                currentScreen == TopLevelDestination.BOOK_LIST || currentScreen == TopLevelDestination.READER
-        }
-    )
+    val enableDrawerGestures =
+        currentScreen == TopLevelDestination.BOOK_LIST || currentScreen == TopLevelDestination.READER
 
     ModalNavigationDrawer(
         gesturesEnabled = enableDrawerGestures,
@@ -209,7 +212,19 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                         screens.forEachIndexed { index, screen ->
                             NavigationBarItem(
                                 selected = screen == currentScreen,
-                                onClick = { currentScreen = screen },
+                                onClick = {
+                                    if (screen != currentScreen) {
+                                        tabNavController.navigate(screen.route) {
+                                            popUpTo(
+                                                tabNavController.graph.findStartDestination().id
+                                            ) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                },
                                 icon = {
                                     Icon(imageVector = icons[index], contentDescription = null)
                                 },
@@ -241,104 +256,104 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                 content = { paddingValues ->
                     RequestNotificationPermission()
 
-                    Crossfade(
-                        targetState = currentScreen,
-                        content = {
-                            when (it) {
-                                TopLevelDestination.BOOK_LIST -> {
-                                    BookListSortOptionsAlert(
-                                        showBookListSortOptions = showBookListSortOptions,
-                                        currentBookListSorting = currentBookListSorting,
-                                        onDismiss = {
-                                            showBookListSortOptions = false
-                                        },
-                                        onSortingClicked = { picked ->
-                                            showBookListSortOptions = false
-                                            currentBookListSorting = picked
-                                        }
-                                    )
-
-                                    when (statusFilter) {
-                                        null -> {
-                                            CircularProgressIndicator()
-                                        }
-                                        else -> {
-                                            BookListScreen(
-                                                modifier = Modifier.padding(paddingValues),
-                                                scope = scope,
-                                                sorting = currentBookListSorting,
-                                                statusFilter = statusFilter!!,
-                                                listViewMode = bookViewMode,
-                                                onItemClick = { id ->
-                                                    navController.navigate(Screen.BookDetail.withArgs(id.toString()))
-                                                },
-                                                onItemEdit = { id ->
-                                                    navController.navigate(Screen.EditBook.withArgs(id.toString()))
-                                                },
-                                                isSearching = isSearchingInBookList,
-                                                onDismissSearching = {
-                                                    isSearchingInBookList = false
-                                                }
-                                            )
-                                        }
+                    NavHost(
+                        navController = tabNavController,
+                        startDestination = TopLevelDestination.READER.route,
+                        enterTransition = { fadeIn(animationSpec = tween(300)) },
+                        exitTransition = { fadeOut(animationSpec = tween(300)) },
+                        builder = {
+                            composable(TopLevelDestination.BOOK_LIST.route) {
+                                BookListSortOptionsAlert(
+                                    showBookListSortOptions = showBookListSortOptions,
+                                    currentBookListSorting = currentBookListSorting,
+                                    onDismiss = {
+                                        showBookListSortOptions = false
+                                    },
+                                    onSortingClicked = { picked ->
+                                        showBookListSortOptions = false
+                                        currentBookListSorting = picked
                                     }
-                                }
+                                )
 
-                                TopLevelDestination.READER -> {
-                                    ReaderListSortOptionsAlert(
-                                        showReaderListSortOptions = showReaderListSortOptions,
-                                        currentReaderListSorting = currentReaderListSorting,
-                                        onDismiss = {
-                                            showReaderListSortOptions = false
-                                        },
-                                        onSortingClicked = { picked ->
-                                            showReaderListSortOptions = false
-                                            currentReaderListSorting = picked
-                                        }
-                                    )
-
-                                    when (currentReaderListFilter) {
-                                        null -> {
-                                            CircularProgressIndicator()
-                                        }
-
-                                        else -> {
-                                            ReaderListScreen(
-                                                modifier = Modifier.padding(paddingValues),
-                                                sorting = currentReaderListSorting,
-                                                filter = currentReaderListFilter!!,
-                                                isSearching = isSearchingInReaderList,
-                                                onScanForDocs = {
-                                                    navController.navigate(MoreScreenDestination.FileScan.route)
-                                                },
-                                                onDismissSearching = {
-                                                    isSearchingInReaderList = false
-                                                },
-                                                snackbarHostState = snackbarHostState
-                                            )
-                                        }
+                                when (statusFilter) {
+                                    null -> {
+                                        CircularProgressIndicator()
                                     }
-                                }
-
-                                TopLevelDestination.STATS -> {
-                                    StatsScreen(
-                                        modifier = Modifier.padding(paddingValues),
-                                        snackbarHostState = snackbarHostState,
-                                        onSaveProgressData = { goal, progress ->
-                                            viewModel.updateReadingGoalData(goal, progress)
-                                        }
-                                    )
-                                }
-
-                                TopLevelDestination.MORE -> {
-                                    MoreScreen(
-                                        navController = navController,
-                                        modifier = Modifier.padding(paddingValues)
-                                    )
+                                    else -> {
+                                        BookListScreen(
+                                            modifier = Modifier.padding(paddingValues),
+                                            scope = scope,
+                                            sorting = currentBookListSorting,
+                                            statusFilter = statusFilter!!,
+                                            listViewMode = bookViewMode,
+                                            onItemClick = { id ->
+                                                navController.navigate(Screen.BookDetail.withArgs(id.toString()))
+                                            },
+                                            onItemEdit = { id ->
+                                                navController.navigate(Screen.EditBook.withArgs(id.toString()))
+                                            },
+                                            isSearching = isSearchingInBookList,
+                                            onDismissSearching = {
+                                                isSearchingInBookList = false
+                                            }
+                                        )
+                                    }
                                 }
                             }
-                        },
-                        label = "MainScaffold Cross-fade"
+
+                            composable(TopLevelDestination.READER.route) {
+                                ReaderListSortOptionsAlert(
+                                    showReaderListSortOptions = showReaderListSortOptions,
+                                    currentReaderListSorting = currentReaderListSorting,
+                                    onDismiss = {
+                                        showReaderListSortOptions = false
+                                    },
+                                    onSortingClicked = { picked ->
+                                        showReaderListSortOptions = false
+                                        currentReaderListSorting = picked
+                                    }
+                                )
+
+                                when (currentReaderListFilter) {
+                                    null -> {
+                                        CircularProgressIndicator()
+                                    }
+
+                                    else -> {
+                                        ReaderListScreen(
+                                            modifier = Modifier.padding(paddingValues),
+                                            sorting = currentReaderListSorting,
+                                            filter = currentReaderListFilter!!,
+                                            isSearching = isSearchingInReaderList,
+                                            onScanForDocs = {
+                                                navController.navigate(MoreScreenDestination.FileScan.route)
+                                            },
+                                            onDismissSearching = {
+                                                isSearchingInReaderList = false
+                                            },
+                                            snackbarHostState = snackbarHostState
+                                        )
+                                    }
+                                }
+                            }
+
+                            composable(TopLevelDestination.STATS.route) {
+                                StatsScreen(
+                                    modifier = Modifier.padding(paddingValues),
+                                    snackbarHostState = snackbarHostState,
+                                    onSaveProgressData = { goal, progress ->
+                                        viewModel.updateReadingGoalData(goal, progress)
+                                    }
+                                )
+                            }
+
+                            composable(TopLevelDestination.MORE.route) {
+                                MoreScreen(
+                                    navController = navController,
+                                    modifier = Modifier.padding(paddingValues)
+                                )
+                            }
+                        }
                     )
                 },
                 snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
