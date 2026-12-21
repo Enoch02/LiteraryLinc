@@ -13,17 +13,16 @@ import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.LLDocument
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.MuPDFCore
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.io.InputStream
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.Calendar
 import java.util.Date
-import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -66,44 +65,41 @@ suspend fun addDocumentsToDb(
     if (files.isEmpty()) {
         return
     }
-    val jobs = mutableListOf<Deferred<Unit>>()
-    val limitedDispatcher = Executors.newFixedThreadPool(10).asCoroutineDispatcher()
-    val scope = CoroutineScope(limitedDispatcher)
+    val semaphore = Semaphore(permits = 10)
 
-    for (file in files) {
-        if (file.isFile && allowedTypes.contains(file.type)) {
-            val job = scope.async {
-                val fileUri = file.uri
-                val fileName = file.name ?: "Unknown"
-                val nameWithoutExtension = fileName.substringBeforeLast(".")
-                val metadata = getDocumentMetadata(context, fileUri)
-                val documentName =
-                    if (metadata?.title.isNullOrEmpty()) nameWithoutExtension else metadata?.title
+    coroutineScope {
+        for (file in files) {
+            if (file.isFile && allowedTypes.contains(file.type)) {
+                launch(Dispatchers.IO) {
+                    semaphore.withPermit {
+                        val fileUri = file.uri
+                        val fileName = file.name ?: "Unknown"
+                        val nameWithoutExtension = fileName.substringBeforeLast(".")
+                        val metadata = getDocumentMetadata(context, fileUri)
+                        val documentName =
+                            if (metadata?.title.isNullOrEmpty()) nameWithoutExtension else metadata.title
 
-                dao.insertDocument(
-                    LLDocument(
-                        id = file.getDocumentFileMd5(context.contentResolver).toString(),
-                        contentUri = fileUri,
-                        name = documentName.toString(),
-                        author = metadata?.author ?: "",
-                        pages = metadata?.pages ?: 0,
-                        currentPage = 0,
-                        sizeInMb = metadata?.sizeInMb ?: 0.0,
-                        lastRead = getCurrentDate(),
-                        type = fileName.substringAfterLast(".").uppercase(),
-                        autoTrackable = file.type != "application/vnd.comicbook+zip"
-                    )
-                )
+                        dao.insertDocument(
+                            LLDocument(
+                                id = file.getDocumentFileMd5(context.contentResolver).toString(),
+                                contentUri = fileUri,
+                                name = documentName.toString(),
+                                author = metadata?.author ?: "",
+                                pages = metadata?.pages ?: 0,
+                                currentPage = 0,
+                                sizeInMb = metadata?.sizeInMb ?: 0.0,
+                                lastRead = getCurrentDate(),
+                                type = fileName.substringAfterLast(".").uppercase(),
+                                autoTrackable = file.type != "application/vnd.comicbook+zip"
+                            )
+                        )
+                    }
+                }
+            } else if (file.isDirectory) {
+                addDocumentsToDb(context, file.uri, scanned, dao)
             }
-
-            jobs.add(job)
-        } else if (file.isDirectory) {
-            // Recursive call for subdirectories
-            addDocumentsToDb(context, file.uri, scanned, dao)
         }
     }
-
-    jobs.awaitAll()
 }
 
 data class DocumentMetadata(
