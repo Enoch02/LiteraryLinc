@@ -25,7 +25,7 @@ internal fun targetCoverSize(width: Int, height: Int): CoverDimensions {
     )
 }
 
-internal fun coverSampleSize(width: Int, height: Int): Int {
+fun coverSampleSize(width: Int, height: Int): Int {
     var sampleSize = 1
     while (
         width / sampleSize > MAX_COVER_WIDTH * 2 ||
