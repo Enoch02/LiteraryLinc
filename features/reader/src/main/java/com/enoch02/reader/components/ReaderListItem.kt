@@ -6,13 +6,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
@@ -31,12 +28,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,7 +69,6 @@ fun ReaderListItem(
     onDeleteDocument: () -> Unit,
     onShare: () -> Unit,
 ) {
-    val context = LocalContext.current
     var showOptions by remember {
         mutableStateOf(false)
     }
@@ -127,9 +120,8 @@ fun ReaderListItem(
             AsyncImage(
                 model = cover,
                 contentDescription = null,
-                modifier = Modifier
-                    .width(80.dp)
-                    .fillMaxHeight()
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(width = 80.dp, height = 112.dp)
             )
         },
         supportingContent = {
@@ -139,216 +131,166 @@ fun ReaderListItem(
             ) {
                 val favoriteIcon =
                     if (document.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline
-                val tooltipPosition = TooltipDefaults.rememberPlainTooltipPositionProvider()
 
-                TooltipBox(
-                    tooltip = {
-                        ToolTipText(text = stringResource(LLString.addToFavorites))
-                    },
-                    state = rememberTooltipState(isPersistent = false),
-                    positionProvider = tooltipPosition,
+                IconButton(
+                    onClick = onAddToFavoritesClicked,
                     content = {
-                        IconButton(
-                            onClick = onAddToFavoritesClicked,
-                            content = {
-                                Icon(
-                                    imageVector = favoriteIcon,
-                                    contentDescription = stringResource(LLString.addToFavorites),
-                                    tint = if (document.isFavorite) {
-                                        ReaderColors.activatedIconColor
-                                    } else {
-                                        LocalContentColor.current
-                                    }
-                                )
+                        Icon(
+                            imageVector = favoriteIcon,
+                            contentDescription = stringResource(LLString.addToFavorites),
+                            tint = if (document.isFavorite) {
+                                ReaderColors.activatedIconColor
+                            } else {
+                                LocalContentColor.current
                             }
                         )
                     }
                 )
 
-                TooltipBox(
-                    tooltip = {
-                        ToolTipText(text = stringResource(LLString.markAsRead))
-                    },
-                    state = rememberTooltipState(isPersistent = false),
-                    positionProvider = tooltipPosition,
+                IconButton(
+                    onClick = onMarkAsReadClicked,
                     content = {
-                        IconButton(
-                            onClick = onMarkAsReadClicked,
-                            content = {
-                                Icon(
-                                    imageVector = Icons.Rounded.DoneAll,
-                                    contentDescription = stringResource(LLString.markAsRead),
-                                    tint = if (document.isRead || document.pages == document.currentPage) {
-                                        ReaderColors.activatedIconColor
-                                    } else {
-                                        LocalContentColor.current
-                                    }
-                                )
+                        Icon(
+                            imageVector = Icons.Rounded.DoneAll,
+                            contentDescription = stringResource(LLString.markAsRead),
+                            tint = if (document.isRead || document.pages == document.currentPage) {
+                                ReaderColors.activatedIconColor
+                            } else {
+                                LocalContentColor.current
                             }
                         )
                     }
                 )
 
-                TooltipBox(
-                    tooltip = {
-                        ToolTipText(text = stringResource(LLString.doNotAutoTrack))
-                    },
-                    state = rememberTooltipState(isPersistent = false),
-                    positionProvider = tooltipPosition,
+                IconButton(
+                    onClick = onToggleAutoTracking,
                     content = {
-                        IconButton(
-                            onClick = onToggleAutoTracking,
-                            content = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Block,
-                                    contentDescription = stringResource(LLString.doNotAutoTrack),
-                                    tint = if (document.autoTrackable) {
-                                        LocalContentColor.current
-                                    } else {
-                                        ReaderColors.blockedIconColor
-                                    }
-                                )
+                        Icon(
+                            imageVector = Icons.Rounded.Block,
+                            contentDescription = stringResource(LLString.doNotAutoTrack),
+                            tint = if (document.autoTrackable) {
+                                LocalContentColor.current
+                            } else {
+                                ReaderColors.blockedIconColor
                             }
                         )
                     }
                 )
 
-                TooltipBox(
-                    tooltip = {
-                        ToolTipText(text = stringResource(LLString.more))
-                    },
-                    state = rememberTooltipState(isPersistent = false),
-                    positionProvider = tooltipPosition,
+                IconButton(
+                    onClick = { showOptions = true },
                     content = {
-                        IconButton(
-                            onClick = { showOptions = true },
-                            content = {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoreVert,
-                                    contentDescription = stringResource(LLString.more)
-                                )
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = stringResource(LLString.more)
+                        )
 
-                                DropdownMenu(
-                                    expanded = showOptions,
-                                    shape = RoundedCornerShape(4.dp),
-                                    onDismissRequest = { showOptions = false },
-                                    content = {
+                        if (showOptions) {
+                            val context = LocalContext.current
+                            DropdownMenu(
+                                expanded = true,
+                                shape = RoundedCornerShape(4.dp),
+                                onDismissRequest = { showOptions = false },
+                                content = {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(LLString.addToBooklist)) },
+                                        enabled = !documentInBookList,
+                                        onClick = {
+                                            onAddToBookList()
+                                            showOptions = false
+                                        },
+                                    )
+
+                                    if (document.isRead) {
                                         DropdownMenuItem(
-                                            text = { Text(stringResource(LLString.addToBooklist)) },
-                                            enabled = !documentInBookList,
+                                            text = { Text(stringResource(LLString.markAsRereading)) },
                                             onClick = {
-                                                onAddToBookList()
-                                                showOptions = false
-                                            },
-                                        )
-
-                                        if (document.isRead) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(LLString.markAsRereading)) },
-                                                onClick = {
-                                                    Toast.makeText(
-                                                        context,
-                                                        "Coming Soon!",
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                    showOptions = false
-                                                }
-                                            )
-                                        }
-
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(LLString.share)) },
-                                            onClick = {
-                                                onShare()
+                                                Toast.makeText(
+                                                    context,
+                                                    "Coming Soon!",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
                                                 showOptions = false
                                             }
                                         )
+                                    }
 
-                                        HorizontalDivider()
-
-                                        if (documentInBookList) {
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        text = stringResource(LLString.removeFromBooklist),
-                                                        color = Color.Red
-                                                    )
-                                                },
-                                                onClick = {
-                                                    showOptions = false
-                                                    confirmationDialogText =
-                                                        LLString.documentRemovalWarning
-                                                    showConfirmationDialog = true
-                                                }
-                                            )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(LLString.share)) },
+                                        onClick = {
+                                            onShare()
+                                            showOptions = false
                                         }
+                                    )
 
+                                    HorizontalDivider()
+
+                                    if (documentInBookList) {
                                         DropdownMenuItem(
                                             text = {
                                                 Text(
-                                                    text = stringResource(LLString.delete),
+                                                    text = stringResource(LLString.removeFromBooklist),
                                                     color = Color.Red
                                                 )
                                             },
                                             onClick = {
                                                 showOptions = false
                                                 confirmationDialogText =
-                                                    LLString.documentDeletionWarning
+                                                    LLString.documentRemovalWarning
                                                 showConfirmationDialog = true
                                             }
                                         )
                                     }
-                                )
-                            }
-                        )
+
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = stringResource(LLString.delete),
+                                                color = Color.Red
+                                            )
+                                        },
+                                        onClick = {
+                                            showOptions = false
+                                            confirmationDialogText =
+                                                LLString.documentDeletionWarning
+                                            showConfirmationDialog = true
+                                        }
+                                    )
+                                }
+                            )
+                        }
                     }
                 )
             }
         },
         modifier = modifier
-            .height(IntrinsicSize.Min)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
     )
 
-    ConfirmationDialog(
-        showConfirmationDialog = showConfirmationDialog,
-        onDismiss = {
-            showConfirmationDialog = false
-        },
-        onConfirm = {
-            when (confirmationDialogText) {
-                LLString.documentRemovalWarning -> {
-                    onRemoveFromBookList()
+    if (showConfirmationDialog) {
+        ConfirmationDialog(
+            showConfirmationDialog = true,
+            onDismiss = {
+                showConfirmationDialog = false
+            },
+            onConfirm = {
+                when (confirmationDialogText) {
+                    LLString.documentRemovalWarning -> {
+                        onRemoveFromBookList()
+                    }
+
+                    LLString.documentDeletionWarning -> {
+                        onDeleteDocument()
+                    }
                 }
 
-                LLString.documentDeletionWarning -> {
-                    onDeleteDocument()
-                }
-            }
-
-            showConfirmationDialog = false
-        },
-        title = stringResource(LLString.warning),
-        text = stringResource(confirmationDialogText)
-    )
-}
-
-@Composable
-private fun ToolTipText(modifier: Modifier = Modifier, text: String) {
-    Surface(
-        modifier = modifier.padding(4.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shadowElevation = 4.dp,
-        shape = MaterialTheme.shapes.extraSmall
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(8.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant // Text color for contrast
+                showConfirmationDialog = false
+            },
+            title = stringResource(LLString.warning),
+            text = stringResource(confirmationDialogText)
         )
     }
 }
