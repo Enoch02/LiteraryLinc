@@ -124,7 +124,13 @@ class ReaderListViewModel @Inject constructor(
      * */
     fun toggleDocumentReadStatus(document: LLDocument) {
         viewModelScope.launch(Dispatchers.IO) {
-            documentDao.updateDocument(document.copy(isRead = !document.isRead))
+            val markingRead = !document.isRead
+            documentDao.updateDocument(
+                document.copy(
+                    isRead = markingRead,
+                    currentPage = if (markingRead) document.pages else 0,
+                )
+            )
 
             if (bookDao.doesBookExistByMd5(document.id)) {
                 val temp = bookDao.getBookByMd5(document.id)

@@ -77,7 +77,6 @@ import com.enoch02.resources.mupdf.model.SearchResult
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.LLDocumentViewModel
 import com.enoch02.viewer.model.ContentState
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.rememberZoomableState
@@ -137,7 +136,7 @@ fun DocumentView(
 
                 LaunchedEffect(pagerState) {
                     // Collect the current page index whenever it changes
-                    snapshotFlow { pagerState.currentPage }.collectLatest { currentPage ->
+                    snapshotFlow { pagerState.currentPage }.collect { currentPage ->
                         viewModel.currentPage = currentPage
                         viewModel.updateDocumentData()
                     }
