@@ -100,6 +100,7 @@
     <string name="select_other_directories">Select other directories</string>
     <string name="total_selected">Total Selected: %1$s</string>
     <string name="remove_other_directories">Remove other directories</string>
+    <string name="no_other_dirs_selected">No other directories selected</string>
     <string name="scanned_directories">Scanned Directories</string>
     <string name="delete">Delete</string>
     <string name="appearance">Appearance</string>

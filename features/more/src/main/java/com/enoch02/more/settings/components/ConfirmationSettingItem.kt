@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.enoch02.resources.LLString
 
 @Composable
@@ -27,7 +26,7 @@ fun ConfirmationSettingItem(
     var showConfirmationDialog by remember { mutableStateOf(false) }
 
     ListItem(
-        headlineContent = {
+        content = {
             Text(text = label)
         },
         supportingContent = {
@@ -37,8 +36,7 @@ fun ConfirmationSettingItem(
         },
         modifier = Modifier.clickable {
             showConfirmationDialog = true
-        },
-        tonalElevation = 10.dp
+        }
     )
 
     if (showConfirmationDialog) {

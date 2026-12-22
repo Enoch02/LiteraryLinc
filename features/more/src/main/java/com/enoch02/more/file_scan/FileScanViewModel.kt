@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.enoch02.database.dao.DocumentDao
+import com.enoch02.resources.LLString
 import com.enoch02.resources.workers.APP_PREFS_KEY
 import com.enoch02.resources.workers.DOCUMENT_DIR_KEY
 import com.enoch02.resources.workers.file_scan.DocumentScanRepository
@@ -34,6 +35,11 @@ import androidx.core.net.toUri
 
 const val TAG = "FileScan"
 
+data class ScanDirectory(
+    val name: String,
+    val uri: Uri
+)
+
 @HiltViewModel
 class FileScanViewModel @Inject constructor(
     private val documentScanRepository: DocumentScanRepository,
@@ -43,7 +49,7 @@ class FileScanViewModel @Inject constructor(
 ) : ViewModel() {
     var documentDirectory: Uri? by mutableStateOf(null)
     var totalDocuments = documentDao.getDocumentCount()
-    var scanDirectories by mutableStateOf(emptyMap<String?, Uri>())
+    var scanDirectories by mutableStateOf(emptyList<ScanDirectory>())
 
     private var coverScanCollectionJob: Job? = null
     private var fileScanWorkCollectionJob: Job? = null
@@ -121,10 +127,10 @@ class FileScanViewModel @Inject constructor(
     }
 
     fun loadDocuments(context: Context, isScanningFiles: Boolean, isScanningCovers: Boolean) {
-        if (documentDirectory == null) {
+        if (documentDirectory == null && scanDirectories.isEmpty()) {
             Toast.makeText(
                 context,
-                "Select app directory",
+                context.getString(LLString.selectAppDir),
                 Toast.LENGTH_SHORT
             )
                 .show()
@@ -141,10 +147,10 @@ class FileScanViewModel @Inject constructor(
     }
 
     fun rescanCovers(context: Context, isScanningFiles: Boolean, isScanningCovers: Boolean) {
-        if (documentDirectory == null || scanDirectories.isEmpty()) {
+        if (documentDirectory == null && scanDirectories.isEmpty()) {
             Toast.makeText(
                 context,
-                "Select app directory",
+                context.getString(LLString.selectAppDir),
                 Toast.LENGTH_SHORT
             )
                 .show()
@@ -168,7 +174,24 @@ class FileScanViewModel @Inject constructor(
         documentScanRepository.cancelPeriodicScan()
     }
 
-    fun savePickedDirectoryUri(context: Context, uri: Uri) {
+    fun selectAppDirectory(context: Context, uri: Uri) {
+        val previousDirectory = documentDirectory
+        takePersistedAccess(context, uri)
+        if (previousDirectory != null && previousDirectory != uri) {
+            releasePersistedAccess(context, previousDirectory)
+        }
+        documentDirectory = uri
+        savePickedDirectoryUri(context, uri)
+        refreshDirectories(context)
+    }
+
+    fun addOtherDirectory(context: Context, uri: Uri) {
+        if (uri == documentDirectory) return
+        takePersistedAccess(context, uri)
+        refreshDirectories(context)
+    }
+
+    private fun savePickedDirectoryUri(context: Context, uri: Uri) {
         val sharedPreferences = context.getSharedPreferences(APP_PREFS_KEY, Context.MODE_PRIVATE)
         with(sharedPreferences.edit()) {
             putString(DOCUMENT_DIR_KEY, uri.toString())
@@ -176,49 +199,77 @@ class FileScanViewModel @Inject constructor(
         }
     }
 
-    fun isDirectoryPickedBefore(context: Context): Boolean {
+    private fun clearPickedDirectoryUri(context: Context) {
         val sharedPreferences = context.getSharedPreferences(APP_PREFS_KEY, Context.MODE_PRIVATE)
-        val uriString = sharedPreferences.getString(DOCUMENT_DIR_KEY, null)
-
-        if (uriString != null) {
-            val uri = uriString.toUri()
-            val persistedUris = context.contentResolver.persistedUriPermissions
-            for (persistedUri in persistedUris) {
-                if (persistedUri.uri == uri) {
-                    documentDirectory = persistedUri.uri
-                    return true
-                }
-            }
+        with(sharedPreferences.edit()) {
+            remove(DOCUMENT_DIR_KEY)
+            apply()
         }
+    }
 
-        return false
+    private fun getPickedDirectoryUri(context: Context): Uri? {
+        val sharedPreferences = context.getSharedPreferences(APP_PREFS_KEY, Context.MODE_PRIVATE)
+        return sharedPreferences.getString(DOCUMENT_DIR_KEY, null)?.toUri()
     }
 
     /**
-     * Retrieves the list of directories the user has granted persistent access to.
+     * Refreshes the selected scan directories from the persisted URI permissions.
      *
-     * @param context The context to access the content resolver.
-     * @return A list of URIs representing the directories with persistent access.
+     * The app directory is tracked separately from the additional scan directories so it
+     * cannot appear in (or be removed from) the "other directories" list.
      */
-    fun getPersistedDirectories(context: Context) {
-        fun extractFolderName(uri: Uri): String? {
-            // Get the last path segment (after "tree/")
-            val lastSegment = uri.lastPathSegment ?: return null
-            // Decode the URI-encoded string
-            val decodedSegment = URLDecoder.decode(lastSegment, StandardCharsets.UTF_8.name())
-            // Split the decoded string by ":" to get the actual folder path
-            val splitSegment = decodedSegment.split(":")
+    fun refreshDirectories(context: Context) {
+        val persistedUris = context.contentResolver.persistedUriPermissions
+            .filter { it.isReadPermission }
+            .map { it.uri }
+            .distinct()
 
-            // Return the last part of the folder path (the folder name)
-            return splitSegment.getOrNull(1)?.substringAfterLast('/')
+        val savedUri = getPickedDirectoryUri(context)
+        val appDirectory = when {
+            documentDirectory != null && documentDirectory in persistedUris -> documentDirectory
+            savedUri != null && savedUri in persistedUris -> savedUri
+            else -> null
         }
 
+        when {
+            appDirectory == null -> clearPickedDirectoryUri(context)
+            appDirectory != savedUri -> savePickedDirectoryUri(context, appDirectory)
+        }
+        documentDirectory = appDirectory
 
-        val persistedUriPermissions = context.contentResolver.persistedUriPermissions
-        val uris = persistedUriPermissions.map { it.uri }
+        scanDirectories = persistedUris
+            .filterNot { it == appDirectory }
+            .map { uri -> ScanDirectory(name = extractFolderName(uri), uri = uri) }
+    }
 
-        scanDirectories = uris.associateBy { uri ->
-            extractFolderName(uri)
+    private fun extractFolderName(uri: Uri): String {
+        val lastSegment = uri.lastPathSegment ?: return uri.toString()
+        val decodedSegment = URLDecoder.decode(lastSegment, StandardCharsets.UTF_8.name())
+        return decodedSegment
+            .substringAfter(':', missingDelimiterValue = decodedSegment)
+            .substringAfterLast('/')
+            .ifBlank { uri.toString() }
+    }
+
+    private fun takePersistedAccess(context: Context, uri: Uri) {
+        try {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Could not persist access for $uri", e)
+        }
+    }
+
+    private fun releasePersistedAccess(context: Context, uri: Uri) {
+        try {
+            context.contentResolver.releasePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Could not release access for $uri", e)
         }
     }
 
@@ -229,16 +280,12 @@ class FileScanViewModel @Inject constructor(
      * @param uri The Uri of the folder or document for which to revoke access.
      */
     fun removePersistedFolderAccess(context: Context, uri: Uri) {
-        try {
-            // Release both read and write URI permissions
-            context.contentResolver.releasePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
-        } catch (e: SecurityException) {
-            e.printStackTrace()
-            // Handle exception if the URI permission does not exist or was already released
+        releasePersistedAccess(context, uri)
+        if (documentDirectory == uri) {
+            documentDirectory = null
+            clearPickedDirectoryUri(context)
         }
+        refreshDirectories(context)
     }
 
     fun switchPreference(key: SettingsRepository.BooleanPreferenceType, newValue: Boolean) {

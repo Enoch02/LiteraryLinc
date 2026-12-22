@@ -91,6 +91,7 @@ object LLString {
     val selectOtherDirs = R.string.select_other_directories
     val totalSelected = R.string.total_selected
     val removeOtherDirs = R.string.remove_other_directories
+    val noOtherDirs = R.string.no_other_dirs_selected
     val scannedDirs = R.string.scanned_directories
     val delete = R.string.delete
     val appearance = R.string.appearance

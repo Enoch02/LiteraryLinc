@@ -18,8 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.enoch02.resources.LLString
 
 @Composable
@@ -28,20 +26,18 @@ fun DialogSettingItem(
     title: String,
     values: List<String>,
     selected: String,
-    tonalElevation: Dp,
     onSelectionChange: (value: String) -> Unit
 ) {
     var showOptionDialog by remember { mutableStateOf(false) }
 
     ListItem(
-        headlineContent = { Text(text = stringResource(LLString.fileScanFrequency)) },
+        content = { Text(text = stringResource(LLString.fileScanFrequency)) },
         supportingContent = { Text(text = selected) },
         modifier = modifier
             .fillMaxWidth()
             .clickable {
                 showOptionDialog = true
             },
-        tonalElevation = tonalElevation
     )
 
     if (showOptionDialog) {
@@ -62,7 +58,7 @@ fun DialogSettingItem(
                                         }
                                     )
                                 },
-                                headlineContent = { Text(text = value) },
+                                content = { Text(text = value) },
                                 modifier = Modifier.clickable {
                                     onSelectionChange(value)
                                     showOptionDialog = false
@@ -90,6 +86,5 @@ private fun Preview() {
         title = "Title",
         values = listOf("A", "B", "C"),
         selected = "B",
-        tonalElevation = 10.dp
     ) { }
 }
