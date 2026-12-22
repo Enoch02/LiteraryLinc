@@ -5,12 +5,13 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import com.enoch02.util.getFileFromUri
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -21,9 +22,13 @@ private const val TAG = "COVER_REPO"
 
 class BookCoverRepository(private val context: Context) {
     private val coverFolder = File(context.filesDir.path, "covers/")
+    private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _latestCoverPath = MutableStateFlow<Map<String, String?>>(emptyMap())
+    val latestCoverPath: StateFlow<Map<String, String?>> = _latestCoverPath
 
     init {
         ensureCoverFolderExists()
+        repositoryScope.launch { getCoverFolderSnapshot() }
     }
 
     private fun ensureCoverFolderExists() {
@@ -32,12 +37,13 @@ class BookCoverRepository(private val context: Context) {
         }
     }
 
-    val latestCoverPath: Flow<Map<String, String?>> = flow {
-        while (true) {
-            emit(getCoverFolderSnapshot())
-            delay(5000)
-        }
-    }.flowOn(Dispatchers.IO)
+    private fun updateCoverSnapshot(file: File) {
+        _latestCoverPath.update { it + (file.name to file.absolutePath) }
+    }
+
+    private fun removeCoverFromSnapshot(name: String) {
+        _latestCoverPath.update { covers -> covers.filterKeys { !it.contains(name) } }
+    }
 
     suspend fun copyCover(coverUri: Uri): String = withContext(Dispatchers.IO) {
         val sourceFile = getFileFromUri(context, coverUri)
@@ -51,6 +57,7 @@ class BookCoverRepository(private val context: Context) {
         val destination = File(coverFolder, sourceFile.name)
         try {
             saveCoverBitmap(bitmap, destination)
+            updateCoverSnapshot(destination)
         } finally {
             bitmap.recycle()
         }
@@ -65,6 +72,7 @@ class BookCoverRepository(private val context: Context) {
 
             try {
                 saveCoverBitmap(bitmap, coverFile)
+                updateCoverSnapshot(coverFile)
                 coverFile.name
             } catch (e: Exception) {
                 coverFile.delete()
@@ -83,6 +91,7 @@ class BookCoverRepository(private val context: Context) {
 
             try {
                 saveCoverBitmap(bitmap, file)
+                updateCoverSnapshot(file)
                 Result.success(file.name)
             } catch (e: Exception) {
                 file.delete()
@@ -108,23 +117,27 @@ class BookCoverRepository(private val context: Context) {
             latestPathMap[it.name] = it.absolutePath
         }
 
-        return latestPathMap.toMap()
+        val snapshot = latestPathMap.toMap()
+        _latestCoverPath.value = snapshot
+        return snapshot
     }
 
-    suspend fun deleteCover(name: String): Result<Unit> {
+    suspend fun deleteCover(name: String): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val fileToDelete = latestCoverPath.first()
+            val covers = _latestCoverPath.value.ifEmpty { getCoverFolderSnapshot() }
+            val fileToDelete = covers
                 .filterKeys { it.contains(name) }
                 .firstNotNullOf { it.value }
             val file = File(fileToDelete)
 
-            return if (file.delete()) {
+            if (file.delete()) {
+                removeCoverFromSnapshot(name)
                 Result.success(Unit)
             } else {
                 Result.failure(IOException("Could not delete ${file.absolutePath}"))
             }
         } catch (e: Exception) {
-            return Result.failure(e)
+            Result.failure(e)
         }
     }
 
@@ -150,6 +163,7 @@ class BookCoverRepository(private val context: Context) {
                 } finally {
                     bitmap.recycle()
                 }
+                updateCoverSnapshot(destinationFile)
             } finally {
                 temporaryFile.delete()
             }

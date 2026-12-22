@@ -19,10 +19,12 @@ import com.enoch02.resources.extensions.naturalCompare
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -46,6 +48,7 @@ class ReaderListViewModel @Inject constructor(
     val covers = bookCoverRepository.latestCoverPath
     private val documents = documentDao.getDocuments()
     private val _query = MutableStateFlow(ReaderQuery())
+    private val _searchQuery = MutableStateFlow("")
     private val _selectedDocuments = MutableStateFlow<Set<String>>(emptySet())
     private val fileExistenceCache = ConcurrentHashMap<String, FileExistenceEntry>()
 
@@ -79,6 +82,32 @@ class ReaderListViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000), // 5 second timeout
             initialValue = DocumentsState.Loading
         )
+
+    @OptIn(FlowPreview::class)
+    val searchResults: StateFlow<List<LLDocument>> = _searchQuery
+        .debounce { query -> if (query.isEmpty()) 0L else SEARCH_DEBOUNCE_MS }
+        .combine(documentsState) { query, state ->
+            if (query.isEmpty() || state !is DocumentsState.Loaded) {
+                emptyList()
+            } else {
+                state.documents.filter {
+                    it.name.contains(query, ignoreCase = true) || it.author.contains(
+                        query,
+                        ignoreCase = true
+                    )
+                }
+            }
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList(),
+        )
+
+    fun updateSearchQuery(text: String) {
+        _searchQuery.value = text
+    }
 
     fun updateQuery(sorting: ReaderSorting, filter: ReaderFilter) {
         val previousFilter = _query.value.filter
@@ -299,31 +328,6 @@ class ReaderListViewModel @Inject constructor(
         }
     }
 
-    fun searchFor(text: String): Flow<List<LLDocument>> {
-        return flow {
-            when (val docsState = documentsState.value) {
-                is DocumentsState.Loaded -> {
-                    if (text.isEmpty()) {
-                        emit(emptyList())
-                    } else {
-                        emit(
-                            docsState.documents.filter {
-                                it.name.contains(text, ignoreCase = true) || it.author.contains(
-                                    text,
-                                    ignoreCase = true
-                                )
-                            }
-                        )
-                    }
-
-                }
-
-                DocumentsState.Loading -> {
-                    emit(emptyList())
-                }
-            }
-        }
-    }
 }
 
 private data class ReaderQuery(
@@ -337,6 +341,7 @@ private data class FileExistenceEntry(
 )
 
 private const val FILE_EXISTENCE_CACHE_TTL_MS = 5_000L
+private const val SEARCH_DEBOUNCE_MS = 300L
 
 sealed class DocumentsState {
     data object Loading : DocumentsState()

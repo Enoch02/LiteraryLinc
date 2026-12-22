@@ -22,7 +22,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,8 +69,9 @@ fun ReaderListScreen(
     val context = LocalContext.current
     val selectedDocumentsState = viewModel.selectedDocuments.collectAsStateWithLifecycle()
     val arrangedDocs by viewModel.documentsState.collectAsStateWithLifecycle()
+    val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val trackedDocumentIds by viewModel.trackedDocumentIds.collectAsStateWithLifecycle()
-    val covers by viewModel.covers.collectAsState(initial = emptyMap())
+    val covers by viewModel.covers.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val scrollAreaState = rememberScrollAreaState(listState)
     val coroutineScope = rememberCoroutineScope()
@@ -276,13 +276,16 @@ fun ReaderListScreen(
 
                 ReaderSearchBottomSheet(
                     visible = isSearching,
-                    onDismiss = { onDismissSearching() },
-                    onSearch = { query ->
-                        viewModel.searchFor(query)
+                    onDismiss = {
+                        viewModel.updateSearchQuery("")
+                        onDismissSearching()
                     },
+                    onQueryChange = { viewModel.updateSearchQuery(it) },
+                    searchResults = searchResults,
                     covers = covers,
                     trackedDocumentIds = trackedDocumentIds,
                     onItemClick = {
+                        viewModel.updateSearchQuery("")
                         onDismissSearching()
                         listItemClicked(it)
                     },
