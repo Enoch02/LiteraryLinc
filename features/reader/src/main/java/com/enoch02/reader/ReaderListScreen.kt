@@ -22,9 +22,12 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -66,7 +69,7 @@ fun ReaderListScreen(
     snackbarHostState: SnackbarHostState
 ) {
     val context = LocalContext.current
-    val selectedDocs = viewModel.selectedDocuments
+    val selectedDocumentsState = viewModel.selectedDocuments.collectAsStateWithLifecycle()
     val arrangedDocs by viewModel.documentsState.collectAsStateWithLifecycle()
     val trackedDocumentIds by viewModel.trackedDocumentIds.collectAsStateWithLifecycle()
     val covers by viewModel.covers.collectAsState(initial = emptyMap())
@@ -78,7 +81,7 @@ fun ReaderListScreen(
     val listItemClicked = { document: LLDocument ->
         val id = document.id
 
-        if (selectedDocs.isNotEmpty() && !viewModel.isDocumentSelected(id)) { // in item selection mode
+        if (viewModel.hasSelectedDocuments() && !viewModel.isDocumentSelected(id)) { // in item selection mode
             viewModel.addToSelectedDocs(id)
         } else {
             if (viewModel.isDocumentSelected(id)) {  // remove selection
@@ -178,25 +181,12 @@ fun ReaderListScreen(
                     modifier = modifier,
                     content = {
                         Column {
-                            ListSelectionTopRow(
-                                visible = viewModel.selectedDocuments.isNotEmpty(),
-                                selectionCount = viewModel.selectedDocuments.size,
+                            ReaderSelectionTopRow(
+                                selectedDocumentsState = selectedDocumentsState,
                                 onClearSelection = { viewModel.clearSelectedDocs() },
                                 onSelectAll = { viewModel.selectAllDocuments() },
                                 onInvertSelection = { viewModel.invertSelection() },
                                 onDelete = { viewModel.deleteSelectedDocs() },
-                                additionalIcons = {
-                                    //TODO: implement star, mark as read, and block tracking for multiple items
-                                    /*IconButton(
-                                        onClick = {  },
-                                        content = {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Star,
-                                                contentDescription = stringResource(LLString.deleteSelection)
-                                            )
-                                        }
-                                    )*/
-                                }
                             )
 
                             LazyColumn(
@@ -206,8 +196,9 @@ fun ReaderListScreen(
                                         items = docList.documents,
                                         key = { item -> item.id },
                                         itemContent = { document ->
-                                            SelectionOverlay(
-                                                selected = selectedDocs.contains(document.id),
+                                            ReaderSelectionOverlay(
+                                                documentId = document.id,
+                                                selectedDocumentsState = selectedDocumentsState,
                                                 modifier = Modifier.padding(1.dp),
                                                 content = {
                                                     ReaderListItem(
@@ -318,4 +309,43 @@ fun ReaderListScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ReaderSelectionTopRow(
+    selectedDocumentsState: State<Set<String>>,
+    onClearSelection: () -> Unit,
+    onSelectAll: () -> Unit,
+    onInvertSelection: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val selectionCount = selectedDocumentsState.value.size
+    ListSelectionTopRow(
+        visible = selectionCount > 0,
+        selectionCount = selectionCount,
+        onClearSelection = onClearSelection,
+        onSelectAll = onSelectAll,
+        onInvertSelection = onInvertSelection,
+        onDelete = onDelete,
+        additionalIcons = {
+            //TODO: implement star, mark as read, and block tracking for multiple items
+        }
+    )
+}
+
+@Composable
+private fun ReaderSelectionOverlay(
+    documentId: String,
+    selectedDocumentsState: State<Set<String>>,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val selected by remember(documentId, selectedDocumentsState) {
+        derivedStateOf { documentId in selectedDocumentsState.value }
+    }
+    SelectionOverlay(
+        selected = selected,
+        modifier = modifier,
+        content = content,
+    )
 }

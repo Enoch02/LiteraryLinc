@@ -1,7 +1,6 @@
 package com.enoch02.reader
 
 import android.content.Context
-import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.enoch02.coverfile.BookCoverRepository
@@ -16,7 +15,6 @@ import com.enoch02.database.model.deleteDocument
 import com.enoch02.database.model.existsAsFile
 import com.enoch02.database.util.currentDateEpochMillis
 import com.enoch02.resources.extensions.naturalCompare
-import com.enoch02.resources.extensions.uniqueAddAll
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,6 +29,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -47,9 +46,9 @@ class ReaderListViewModel @Inject constructor(
     private val documents = documentDao.getDocuments()
     private val _sorting = MutableStateFlow(ReaderSorting.LAST_READ)
     private val _filter = MutableStateFlow(ReaderFilter.ALL)
-    private val _selectedDocuments = mutableStateListOf<String>()
+    private val _selectedDocuments = MutableStateFlow<Set<String>>(emptySet())
 
-    val selectedDocuments: List<String> = _selectedDocuments
+    val selectedDocuments: StateFlow<Set<String>> = _selectedDocuments
 
     val trackedDocumentIds: StateFlow<Set<String>> = bookDao.getTrackedDocumentMd5s()
         .map { ids -> ids.toSet() }
@@ -98,7 +97,7 @@ class ReaderListViewModel @Inject constructor(
 
     fun updateFilter(filter: ReaderFilter) {
         _filter.value = filter
-        _selectedDocuments.clear()
+        _selectedDocuments.value = emptySet()
     }
 
     private fun filterPredicate(
@@ -246,42 +245,40 @@ class ReaderListViewModel @Inject constructor(
         documentDao.deleteDocument(document.contentUri.toString())
     }
 
-    fun isDocumentSelected(id: String): Boolean = _selectedDocuments.contains(id)
+    fun isDocumentSelected(id: String): Boolean = id in _selectedDocuments.value
+
+    fun hasSelectedDocuments(): Boolean = _selectedDocuments.value.isNotEmpty()
 
     fun addToSelectedDocs(id: String) {
-        if (!_selectedDocuments.contains(id)) {
-            _selectedDocuments.add(id)
-        }
+        _selectedDocuments.update { it + id }
     }
 
     fun removeFromSelectedBooks(id: String) {
-        _selectedDocuments.remove(id)
+        _selectedDocuments.update { it - id }
     }
 
     fun deleteSelectedDocs() {
         viewModelScope.launch(Dispatchers.IO) {
-            val docs = documents.first()
+            val selectedIds = _selectedDocuments.value
+            val docsById = documents.first().associateBy { it.id }
 
-            for (id in _selectedDocuments) {
-                val docToDelete = docs.find { it.id == id }
-                if (docToDelete != null) {
-                    deleteDocument(docToDelete)
-                }
+            for (id in selectedIds) {
+                docsById[id]?.let { deleteDocument(it) }
             }
-            _selectedDocuments.clear()
+            _selectedDocuments.update { it - selectedIds }
         }
     }
 
     fun clearSelectedDocs() {
-        _selectedDocuments.clear()
+        _selectedDocuments.value = emptySet()
     }
 
     fun selectAllDocuments() {
         viewModelScope.launch(Dispatchers.IO) {
             when (val docsState = documentsState.value) {
                 is DocumentsState.Loaded -> {
-                    val ids = docsState.documents.map { it.id }
-                    _selectedDocuments.uniqueAddAll(ids)
+                    val ids = docsState.documents.map { it.id }.toSet()
+                    _selectedDocuments.update { it + ids }
                 }
 
                 DocumentsState.Loading -> {}
@@ -293,12 +290,8 @@ class ReaderListViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             when (val docsState = documentsState.value) {
                 is DocumentsState.Loaded -> {
-                    val unSelectedDocs = docsState.documents
-                        .filterNot { document -> _selectedDocuments.contains(document.id) }
-                        .map { it.id }
-
-                    _selectedDocuments.clear()
-                    _selectedDocuments.uniqueAddAll(unSelectedDocs)
+                    val allIds = docsState.documents.map { it.id }.toSet()
+                    _selectedDocuments.update { selected -> allIds - selected }
                 }
 
                 DocumentsState.Loading -> {}
