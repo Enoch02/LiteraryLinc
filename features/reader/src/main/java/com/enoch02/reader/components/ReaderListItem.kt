@@ -272,7 +272,6 @@ fun ReaderListItem(
 
     if (showConfirmationDialog) {
         ConfirmationDialog(
-            showConfirmationDialog = true,
             onDismiss = {
                 showConfirmationDialog = false
             },
@@ -298,38 +297,35 @@ fun ReaderListItem(
 @Composable
 private fun ConfirmationDialog(
     modifier: Modifier = Modifier,
-    showConfirmationDialog: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     title: String,
     text: String
 ) {
-    if (showConfirmationDialog) {
-        AlertDialog(
-            modifier = modifier,
-            onDismissRequest = onDismiss,
-            title = {
-                Text(text = title)
-            },
-            text = {
-                Text(text = text)
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = onConfirm,
-                    content = {
-                        Text(text = "Yes", color = Color.Red)
-                    }
-                )
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = onDismiss,
-                    content = { Text("No") }
-                )
-            }
-        )
-    }
+    AlertDialog(
+        modifier = modifier,
+        onDismissRequest = onDismiss,
+        title = {
+            Text(text = title)
+        },
+        text = {
+            Text(text = text)
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                content = {
+                    Text(text = "Yes", color = Color.Red)
+                }
+            )
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                content = { Text("No") }
+            )
+        }
+    )
 }
 
 @Preview
