@@ -42,7 +42,7 @@ fun ReaderSearchBottomSheet(
     onDismiss: () -> Unit,
     onSearch: (String) -> Flow<List<LLDocument>>,
     covers: Map<String, String?>,
-    isDocumentInBookList: (id: String) -> Flow<Boolean>,
+    trackedDocumentIds: Set<String>,
     onItemClick: (document: LLDocument) -> Unit,
     onAddToFavoritesClicked: (document: LLDocument) -> Unit,
     onMarkAsReadClicked: (document: LLDocument) -> Unit,
@@ -120,13 +120,9 @@ fun ReaderSearchBottomSheet(
                     Card(modifier = Modifier.padding(4.dp)) {
                         LazyColumn {
                             items(items) { document ->
-                                val inBookList by isDocumentInBookList(document.id).collectAsState(
-                                    false
-                                )
-
                                 ReaderListItem(
                                     document = document,
-                                    documentInBookList = inBookList,
+                                    documentInBookList = document.id in trackedDocumentIds,
                                     cover = covers[document.cover],
                                     onClick = { onItemClick(document) },
                                     onLongClick = { },

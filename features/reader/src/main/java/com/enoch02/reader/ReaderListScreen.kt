@@ -68,6 +68,7 @@ fun ReaderListScreen(
     val context = LocalContext.current
     val selectedDocs = viewModel.selectedDocuments
     val arrangedDocs by viewModel.documentsState.collectAsStateWithLifecycle()
+    val trackedDocumentIds by viewModel.trackedDocumentIds.collectAsStateWithLifecycle()
     val covers by viewModel.covers.collectAsState(initial = emptyMap())
     val listState = rememberLazyListState()
     val scrollAreaState = rememberScrollAreaState(listState)
@@ -205,18 +206,13 @@ fun ReaderListScreen(
                                         items = docList.documents,
                                         key = { item -> item.id },
                                         itemContent = { document ->
-                                            val inBookList by viewModel.isDocumentInBookList(
-                                                document.id
-                                            )
-                                                .collectAsState(false)
-
                                             SelectionOverlay(
                                                 selected = selectedDocs.contains(document.id),
                                                 modifier = Modifier.padding(1.dp),
                                                 content = {
                                                     ReaderListItem(
                                                         document = document,
-                                                        documentInBookList = inBookList,
+                                                        documentInBookList = document.id in trackedDocumentIds,
                                                         cover = covers[document.cover],
                                                         onClick = {
                                                             listItemClicked(document)
@@ -299,7 +295,7 @@ fun ReaderListScreen(
                         viewModel.searchFor(query)
                     },
                     covers = covers,
-                    isDocumentInBookList = { id -> viewModel.isDocumentInBookList(id) },
+                    trackedDocumentIds = trackedDocumentIds,
                     onItemClick = {
                         onDismissSearching()
                         listItemClicked(it)

@@ -50,6 +50,9 @@ interface BookDao {
     @Query(value = "SELECT EXISTS (SELECT 1 FROM books WHERE documentMd5 = :md5 LIMIT 1)")
     fun doesBookExistByMd5Flow(md5: String): Flow<Boolean>
 
+    @Query(value = "SELECT documentMd5 FROM books WHERE documentMd5 IS NOT NULL")
+    fun getTrackedDocumentMd5s(): Flow<List<String>>
+
     @Query(value = "SELECT EXISTS (SELECT 1 FROM books WHERE documentMd5 = :md5 LIMIT 1)")
     suspend fun doesBookExistByMd5(md5: String): Boolean
 

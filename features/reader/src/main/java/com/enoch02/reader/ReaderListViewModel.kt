@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -49,6 +50,14 @@ class ReaderListViewModel @Inject constructor(
     private val _selectedDocuments = mutableStateListOf<String>()
 
     val selectedDocuments: List<String> = _selectedDocuments
+
+    val trackedDocumentIds: StateFlow<Set<String>> = bookDao.getTrackedDocumentMd5s()
+        .map { ids -> ids.toSet() }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptySet(),
+        )
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val documentsState: StateFlow<DocumentsState> = combine(_sorting, _filter) { sorting, filter ->
@@ -216,15 +225,6 @@ class ReaderListViewModel @Inject constructor(
                 bookDao.deleteBookWith(documentId)
             }
         }
-    }
-
-    /**
-     * Check if a document has been added to the book list database
-     *
-     * @param documentId id to check
-     * */
-    fun isDocumentInBookList(documentId: String): Flow<Boolean> {
-        return bookDao.doesBookExistByMd5Flow(documentId)
     }
 
     fun toggleDocumentAutoTracking(document: LLDocument) {
