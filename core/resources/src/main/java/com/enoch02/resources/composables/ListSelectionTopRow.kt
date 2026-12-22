@@ -115,46 +115,44 @@ fun ListSelectionTopRow(
         }
     )
 
-    ConfirmDeletionDialog(
-        visible = showDeletionConfirmation,
-        onDismiss = { showDeletionConfirmation = false },
-        onConfirm = {
-            onDelete()
-            showDeletionConfirmation = false
-        },
-        message = stringResource(
-            LLString.multiDeletionWarning,
-            selectionCount
+    if (showDeletionConfirmation) {
+        ConfirmDeletionDialog(
+            onDismiss = { showDeletionConfirmation = false },
+            onConfirm = {
+                onDelete()
+                showDeletionConfirmation = false
+            },
+            message = stringResource(
+                LLString.multiDeletionWarning,
+                selectionCount
+            )
         )
-    )
+    }
 }
 
 @Composable
 fun ConfirmDeletionDialog(
     modifier: Modifier = Modifier,
-    visible: Boolean,
     message: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    if (visible) {
-        AlertDialog(
-            modifier = modifier,
-            onDismissRequest = onDismiss,
-            title = { Text(text = stringResource(LLString.warning)) },
-            text = { Text(text = message) },
-            confirmButton = {
-                TextButton(
-                    onClick = onConfirm,
-                    content = { Text(text = stringResource(LLString.yes), color = Color.Red) }
-                )
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = onDismiss,
-                    content = { Text(text = stringResource(LLString.no)) }
-                )
-            }
-        )
-    }
+    AlertDialog(
+        modifier = modifier,
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(LLString.warning)) },
+        text = { Text(text = message) },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                content = { Text(text = stringResource(LLString.yes), color = Color.Red) }
+            )
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                content = { Text(text = stringResource(LLString.no)) }
+            )
+        }
+    )
 }
