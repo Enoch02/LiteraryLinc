@@ -20,6 +20,7 @@ import com.artifex.mupdf.fitz.Document
 import com.artifex.mupdf.fitz.Link
 import com.artifex.mupdf.fitz.Outline
 import com.artifex.mupdf.fitz.Page
+import com.artifex.mupdf.fitz.android.AndroidDrawDevice
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book.Companion.BookStatus
@@ -33,6 +34,7 @@ import com.enoch02.settings.ReadingProgressManager
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.model.ContentState
 import com.enoch02.viewer.model.DocumentProgress
+import com.enoch02.viewer.model.PageImageExport
 import com.enoch02.viewer.rendering.MuPdfPageTileRenderer
 import com.enoch02.viewer.rendering.PagePixelSize
 import com.enoch02.viewer.rendering.PageTile
@@ -429,6 +431,42 @@ class LLDocumentViewModel @Inject constructor(
 
             PageTileFrame(basePageSize, scale, tiles)
         }
+    }
+
+    suspend fun exportPageAsImage(
+        index: Int,
+        uri: Uri,
+        contentResolver: ContentResolver,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val bitmap = synchronized(pageLock) {
+            renderPageBitmapLocked(index)
+        } ?: return@withContext false
+
+        try {
+            contentResolver.openOutputStream(uri)?.use { outputStream ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+            } ?: false
+        } catch (e: Exception) {
+            Log.e(TAG, "exportPageAsImage: ${e.message}")
+            false
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun renderPageBitmapLocked(index: Int): Bitmap? {
+        val page = getOrLoadPageLocked(index) ?: return null
+        val bounds = page.bounds
+        val targetSize = PageImageExport.targetPixelSize(
+            width = bounds.x1 - bounds.x0,
+            height = bounds.y1 - bounds.y0,
+            maxDimension = PageImageExport.DEFAULT_MAX_DIMENSION,
+        ) ?: return null
+
+        return AndroidDrawDevice.drawPage(
+            page,
+            AndroidDrawDevice.fitPage(page, targetSize.width, targetSize.height),
+        )
     }
 
     private fun getOrLoadPageLocked(index: Int): Page? {
