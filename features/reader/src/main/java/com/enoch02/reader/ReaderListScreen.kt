@@ -21,7 +21,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -131,14 +130,10 @@ fun ReaderListScreen(
         viewModel.updateSorting(sorting)
     }
 
-    SideEffect {
+    LaunchedEffect(scrollToTheTippyTop) {
         if (scrollToTheTippyTop) {
-            coroutineScope.launch {
-                listState.scrollToItem(0)
-                if (listState.firstVisibleItemIndex == 0) {
-                    scrollToTheTippyTop = false
-                }
-            }
+            listState.scrollToItem(0)
+            scrollToTheTippyTop = false
         }
     }
 
