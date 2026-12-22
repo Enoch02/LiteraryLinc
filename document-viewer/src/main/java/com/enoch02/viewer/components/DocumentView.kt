@@ -126,7 +126,7 @@ fun DocumentView(
                 var showBars by rememberSaveable {
                     mutableStateOf(viewModel.showBarsInit)
                 }
-                val pageCount = viewModel.pages.size
+                val pageCount = viewModel.pageCount
                 val pagerState = rememberPagerState(
                     pageCount = { pageCount },
                     initialPage = viewModel.currentPage

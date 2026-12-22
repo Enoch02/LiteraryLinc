@@ -38,7 +38,9 @@ import com.enoch02.viewer.rendering.PageTile
 import com.enoch02.viewer.rendering.PageTileBitmapCache
 import com.enoch02.viewer.rendering.PageTileKey
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -51,6 +53,7 @@ import java.io.IOException
 import java.time.Instant
 import java.util.Calendar
 import java.util.Date
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 private const val TAG = "LLDocumentView"
@@ -62,7 +65,7 @@ private data class OutlineLoadResult(
 )
 
 private data class LoadedDocumentContent(
-    val pages: List<Page>,
+    val pageCount: Int,
     val currentPage: Int,
     val outline: List<Item>,
     val hasOutline: Boolean,
@@ -101,7 +104,8 @@ class LLDocumentViewModel @Inject constructor(
     var contentState by mutableStateOf(ContentState.LOADING)
     private var document: Document? = null
     var currentPage by mutableIntStateOf(0)
-    val pages = mutableStateListOf<Page>()
+    var pageCount by mutableIntStateOf(0)
+        private set
     var hasOutline by mutableStateOf(false)
     val flatOutline = mutableStateListOf<Item>()
     var searchQuery by mutableStateOf("")
@@ -123,7 +127,7 @@ class LLDocumentViewModel @Inject constructor(
     val askForRating by _askForRating
 
     private var cachedDocumentTitle by mutableStateOf("")
-    private var docTitle by mutableStateOf("")
+    private var docTitle = ""
     private var docKey = ""
     private var size: Long = -1
 
@@ -131,9 +135,14 @@ class LLDocumentViewModel @Inject constructor(
     private var documentId: String? = null
 
     private val pageLock = Any()
+    private val loadedPages = mutableMapOf<Int, Page>()
+    private val cachedPageBounds = ConcurrentHashMap<Int, Pair<Int, Int>>()
     private val pageTileRenderers = mutableMapOf<Int, MuPdfPageTileRenderer>()
     private val pageTileCache = PageTileBitmapCache()
     private val updateJobMutex = Mutex()
+    private var linksLoaded = false
+    private var linksLoading = false
+    private var linksJob: Job? = null
 
     private var deviceWidth = 0
 
@@ -144,6 +153,11 @@ class LLDocumentViewModel @Inject constructor(
         docKey = uri.toString()
         documentId = id
         deviceWidth = context.resources.displayMetrics.widthPixels
+        linksJob?.cancel()
+        linksJob = null
+        linksLoaded = false
+        linksLoading = false
+        documentLinks = emptyList()
 
         withContext(Dispatchers.IO) {
             val showBars = getPreference(
@@ -249,7 +263,12 @@ class LLDocumentViewModel @Inject constructor(
         } catch (e: Exception) {
             closeDocumentOnError()
             withContext(Dispatchers.Main.immediate) {
-                pages.clear()
+                pageCount = 0
+                linksJob?.cancel()
+                linksJob = null
+                linksLoaded = false
+                linksLoading = false
+                documentLinks = emptyList()
                 contentState = ContentState.DOCUMENT_CANT_BE_OPENED
             }
             Log.e(TAG, "openDocument: ${e.message}")
@@ -279,13 +298,8 @@ class LLDocumentViewModel @Inject constructor(
             val initialPage = resolveInitialPage()
             val outlineResult = readOutline(openedDocument)
             val info = readDocumentInfo(openedDocument)
-            val loadedPages = buildList {
-                for (i in 0 until pageCount) {
-                    add(openedDocument.loadPage(i))
-                }
-            }
             LoadedDocumentContent(
-                pages = loadedPages,
+                pageCount = pageCount,
                 currentPage = initialPage,
                 outline = outlineResult.items,
                 hasOutline = outlineResult.hasOutline,
@@ -294,21 +308,22 @@ class LLDocumentViewModel @Inject constructor(
         }
 
         withContext(Dispatchers.Main.immediate) {
-            documentPageCount = loaded.pages.size
+            documentPageCount = loaded.pageCount
+            pageCount = loaded.pageCount
             currentPage = loaded.currentPage
             hasOutline = loaded.hasOutline
             flatOutline.clear()
             flatOutline.addAll(loaded.outline)
             _documentInfo.value = loaded.documentInfo
             cachedDocumentTitle = loaded.documentInfo.title.ifBlank { docTitle }
-            synchronized(pageLock) {
-                pages.clear()
-                pages.addAll(loaded.pages)
-            }
+            linksJob?.cancel()
+            linksJob = null
+            linksLoaded = false
+            linksLoading = false
+            documentLinks = emptyList()
             contentState = ContentState.NOT_LOADING
         }
 
-        getDocumentLinks()
         hasBookBeenCompleted()
     }
 
@@ -345,15 +360,15 @@ class LLDocumentViewModel @Inject constructor(
     private fun readDocumentInfo(document: Document): DocumentInfo {
         return synchronized(pageLock) {
             DocumentInfo(
-                document.getMetaData(Document.META_INFO_TITLE),
-                document.getMetaData(Document.META_INFO_AUTHOR),
-                document.getMetaData(Document.META_INFO_SUBJECT),
-                document.getMetaData(Document.META_INFO_CREATIONDATE),
-                document.getMetaData(Document.META_INFO_MODIFICATIONDATE),
-                document.getMetaData(Document.META_INFO_CREATOR),
-                document.getMetaData(Document.META_INFO_PRODUCER),
-                document.getMetaData(Document.META_INFO_KEYWORDS),
-                document.getMetaData(Document.META_ENCRYPTION),
+                document.getMetaData(Document.META_INFO_TITLE) ?: "",
+                document.getMetaData(Document.META_INFO_AUTHOR) ?: "",
+                document.getMetaData(Document.META_INFO_SUBJECT) ?: "",
+                document.getMetaData(Document.META_INFO_CREATIONDATE) ?: "",
+                document.getMetaData(Document.META_INFO_MODIFICATIONDATE) ?: "",
+                document.getMetaData(Document.META_INFO_CREATOR) ?: "",
+                document.getMetaData(Document.META_INFO_PRODUCER) ?: "",
+                document.getMetaData(Document.META_INFO_KEYWORDS) ?: "",
+                document.getMetaData(Document.META_ENCRYPTION) ?: "",
             )
         }
     }
@@ -376,7 +391,7 @@ class LLDocumentViewModel @Inject constructor(
         val coroutineContext = currentCoroutineContext()
 
         synchronized(pageLock) {
-            val page = pages.getOrNull(index) ?: return@synchronized null
+            val page = getOrLoadPageLocked(index) ?: return@synchronized null
             val renderer = pageTileRenderers.getOrPut(index) {
                 MuPdfPageTileRenderer(page, deviceWidth)
             }
@@ -410,6 +425,18 @@ class LLDocumentViewModel @Inject constructor(
 
             PageTileFrame(basePageSize, scale, tiles)
         }
+    }
+
+    private fun getOrLoadPageLocked(index: Int): Page? {
+        if (index !in 0 until documentPageCount) return null
+        loadedPages[index]?.let { return it }
+
+        val currentDocument = document ?: return null
+        val page = currentDocument.loadPage(index) ?: return null
+        loadedPages[index] = page
+        val bounds = page.bounds
+        cachedPageBounds[index] = Pair(bounds.x1.toInt(), bounds.y1.toInt())
+        return page
     }
 
     fun getDocumentTitle(): String = cachedDocumentTitle
@@ -524,15 +551,18 @@ class LLDocumentViewModel @Inject constructor(
      * */
     fun startSearch(noResultAction: () -> Unit) {
         val query = searchQuery
-        val pagesSnapshot = pages.toList()
+        val totalPages = pageCount
         searchResults = emptyList()
         searchInProgress = true
 
         viewModelScope.launch {
             val results = withContext(Dispatchers.IO) {
                 val collected = mutableListOf<SearchResult>()
-                pagesSnapshot.forEachIndexed { pageNum, page ->
-                    val hits = synchronized(pageLock) { page.search(query) }
+                for (pageNum in 0 until totalPages) {
+                    currentCoroutineContext().ensureActive()
+                    val hits = synchronized(pageLock) {
+                        getOrLoadPageLocked(pageNum)?.search(query)
+                    } ?: continue
                     hits.forEach { quads ->
                         collected.add(
                             SearchResult(
@@ -587,42 +617,51 @@ class LLDocumentViewModel @Inject constructor(
      * @return Pair<width, height>
      * */
     fun getPageBounds(index: Int): Pair<Int, Int> {
-        val page = pages[index]
-
-        return Pair(page.bounds.x1.toInt(), page.bounds.y1.toInt())
+        return cachedPageBounds[index] ?: Pair(0, 0)
     }
 
-    private fun getDocumentLinks() {
-        val pagesSnapshot = pages.toList()
+    private fun loadDocumentLinks() {
+        if (linksLoading || linksLoaded) return
 
-        viewModelScope.launch {
+        val totalPages = pageCount
+        linksLoading = true
+        linksJob = viewModelScope.launch(Dispatchers.IO) {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    val collected = mutableListOf<LinkItem>()
-                    pagesSnapshot.forEachIndexed { pageNum, page ->
-                        val links = synchronized(pageLock) { page.links }
-                        collected.add(
-                            LinkItem(
-                                page = pageNum,
-                                links = links
-                            )
-                        )
-                    }
-                    collected
+                val result = mutableListOf<LinkItem>()
+                for (pageNum in 0 until totalPages) {
+                    currentCoroutineContext().ensureActive()
+                    val links = synchronized(pageLock) {
+                        getOrLoadPageLocked(pageNum)?.links
+                    } ?: continue
+                    result.add(LinkItem(page = pageNum, links = links))
                 }
 
-                if (result.isNotEmpty()) {
-                    documentLinks = result
+                withContext(Dispatchers.Main.immediate) {
+                    if (result.isNotEmpty()) {
+                        documentLinks = result
+                    }
+                    linksLoaded = true
+                    linksLoading = false
+                    linksJob = null
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace()
                 Log.e(TAG, "getDocumentLinks: ${e.message}")
+                withContext(Dispatchers.Main.immediate) {
+                    linksLoaded = true
+                    linksLoading = false
+                    linksJob = null
+                }
             }
         }
     }
 
     fun toggleShowLinks() {
         showLinks = !showLinks
+        if (showLinks && !linksLoaded) {
+            loadDocumentLinks()
+        }
     }
 
     suspend fun getPageIndexFromLink(link: Link): Int? {
@@ -704,16 +743,12 @@ class LLDocumentViewModel @Inject constructor(
         _askForRating.value = false
     }
 
-    private fun releasePageTileResources() {
-        synchronized(pageLock) {
-            releasePageTileResourcesLocked()
-        }
-    }
-
     private fun releasePageTileResourcesLocked() {
         pageTileRenderers.values.forEach { runCatching { it.close() } }
         pageTileRenderers.clear()
         pageTileCache.clear()
+        loadedPages.clear()
+        cachedPageBounds.clear()
     }
 
     override fun onCleared() {
