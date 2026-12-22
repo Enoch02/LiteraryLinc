@@ -95,6 +95,8 @@ fun DocumentView(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val exportPageSuccess = stringResource(R.string.export_page_success)
+    val exportPageFailed = stringResource(R.string.export_page_failed)
     val volumePaging by viewModel.getPreference(SettingsRepository.BooleanPreferenceType.VOLUME_BTN_PAGING)
         .collectAsState(initial = false)
     var showDocumentInfo by remember { mutableStateOf(false) }
@@ -111,13 +113,7 @@ fun DocumentView(
                     )
                     Toast.makeText(
                         context,
-                        context.getString(
-                            if (exported) {
-                                R.string.export_page_success
-                            } else {
-                                R.string.export_page_failed
-                            }
-                        ),
+                        if (exported) exportPageSuccess else exportPageFailed,
                         Toast.LENGTH_SHORT
                     ).show()
                 }

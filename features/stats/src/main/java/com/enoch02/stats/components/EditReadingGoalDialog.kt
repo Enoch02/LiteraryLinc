@@ -37,6 +37,7 @@ fun EditReadingGoalDialog(
     onSave: (goal: Int, progress: Int) -> Unit
 ) {
     val context = LocalContext.current
+    val goalWarning = stringResource(LLString.editReadingGoalDialogWarning)
     var mGoal by remember { mutableStateOf("") }
     var mProgress by remember { mutableStateOf("") }
     val saveChanges = {
@@ -47,7 +48,7 @@ fun EditReadingGoalDialog(
             if (pInt > gInt) {
                 Toast.makeText(
                     context,
-                    context.getString(LLString.editReadingGoalDialogWarning),
+                    goalWarning,
                     Toast.LENGTH_SHORT
                 ).show()
             } else {

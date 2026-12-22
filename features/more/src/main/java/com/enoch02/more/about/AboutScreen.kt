@@ -40,6 +40,7 @@ import androidx.core.net.toUri
 fun AboutScreen(navController: NavController) {
     val context = LocalContext.current
     val clipBoard = LocalClipboardManager.current
+    val repoUrl = stringResource(LLString.appRepoUrl).toUri()
 
     Scaffold(
         topBar = {
@@ -101,7 +102,7 @@ fun AboutScreen(navController: NavController) {
                                             context.startActivity(
                                                 Intent(
                                                     Intent.ACTION_VIEW,
-                                                    context.getString(LLString.appRepoUrl).toUri()
+                                                    repoUrl
                                                 )
                                             )
                                         },
@@ -132,7 +133,7 @@ fun AboutScreen(navController: NavController) {
                                             context.startActivity(
                                                 Intent(
                                                     Intent.ACTION_VIEW,
-                                                    context.getString(LLString.appRepoUrl).toUri()
+                                                    repoUrl
                                                 )
                                             )
                                         },
