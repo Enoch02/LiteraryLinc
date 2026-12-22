@@ -146,14 +146,14 @@ fun DocumentView(
                     VolumeButtonDetector(
                         onVolumeUp = {
                             coroutineScope.launch {
-                                if (viewModel.currentPage < pageCount) {
+                                if (viewModel.currentPage < pageCount - 1) {
                                     pagerState.animateScrollToPage(viewModel.currentPage + 1)
                                 }
                             }
                         },
                         onVolumeDown = {
                             coroutineScope.launch {
-                                if (viewModel.currentPage > 1) {
+                                if (viewModel.currentPage > 0) {
                                     pagerState.animateScrollToPage(viewModel.currentPage - 1)
                                 }
                             }

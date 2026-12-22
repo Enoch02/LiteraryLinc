@@ -8,6 +8,7 @@ import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.Book.Companion.BookStatus
 import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.ReaderFilter
 import com.enoch02.database.model.ReaderSorting
@@ -135,14 +136,28 @@ class ReaderListViewModel @Inject constructor(
             if (bookDao.doesBookExistByMd5(document.id)) {
                 val temp = bookDao.getBookByMd5(document.id)
                 temp?.let { theBook ->
-                    bookDao.updateBook(
-                        theBook.copy(
-                            dateCompleted = currentDateEpochMillis(),
-                            pagesRead = document.pages,
-                            // just in case..
-                            pageCount = document.pages
+                    if (markingRead) {
+                        val wasRereading = theBook.status == BookStatus.RE_READING.strName
+
+                        bookDao.updateBook(
+                            theBook.copy(
+                                dateCompleted = theBook.dateCompleted ?: currentDateEpochMillis(),
+                                pagesRead = document.pages,
+                                pageCount = document.pages,
+                                status = BookStatus.COMPLETED.strName,
+                                timesReread = if (wasRereading) theBook.timesReread + 1 else theBook.timesReread,
+                            )
                         )
-                    )
+                    } else {
+                        bookDao.updateBook(
+                            theBook.copy(
+                                dateCompleted = null,
+                                pagesRead = 0,
+                                pageCount = document.pages,
+                                status = BookStatus.READING.strName,
+                            )
+                        )
+                    }
                 }
             }
         }
