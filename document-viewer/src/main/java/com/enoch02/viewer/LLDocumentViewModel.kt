@@ -32,6 +32,7 @@ import com.enoch02.resources.mupdf.model.SearchResult
 import com.enoch02.settings.ReadingProgressManager
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.model.ContentState
+import com.enoch02.viewer.model.DocumentProgress
 import com.enoch02.viewer.rendering.MuPdfPageTileRenderer
 import com.enoch02.viewer.rendering.PagePixelSize
 import com.enoch02.viewer.rendering.PageTile
@@ -41,6 +42,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -295,7 +297,7 @@ class LLDocumentViewModel @Inject constructor(
     private suspend fun loadDocumentContent(openedDocument: Document) {
         val loaded = withContext(Dispatchers.IO) {
             val pageCount = openedDocument.countPages()
-            val initialPage = resolveInitialPage()
+            val initialPage = resolveInitialPage(pageCount)
             val outlineResult = readOutline(openedDocument)
             val info = readDocumentInfo(openedDocument)
             LoadedDocumentContent(
@@ -373,13 +375,15 @@ class LLDocumentViewModel @Inject constructor(
         }
     }
 
-    private suspend fun resolveInitialPage(): Int {
+    private suspend fun resolveInitialPage(pageCount: Int): Int {
+        if (pageCount <= 0) return 0
+
         val doc = documentId?.let { documentDao.getDocument(it) }
         val book = documentId?.let { bookDao.getBookByMd5(it) }
-        val storedPage = doc?.currentPage ?: book?.pagesRead ?: 0
+        if (doc?.isRead == true) return pageCount - 1
 
-        // synchronize currentPage with zero indexing expected by the pager
-        return if (storedPage > 0) storedPage - 1 else 0
+        val storedPage = doc?.currentPage ?: book?.pagesRead ?: 0
+        return DocumentProgress.toPagerIndex(storedPage, pageCount)
     }
 
     suspend fun renderPageTiles(
@@ -477,28 +481,34 @@ class LLDocumentViewModel @Inject constructor(
      * Update stored document info
      */
     suspend fun updateDocumentData() {
-        updateJobMutex.withLock {
-            val doc = documentId?.let { documentDao.getDocument(it) }
-            if (doc != null) {
-                val lastRead =
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        Date.from(Instant.now())
-                    } else {
-                        Calendar.getInstance().time
+        val pagerIndex = currentPage
+        val pageCount = documentPageCount
+        if (pageCount <= 0) return
+
+        // Persist even when the caller is cancelled, e.g. when leaving the screen on the last page.
+        withContext(NonCancellable) {
+            updateJobMutex.withLock {
+                val doc = documentId?.let { documentDao.getDocument(it) }
+                if (doc != null) {
+                    val lastRead =
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            Date.from(Instant.now())
+                        } else {
+                            Calendar.getInstance().time
+                        }
+
+                    val modifiedDocument = doc.copy(
+                        pages = pageCount,
+                        currentPage = DocumentProgress.toStoredPage(pagerIndex, pageCount),
+                        lastRead = lastRead,
+                        isRead = DocumentProgress.nextIsRead(doc.isRead, pagerIndex, pageCount),
+                    )
+
+                    documentDao.updateDocument(modifiedDocument)
+
+                    if (doc.autoTrackable) {
+                        updateBookListEntry(modifiedDocument)
                     }
-
-                // adding 1 because the pager and lib are zero indexed
-                val modifiedDocument = doc.copy(
-                    pages = documentPageCount,
-                    currentPage = currentPage + 1,
-                    lastRead = lastRead,
-                    isRead = (currentPage + 1) == documentPageCount
-                )
-
-                documentDao.updateDocument(modifiedDocument)
-
-                if (doc.autoTrackable) {
-                    updateBookListEntry(modifiedDocument)
                 }
             }
         }
@@ -512,7 +522,7 @@ class LLDocumentViewModel @Inject constructor(
      * */
     private suspend fun updateBookListEntry(document: LLDocument) {
         val book = bookDao.getBookByMd5(document.id)
-        val isComplete = document.currentPage == document.pages
+        val isComplete = document.pages > 0 && document.currentPage == document.pages
         val completionDate = currentDateEpochMillis()
 
         book?.let { theBook ->
@@ -531,7 +541,7 @@ class LLDocumentViewModel @Inject constructor(
                         pageCount = document.pages,
                         pagesRead = document.currentPage,
                         coverImageName = if (theBook.coverImageName.isNullOrEmpty()) document.cover else theBook.coverImageName,
-                        status = if (document.pages == document.currentPage) BookStatus.COMPLETED.strName else theBook.status,
+                        status = if (isComplete) BookStatus.COMPLETED.strName else theBook.status,
                         dateCompleted = if (isComplete && theBook.dateCompleted == null) {
                             completionDate
                         } else {
@@ -713,17 +723,29 @@ class LLDocumentViewModel @Inject constructor(
 
     suspend fun rereadBook() {
         val book = documentId?.let { bookDao.getBookByMd5(it) }
-        book?.let { theBook ->
-            bookDao.updateBook(
-                theBook.copy(
-                    status = BookStatus.RE_READING.strName,
-                    pagesRead = 0
-                )
-            )
-            currentPage = 0
+        if (book == null) return
 
-            _showRereadDialog.value = false
+        withContext(NonCancellable) {
+            updateJobMutex.withLock {
+                documentId?.let { documentDao.getDocument(it) }?.let { doc ->
+                    documentDao.updateDocument(
+                        doc.copy(
+                            currentPage = 0,
+                            isRead = false,
+                        )
+                    )
+                }
+
+                bookDao.updateBook(
+                    book.copy(
+                        status = BookStatus.RE_READING.strName,
+                        pagesRead = 0
+                    )
+                )
+            }
         }
+        currentPage = 0
+        _showRereadDialog.value = false
     }
 
     suspend fun setBookRating(rating: Int) {
