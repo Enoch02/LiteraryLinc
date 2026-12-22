@@ -56,6 +56,19 @@ import javax.inject.Inject
 private const val TAG = "LLDocumentView"
 private const val PAGE_TILE_SIZE = 512
 
+private data class OutlineLoadResult(
+    val hasOutline: Boolean,
+    val items: List<Item>,
+)
+
+private data class LoadedDocumentContent(
+    val pages: List<Page>,
+    val currentPage: Int,
+    val outline: List<Item>,
+    val hasOutline: Boolean,
+    val documentInfo: DocumentInfo,
+)
+
 data class PageTileRegion(
     val left: Int,
     val top: Int,
@@ -64,7 +77,7 @@ data class PageTileRegion(
 ) {
     fun intersects(tile: PageTile): Boolean =
         tile.left < right && tile.top < bottom &&
-            tile.left + tile.width > left && tile.top + tile.height > top
+                tile.left + tile.width > left && tile.top + tile.height > top
 }
 
 data class RenderedPageTile(
@@ -86,7 +99,7 @@ class LLDocumentViewModel @Inject constructor(
     val readingProgressManager: ReadingProgressManager
 ) : ViewModel() {
     var contentState by mutableStateOf(ContentState.LOADING)
-    private var document by mutableStateOf<Document?>(null)
+    private var document: Document? = null
     var currentPage by mutableIntStateOf(0)
     val pages = mutableStateListOf<Page>()
     var hasOutline by mutableStateOf(false)
@@ -109,6 +122,7 @@ class LLDocumentViewModel @Inject constructor(
     private var _askForRating = mutableStateOf(false)
     val askForRating by _askForRating
 
+    private var cachedDocumentTitle by mutableStateOf("")
     private var docTitle by mutableStateOf("")
     private var docKey = ""
     private var size: Long = -1
@@ -120,157 +134,237 @@ class LLDocumentViewModel @Inject constructor(
     private val pageTileRenderers = mutableMapOf<Int, MuPdfPageTileRenderer>()
     private val pageTileCache = PageTileBitmapCache()
     private val updateJobMutex = Mutex()
-    private val documentAccessLock = Any()
 
     private var deviceWidth = 0
 
     val dynamicColor = getPreference(key = SettingsRepository.BooleanPreferenceType.DYNAMIC_COLOR)
     var showBarsInit = false
 
-    fun initDocument(context: Context, uri: Uri, mimeType: String?, id: String?) {
-        var cursor: Cursor? = null
-
+    suspend fun initDocument(context: Context, uri: Uri, mimeType: String?, id: String?) {
         docKey = uri.toString()
         documentId = id
         deviceWidth = context.resources.displayMetrics.widthPixels
-        viewModelScope.launch(Dispatchers.IO) {
-            showBarsInit =
-                getPreference(key = SettingsRepository.BooleanPreferenceType.SHOW_DOC_VIEWER_BARS).first()
-        }
 
-        try {
-            cursor = context.contentResolver.query(uri, null, null, null, null)
-            if (cursor != null && cursor.moveToFirst()) {
-                var idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (idx >= 0 && cursor.getType(idx) == Cursor.FIELD_TYPE_STRING)
-                    docTitle = cursor.getString(idx)
-
-                idx = cursor.getColumnIndex(OpenableColumns.SIZE)
-                if (idx >= 0 && cursor.getType(idx) == Cursor.FIELD_TYPE_INTEGER)
-                    size = cursor.getLong(idx)
-
-                if (size == 0L) size = -1
+        withContext(Dispatchers.IO) {
+            val showBars = getPreference(
+                key = SettingsRepository.BooleanPreferenceType.SHOW_DOC_VIEWER_BARS
+            ).first()
+            withContext(Dispatchers.Main.immediate) {
+                showBarsInit = showBars
             }
-        } catch (x: Exception) {
-            // Ignore any exception and depend on default values for title
-            // and size (unless one was decoded)
-        } finally {
-            cursor?.close()
-        }
 
-        if (mimeType == null || mimeType == "application/octet-stream") {
-            openDocument(context, uri, size, context.contentResolver.getType(uri) ?: docTitle)
-        } else {
-            openDocument(context, uri, size, mimeType)
-        }
-    }
-
-    private fun openDocument(context: Context, uri: Uri, size: Long, mimetype: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+            var cursor: Cursor? = null
             try {
-                val cr: ContentResolver = context.contentResolver
-                var buf: ByteArray? = null
+                cursor = context.contentResolver.query(uri, null, null, null, null)
+                if (cursor != null && cursor.moveToFirst()) {
+                    var idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0 && cursor.getType(idx) == Cursor.FIELD_TYPE_STRING)
+                        docTitle = cursor.getString(idx) ?: ""
 
-                try {
-                    val limit = 8 * 1024 * 1024
-                    // SAF providers may deny access or return no stream, so use the stream only when it exists.
-                    cr.openInputStream(uri)?.use { inputStream ->
-                        if (size in 0..limit) {
-                            // InputStream.read() may return only part of a buffer, so keep reading until complete.
-                            val bytes = ByteArray(size.toInt())
-                            var offset = 0
-                            while (offset < bytes.size) {
-                                val read = inputStream.read(bytes, offset, bytes.size - offset)
-                                if (read < 0) break
-                                offset += read
-                            }
-                            if (offset == bytes.size) buf = bytes
-                        } else if (size < 0) {
-                            val bytes = ByteArray(limit)
-                            var offset = 0
-                            while (offset < bytes.size) {
-                                val read = inputStream.read(bytes, offset, bytes.size - offset)
-                                if (read < 0) break
-                                offset += read
-                            }
-                            if (offset < limit) {
-                                buf = bytes.copyOf(offset)
-                            }
-                        }
-                    } ?: throw IllegalStateException("Unable to open SAF URI stream")
-                } catch (e: OutOfMemoryError) {
-                    buf = null
+                    idx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (idx >= 0 && cursor.getType(idx) == Cursor.FIELD_TYPE_INTEGER)
+                        size = cursor.getLong(idx)
+
+                    if (size == 0L) size = -1
                 }
+            } catch (x: Exception) {
+                // Ignore any exception and depend on default values for title
+                // and size (unless one was decoded)
+            } finally {
+                cursor?.close()
+            }
 
-                val bufferedDocument = buf
-                // A stable local reference avoids smart-cast issues and makes which buffer is opened explicit.
-                val openedDocument = if (bufferedDocument != null) {
-                    Log.i(TAG, "  Opening document from memory buffer of size " + bufferedDocument.size)
-                    Document.openDocument(bufferedDocument, mimetype)
-                } else {
-                    Log.i(TAG, "  Opening document from stream")
-                    val stream = try {
-                        ContentInputStream(cr, uri, size)
-                    } catch (e: IOException) {
-                        throw IllegalStateException("Unable to open SAF URI stream", e)
-                    }
-                    Document.openDocument(stream, mimetype)
-                }
-
-                if (openedDocument == null) {
-                    throw IllegalStateException("Document could not be created")
-                }
-
-                // Replace, rather than leave, any previously opened document.
-                releasePageTileResources()
-                document?.destroy()
-                document = openedDocument
-
-                if (openedDocument.needsPassword()) {
-                    requiresPassword = true
-                } else {
-                    documentPageCount = openedDocument.countPages()
-                    getCurrentPage()
-                    loadOutline()
-                    loadPages()
-                    getDocumentLinks()
-                    _documentInfo.value = DocumentInfo(
-                        openedDocument.getMetaData(Document.META_INFO_TITLE),
-                        openedDocument.getMetaData(Document.META_INFO_AUTHOR),
-                        openedDocument.getMetaData(Document.META_INFO_SUBJECT),
-                        openedDocument.getMetaData(Document.META_INFO_CREATIONDATE),
-                        openedDocument.getMetaData(Document.META_INFO_MODIFICATIONDATE),
-                        openedDocument.getMetaData(Document.META_INFO_CREATOR),
-                        openedDocument.getMetaData(Document.META_INFO_PRODUCER),
-                        openedDocument.getMetaData(Document.META_INFO_KEYWORDS),
-                        openedDocument.getMetaData(Document.META_ENCRYPTION),
-                    )
-                    contentState = ContentState.NOT_LOADING
-
-                    hasBookBeenCompleted()
-                }
-            } catch (e: Exception) {
-                releasePageTileResources()
-                document?.destroy()
-                document = null
-                // catch exception that occurs when user closes the viewer before a document loads
-                contentState = ContentState.DOCUMENT_CANT_BE_OPENED
-                Log.e(TAG, "openDocument: ${e.message}")
+            if (mimeType == null || mimeType == "application/octet-stream") {
+                openDocument(context, uri, size, context.contentResolver.getType(uri) ?: docTitle)
+            } else {
+                openDocument(context, uri, size, mimeType)
             }
         }
     }
 
-    private fun loadPages() {
+    private suspend fun openDocument(context: Context, uri: Uri, size: Long, mimetype: String) {
         try {
-            if (document != null) {
-                for (i in 0..<documentPageCount) {
-                    val page = document!!.loadPage(i)
-                    pages.add(page)
+            val cr: ContentResolver = context.contentResolver
+            var buf: ByteArray? = null
+
+            try {
+                val limit = 8 * 1024 * 1024
+                // SAF providers may deny access or return no stream, so use the stream only when it exists.
+                cr.openInputStream(uri)?.use { inputStream ->
+                    if (size in 0..limit) {
+                        // InputStream.read() may return only part of a buffer, so keep reading until complete.
+                        val bytes = ByteArray(size.toInt())
+                        var offset = 0
+                        while (offset < bytes.size) {
+                            val read = inputStream.read(bytes, offset, bytes.size - offset)
+                            if (read < 0) break
+                            offset += read
+                        }
+                        if (offset == bytes.size) buf = bytes
+                    } else if (size < 0) {
+                        val bytes = ByteArray(limit)
+                        var offset = 0
+                        while (offset < bytes.size) {
+                            val read = inputStream.read(bytes, offset, bytes.size - offset)
+                            if (read < 0) break
+                            offset += read
+                        }
+                        if (offset < limit) {
+                            buf = bytes.copyOf(offset)
+                        }
+                    }
+                } ?: throw IllegalStateException("Unable to open SAF URI stream")
+            } catch (e: OutOfMemoryError) {
+                buf = null
+            }
+
+            val bufferedDocument = buf
+            // A stable local reference avoids smart-cast issues and makes which buffer is opened explicit.
+            val openedDocument = if (bufferedDocument != null) {
+                Log.i(TAG, "  Opening document from memory buffer of size " + bufferedDocument.size)
+                Document.openDocument(bufferedDocument, mimetype)
+            } else {
+                Log.i(TAG, "  Opening document from stream")
+                val stream = try {
+                    ContentInputStream(cr, uri, size)
+                } catch (e: IOException) {
+                    throw IllegalStateException("Unable to open SAF URI stream", e)
                 }
+                Document.openDocument(stream, mimetype)
+            }
+
+            if (openedDocument == null) {
+                throw IllegalStateException("Document could not be created")
+            }
+
+            replaceDocument(openedDocument)
+
+            if (openedDocument.needsPassword()) {
+                withContext(Dispatchers.Main.immediate) {
+                    requiresPassword = true
+                }
+            } else {
+                loadDocumentContent(openedDocument)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "loadPages: ${e.message}")
+            closeDocumentOnError()
+            withContext(Dispatchers.Main.immediate) {
+                pages.clear()
+                contentState = ContentState.DOCUMENT_CANT_BE_OPENED
+            }
+            Log.e(TAG, "openDocument: ${e.message}")
         }
+    }
+
+    private fun replaceDocument(newDocument: Document) {
+        synchronized(pageLock) {
+            releasePageTileResourcesLocked()
+            val oldDocument = document
+            document = newDocument
+            oldDocument?.destroy()
+        }
+    }
+
+    private fun closeDocumentOnError() {
+        synchronized(pageLock) {
+            releasePageTileResourcesLocked()
+            document?.destroy()
+            document = null
+        }
+    }
+
+    private suspend fun loadDocumentContent(openedDocument: Document) {
+        val loaded = withContext(Dispatchers.IO) {
+            val pageCount = openedDocument.countPages()
+            val initialPage = resolveInitialPage()
+            val outlineResult = readOutline(openedDocument)
+            val info = readDocumentInfo(openedDocument)
+            val loadedPages = buildList {
+                for (i in 0 until pageCount) {
+                    add(openedDocument.loadPage(i))
+                }
+            }
+            LoadedDocumentContent(
+                pages = loadedPages,
+                currentPage = initialPage,
+                outline = outlineResult.items,
+                hasOutline = outlineResult.hasOutline,
+                documentInfo = info,
+            )
+        }
+
+        withContext(Dispatchers.Main.immediate) {
+            documentPageCount = loaded.pages.size
+            currentPage = loaded.currentPage
+            hasOutline = loaded.hasOutline
+            flatOutline.clear()
+            flatOutline.addAll(loaded.outline)
+            _documentInfo.value = loaded.documentInfo
+            cachedDocumentTitle = loaded.documentInfo.title.ifBlank { docTitle }
+            synchronized(pageLock) {
+                pages.clear()
+                pages.addAll(loaded.pages)
+            }
+            contentState = ContentState.NOT_LOADING
+        }
+
+        getDocumentLinks()
+        hasBookBeenCompleted()
+    }
+
+    private fun readOutline(document: Document): OutlineLoadResult {
+        return synchronized(pageLock) {
+            try {
+                val outline = document.loadOutline() ?: throw Exception()
+                val items = mutableListOf<Item>()
+                flattenOutlineNodes(document, outline, "", items)
+                items.sortBy { it.page }
+                OutlineLoadResult(true, items)
+            } catch (e: Exception) {
+                Log.e(TAG, "loadOutline: $docTitle has no outline")
+                OutlineLoadResult(false, emptyList())
+            }
+        }
+    }
+
+    private fun flattenOutlineNodes(
+        document: Document,
+        list: Array<Outline>,
+        indent: String,
+        items: MutableList<Item>,
+    ) {
+        for (node in list) {
+            if (node.title != null) {
+                val page = document.pageNumberFromLocation(document.resolveLink(node))
+                items.add(Item(indent + node.title, page, node.uri))
+            }
+            if (node.down != null) flattenOutlineNodes(document, node.down, "$indent    ", items)
+        }
+    }
+
+    private fun readDocumentInfo(document: Document): DocumentInfo {
+        return synchronized(pageLock) {
+            DocumentInfo(
+                document.getMetaData(Document.META_INFO_TITLE),
+                document.getMetaData(Document.META_INFO_AUTHOR),
+                document.getMetaData(Document.META_INFO_SUBJECT),
+                document.getMetaData(Document.META_INFO_CREATIONDATE),
+                document.getMetaData(Document.META_INFO_MODIFICATIONDATE),
+                document.getMetaData(Document.META_INFO_CREATOR),
+                document.getMetaData(Document.META_INFO_PRODUCER),
+                document.getMetaData(Document.META_INFO_KEYWORDS),
+                document.getMetaData(Document.META_ENCRYPTION),
+            )
+        }
+    }
+
+    private suspend fun resolveInitialPage(): Int {
+        val doc = documentId?.let { documentDao.getDocument(it) }
+        val book = documentId?.let { bookDao.getBookByMd5(it) }
+        val storedPage = doc?.currentPage ?: book?.pagesRead ?: 0
+
+        // synchronize currentPage with zero indexing expected by the pager
+        return if (storedPage > 0) storedPage - 1 else 0
     }
 
     suspend fun renderPageTiles(
@@ -318,83 +412,37 @@ class LLDocumentViewModel @Inject constructor(
         }
     }
 
-    private suspend fun getCurrentPage() {
-        val doc = documentId?.let { documentDao.getDocument(it) }
-        val book = documentId?.let { bookDao.getBookByMd5(it) }
-
-        currentPage = doc?.currentPage ?: book?.pagesRead ?: 0
-
-        // synchronize currentPage with zero indexing expected by the pager
-        if (currentPage > 0) {
-            currentPage--
-        } else {
-            // Ensure currentPage is never negative
-            currentPage = 0
-        }
-    }
-
-    private suspend fun loadOutline() {
-        withContext(Dispatchers.IO) {
-            try {
-                val outline = document?.loadOutline()
-
-                if (outline == null) {
-                    throw Exception()
-                } else {
-                    flattenOutlineNodes(outline, "")
-                    hasOutline = true
-                }
-
-                flatOutline.sortBy { it.page }
-            } catch (e: Exception) {
-                Log.e(TAG, "loadOutline: $docTitle has no outline")
-            }
-        }
-    }
-
-    private fun flattenOutlineNodes(
-        list: Array<Outline>,
-        indent: String
-    ) {
-        if (document != null) {
-            for (node in list) {
-                if (node.title != null) {
-                    val page = document!!.pageNumberFromLocation(document!!.resolveLink(node))
-                    flatOutline.add(Item(indent + node.title, page, node.uri))
-                }
-                if (node.down != null) flattenOutlineNodes(node.down, "$indent    ")
-            }
-        }
-    }
-
-    fun getDocumentTitle(): String {
-        var title: String
-
-        synchronized(documentAccessLock) {
-            title = document?.getMetaData(Document.META_INFO_TITLE)
-                ?: docTitle
-        }
-
-        return title
-    }
+    fun getDocumentTitle(): String = cachedDocumentTitle
 
     fun authenticate(context: Context) {
-        if (document?.authenticatePassword(password) == true) {
-            viewModelScope.launch(Dispatchers.IO) {
-                documentPageCount = document!!.countPages()
-                getCurrentPage()
-                loadOutline()
-                loadPages()
-                getDocumentLinks()
+        val candidatePassword = password
 
-                contentState = ContentState.NOT_LOADING
+        viewModelScope.launch {
+            val authenticated = withContext(Dispatchers.IO) {
+                synchronized(pageLock) {
+                    document?.authenticatePassword(candidatePassword) == true
+                }
+            }
 
-                hasBookBeenCompleted()
+            if (!authenticated) {
+                Toast.makeText(context, "Incorrect password", Toast.LENGTH_SHORT).show()
+                return@launch
             }
 
             requiresPassword = false
-        } else {
-            Toast.makeText(context, "Incorrect password", Toast.LENGTH_SHORT).show()
+            val authenticatedDocument = synchronized(pageLock) { document }
+            if (authenticatedDocument == null) {
+                contentState = ContentState.DOCUMENT_CANT_BE_OPENED
+                return@launch
+            }
+
+            try {
+                loadDocumentContent(authenticatedDocument)
+            } catch (e: Exception) {
+                closeDocumentOnError()
+                contentState = ContentState.DOCUMENT_CANT_BE_OPENED
+                Log.e(TAG, "authenticate: ${e.message}")
+            }
         }
     }
 
@@ -475,31 +523,33 @@ class LLDocumentViewModel @Inject constructor(
      * @param noResultAction what to do when no query match is found
      * */
     fun startSearch(noResultAction: () -> Unit) {
-        val results = mutableListOf<SearchResult>()
+        val query = searchQuery
+        val pagesSnapshot = pages.toList()
         searchResults = emptyList()
         searchInProgress = true
 
-        viewModelScope.launch(Dispatchers.IO) {
-            pages.forEachIndexed { pageNum, page ->
-                val hits = page.search(searchQuery)
-
-                hits.forEach { quads ->
-                    results.add(
-                        SearchResult(
-                            pageNumber = pageNum,
-                            text = searchQuery,
-                            quads = quads
+        viewModelScope.launch {
+            val results = withContext(Dispatchers.IO) {
+                val collected = mutableListOf<SearchResult>()
+                pagesSnapshot.forEachIndexed { pageNum, page ->
+                    val hits = synchronized(pageLock) { page.search(query) }
+                    hits.forEach { quads ->
+                        collected.add(
+                            SearchResult(
+                                pageNumber = pageNum,
+                                text = query,
+                                quads = quads
+                            )
                         )
-                    )
+                    }
                 }
+                collected
             }
 
             if (results.isNotEmpty()) {
                 showSearchResults = true
             } else {
-                withContext(Dispatchers.Main) {
-                    noResultAction()
-                }
+                noResultAction()
             }
 
             searchResults = results
@@ -543,17 +593,22 @@ class LLDocumentViewModel @Inject constructor(
     }
 
     private fun getDocumentLinks() {
-        val result = mutableListOf<LinkItem>()
+        val pagesSnapshot = pages.toList()
 
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch {
             try {
-                pages.forEachIndexed { pageNum, page ->
-                    result.add(
-                        LinkItem(
-                            page = pageNum,
-                            links = page.links
+                val result = withContext(Dispatchers.IO) {
+                    val collected = mutableListOf<LinkItem>()
+                    pagesSnapshot.forEachIndexed { pageNum, page ->
+                        val links = synchronized(pageLock) { page.links }
+                        collected.add(
+                            LinkItem(
+                                page = pageNum,
+                                links = links
+                            )
                         )
-                    )
+                    }
+                    collected
                 }
 
                 if (result.isNotEmpty()) {
@@ -570,14 +625,17 @@ class LLDocumentViewModel @Inject constructor(
         showLinks = !showLinks
     }
 
-    fun getPageIndexFromLink(link: Link): Int? {
-        try {
-            synchronized(documentAccessLock) {
-                return document!!.pageNumberFromLocation(document!!.resolveLink(link))
+    suspend fun getPageIndexFromLink(link: Link): Int? {
+        return withContext(Dispatchers.IO) {
+            try {
+                synchronized(pageLock) {
+                    val currentDocument = document ?: return@withContext null
+                    currentDocument.pageNumberFromLocation(currentDocument.resolveLink(link))
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "navigateTo: ${e.message}")
+                null
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "navigateTo: ${e.message}")
-            return null
         }
     }
 
@@ -597,8 +655,10 @@ class LLDocumentViewModel @Inject constructor(
     }
 
     private fun hasBookBeenCompleted() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val book = documentId?.let { bookDao.getBookByMd5(it) }
+        viewModelScope.launch {
+            val book = withContext(Dispatchers.IO) {
+                documentId?.let { bookDao.getBookByMd5(it) }
+            }
 
             if (book == null) {
                 _showRereadDialog.value = false
@@ -646,16 +706,22 @@ class LLDocumentViewModel @Inject constructor(
 
     private fun releasePageTileResources() {
         synchronized(pageLock) {
-            pageTileRenderers.values.forEach { runCatching { it.close() } }
-            pageTileRenderers.clear()
-            pageTileCache.clear()
-            pages.clear()
+            releasePageTileResourcesLocked()
         }
     }
 
+    private fun releasePageTileResourcesLocked() {
+        pageTileRenderers.values.forEach { runCatching { it.close() } }
+        pageTileRenderers.clear()
+        pageTileCache.clear()
+    }
+
     override fun onCleared() {
-        releasePageTileResources()
-        document?.destroy()
+        synchronized(pageLock) {
+            releasePageTileResourcesLocked()
+            document?.destroy()
+            document = null
+        }
     }
 }
 
