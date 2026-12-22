@@ -47,16 +47,21 @@ class CoverScanWorker @AssistedInject constructor(
                 val bitmap = document.contentUri?.generateThumbnail(applicationContext)
 
                 if (bitmap != null) {
-                    bookCoverRepository.saveCoverFromBitmap(
-                        bitmap = bitmap,
-                        name = document.id
-                    )
-                        .onSuccess { name ->
-                            documentDao.updateDocument(document.copy(cover = name))
-                            bitmap.recycle()
-
-                            Log.d(TAG, "getCovers: cover created for ${document.name}")
-                        }
+                    try {
+                        bookCoverRepository.saveCoverFromBitmap(
+                            bitmap = bitmap,
+                            name = document.id
+                        )
+                            .onSuccess { name ->
+                                documentDao.updateDocument(document.copy(cover = name))
+                                Log.d(TAG, "getCovers: cover created for ${document.name}")
+                            }
+                            .onFailure { e ->
+                                Log.e(TAG, "getCovers: could not save cover: ${e.message}")
+                            }
+                    } finally {
+                        bitmap.recycle()
+                    }
                 } else {
                     Log.d(TAG, "getCovers: cover not created for ${document.name}")
                 }
@@ -71,6 +76,9 @@ class CoverScanWorker @AssistedInject constructor(
                 Log.d(TAG, "getNewCovers: ${document.name} has a cover")
             }
         }
+
+        val optimizedCovers = bookCoverRepository.optimizeCachedCovers()
+        Log.d(TAG, "doWork: optimized $optimizedCovers cached covers")
 
         removeMissingEntriesAndDocumentCovers(
             documentDao.getDocumentsNonFlow(),
