@@ -12,7 +12,7 @@ extensions.configure<ApplicationExtension> {
     compileSdkMinor = 1
 
     defaultConfig {
-        minSdk = 24
+        minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
