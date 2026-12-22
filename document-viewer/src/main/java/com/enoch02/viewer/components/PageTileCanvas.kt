@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.IntSize
 import com.enoch02.viewer.LLDocumentViewModel
 import com.enoch02.viewer.PageTileFrame
 import com.enoch02.viewer.PageTileRegion
+import com.enoch02.viewer.rendering.computeTileDestination
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -36,7 +37,6 @@ import me.saket.telephoto.zoomable.spatial.SpatialRect
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(FlowPreview::class)
@@ -138,20 +138,23 @@ private fun DrawScope.drawPageTiles(frame: PageTileFrame, baseSize: com.enoch02.
     val pageHeight = baseSize.height * fitScale
     val pageLeft = (size.width - pageWidth) / 2f
     val pageTop = (size.height - pageHeight) / 2f
-    val outputWidth = baseSize.width * frame.scale
-    val outputHeight = baseSize.height * frame.scale
 
     frame.tiles.forEach { rendered ->
-        val tile = rendered.tile
+        val destination = computeTileDestination(
+            tile = rendered.tile,
+            basePageSize = baseSize,
+            frameScale = frame.scale,
+            pageLeft = pageLeft,
+            pageTop = pageTop,
+            pageWidth = pageWidth,
+            pageHeight = pageHeight,
+        )
         drawImage(
             image = rendered.bitmap.asImageBitmap(),
-            dstOffset = IntOffset(
-                (pageLeft + tile.left.toFloat() / outputWidth * pageWidth).roundToInt(),
-                (pageTop + tile.top.toFloat() / outputHeight * pageHeight).roundToInt(),
-            ),
+            dstOffset = IntOffset(destination.left, destination.top),
             dstSize = IntSize(
-                (tile.width.toFloat() / outputWidth * pageWidth).roundToInt().coerceAtLeast(1),
-                (tile.height.toFloat() / outputHeight * pageHeight).roundToInt().coerceAtLeast(1),
+                destination.width.coerceAtLeast(1),
+                destination.height.coerceAtLeast(1),
             ),
         )
     }
