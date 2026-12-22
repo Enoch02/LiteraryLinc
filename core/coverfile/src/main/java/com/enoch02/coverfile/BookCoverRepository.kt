@@ -5,9 +5,6 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import com.enoch02.util.getFileFromUri
-import id.zelory.compressor.Compressor
-import id.zelory.compressor.constraint.default
-import id.zelory.compressor.constraint.destination
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -16,7 +13,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -27,8 +23,12 @@ class BookCoverRepository(private val context: Context) {
     private val coverFolder = File(context.filesDir.path, "covers/")
 
     init {
+        ensureCoverFolderExists()
+    }
+
+    private fun ensureCoverFolderExists() {
         if (!coverFolder.exists()) {
-            coverFolder.mkdir()
+            coverFolder.mkdirs()
         }
     }
 
@@ -39,61 +39,67 @@ class BookCoverRepository(private val context: Context) {
         }
     }.flowOn(Dispatchers.IO)
 
-    suspend fun copyCover(coverUri: Uri): String {
-        val coverFile = getFileFromUri(context, coverUri)
-            .onSuccess { file ->
-                if (!coverFolder.exists()) {
-                    coverFolder.mkdir()
-                }
+    suspend fun copyCover(coverUri: Uri): String = withContext(Dispatchers.IO) {
+        val sourceFile = getFileFromUri(context, coverUri)
+            .onFailure { Log.e(TAG, "copyCover: ${it.message}") }
+            .getOrThrow()
 
-                val fileNames = coverFolder.listFiles()?.map { it.name } ?: emptyList()
+        ensureCoverFolderExists()
+        val bitmap = decodeCoverBitmap(sourceFile)
+            ?: throw IOException("Could not decode cover image")
 
-                if (file.name !in fileNames) {
-                    Compressor.compress(context = context, imageFile = file) {
-                        default()
-                        destination(File(coverFolder.path, file.name))
-                    }
-                }
-            }
-            .onFailure {
-                Log.e(TAG, "copyCover: ${it.message}")
-            }
+        val destination = File(coverFolder, sourceFile.name)
+        try {
+            saveCoverBitmap(bitmap, destination)
+        } finally {
+            bitmap.recycle()
+        }
 
-        return coverFile.getOrThrow().name
+        destination.name
     }
 
     suspend fun copyCoverFrom(bitmap: Bitmap, name: String): String {
-        val coverFile = File(coverFolder, "$name.jpg")
-
         return withContext(Dispatchers.IO) {
-            try {
-                val compressed = FileOutputStream(coverFile).use { outputStream ->
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 100, outputStream)
-                }
-                bitmap.recycle()
+            ensureCoverFolderExists()
+            val coverFile = File(coverFolder, "$name.jpg")
 
-                if (compressed) coverFile.name else ""
+            try {
+                saveCoverBitmap(bitmap, coverFile)
+                coverFile.name
             } catch (e: Exception) {
                 coverFile.delete()
+                Log.e(TAG, "copyCoverFrom: ${e.message}")
                 ""
+            } finally {
+                bitmap.recycle()
             }
         }
     }
 
     suspend fun saveCoverFromBitmap(bitmap: Bitmap, name: String): Result<String> {
         return withContext(Dispatchers.IO) {
+            ensureCoverFolderExists()
+            val file = File(coverFolder, "$name.jpg")
+
             try {
-                val file = File(coverFolder, "$name.png")
-                val fileOutputStream = FileOutputStream(file)
-
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, fileOutputStream)
-                fileOutputStream.close()
-
+                saveCoverBitmap(bitmap, file)
                 Result.success(file.name)
             } catch (e: Exception) {
+                file.delete()
                 Result.failure(e)
             }
         }
+    }
+
+    suspend fun optimizeCachedCovers(): Int = withContext(Dispatchers.IO) {
+        var optimized = 0
+        coverFolder.listFiles()?.forEach { file ->
+            if (optimizeCoverFile(file)) {
+                optimized++
+                Log.d(TAG, "optimizeCachedCovers: optimized ${file.name}")
+            }
+        }
+        optimized
     }
 
     fun getCoverFolderSnapshot(): Map<String, String?> {
@@ -122,35 +128,38 @@ class BookCoverRepository(private val context: Context) {
         }
     }
 
-    suspend fun downloadCover(coverUrl: String): Result<String> {
-        return withContext(Dispatchers.IO) {
-            val fileName = coverUrl.substring(coverUrl.lastIndexOf('/') + 1)
-            val destinationFile = File(coverFolder.path + "/$fileName")
-            val urlObj = URL(coverUrl)
-            val connection = urlObj.openConnection() as HttpURLConnection
+    suspend fun downloadCover(coverUrl: String): Result<String> = withContext(Dispatchers.IO) {
+        val fileName = coverUrl.substring(coverUrl.lastIndexOf('/') + 1)
+        val destinationFile = File(coverFolder, fileName)
+        val connection = URL(coverUrl).openConnection() as HttpURLConnection
 
+        try {
+            ensureCoverFolderExists()
+            val temporaryFile = File.createTempFile("cover", ".tmp", context.cacheDir)
             try {
-                val inputStream = connection.inputStream
-                val fileOutputStream = FileOutputStream(destinationFile)
-
-                val buffer = ByteArray(1024)
-                var bytesRead: Int
-
-                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                    fileOutputStream.write(buffer, 0, bytesRead)
+                connection.inputStream.use { input ->
+                    temporaryFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
                 }
 
-                inputStream.close()
-                fileOutputStream.close()
-            } catch (e: IOException) {
-                e.printStackTrace()
-
-                return@withContext Result.failure(e)
+                val bitmap = decodeCoverBitmap(temporaryFile)
+                    ?: throw IOException("Could not decode downloaded cover image")
+                try {
+                    saveCoverBitmap(bitmap, destinationFile)
+                } finally {
+                    bitmap.recycle()
+                }
             } finally {
-                connection.disconnect()
+                temporaryFile.delete()
             }
 
-            return@withContext Result.success(fileName)
+            Result.success(destinationFile.name)
+        } catch (e: IOException) {
+            Log.e(TAG, "downloadCover: ${e.message}")
+            Result.failure(e)
+        } finally {
+            connection.disconnect()
         }
     }
 }

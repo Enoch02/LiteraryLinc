@@ -4,7 +4,6 @@ activityCompose = "1.13.1"
 appcompat = "1.8.0"
 coilComposeVersion = "2.7.0"
 composeBom = "2026.12.00"
-compressor = "3.0.1"
 core = "1.49.9"
 coreKtx = "1.20.0"
 coreSplashscreen = "1.2.0"
@@ -86,7 +85,6 @@ androidx-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 androidx-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coilComposeVersion" }
-compressor = { module = "id.zelory:compressor", version.ref = "compressor" }
 core = { module = "com.composables:core", version.ref = "core" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "daggerVersion" }
 hilt-android-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hiltAndroidCompiler" }
