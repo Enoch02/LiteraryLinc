@@ -1,6 +1,7 @@
 package com.enoch02.reader
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.enoch02.coverfile.BookCoverRepository
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 
@@ -44,9 +45,9 @@ class ReaderListViewModel @Inject constructor(
     ViewModel() {
     val covers = bookCoverRepository.latestCoverPath
     private val documents = documentDao.getDocuments()
-    private val _sorting = MutableStateFlow(ReaderSorting.LAST_READ)
-    private val _filter = MutableStateFlow(ReaderFilter.ALL)
+    private val _query = MutableStateFlow(ReaderQuery())
     private val _selectedDocuments = MutableStateFlow<Set<String>>(emptySet())
+    private val fileExistenceCache = ConcurrentHashMap<String, FileExistenceEntry>()
 
     val selectedDocuments: StateFlow<Set<String>> = _selectedDocuments
 
@@ -59,62 +60,61 @@ class ReaderListViewModel @Inject constructor(
         )
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val documentsState: StateFlow<DocumentsState> = combine(_sorting, _filter) { sorting, filter ->
-        getDocuments(sorting, filter)
-    }.flatMapLatest { it }
+    val documentsState: StateFlow<DocumentsState> = _query.flatMapLatest { query ->
+        flow {
+            emit(DocumentsState.Loading)
+            documents.collect { docs ->
+                emit(
+                    DocumentsState.Loaded(
+                        docs
+                            .filter { filterPredicate(query.filter, it) }
+                            .sortedWith(sortingComparator(query.sorting))
+                    )
+                )
+            }
+        }
+    }.flowOn(Dispatchers.IO)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000), // 5 second timeout
             initialValue = DocumentsState.Loading
         )
 
-
-    /**
-     * Retrieve (if any) documents from the database
-     *
-     * @param sorting how should the documents be sorted?
-     * @param filter  what type of documents should be returned?
-     * @return a list of the documents in a flow
-     * */
-    private fun getDocuments(sorting: ReaderSorting, filter: ReaderFilter): Flow<DocumentsState> {
-        return flow {
-            emit(DocumentsState.Loading)
-            documents.collect { documents ->
-                emit(
-                    DocumentsState.Loaded(
-                        documents
-                            .filter { filterPredicate(applicationContext, filter, it) }
-                            .sortedWith(sortingComparator(sorting))
-                    )
-                )
-            }
-        }.flowOn(Dispatchers.IO)
-    }
-
-    fun updateSorting(sorting: ReaderSorting) {
-        _sorting.value = sorting
-    }
-
-    fun updateFilter(filter: ReaderFilter) {
-        _filter.value = filter
-        _selectedDocuments.value = emptySet()
+    fun updateQuery(sorting: ReaderSorting, filter: ReaderFilter) {
+        val previousFilter = _query.value.filter
+        _query.update { it.copy(sorting = sorting, filter = filter) }
+        if (previousFilter != filter) {
+            _selectedDocuments.value = emptySet()
+        }
     }
 
     private fun filterPredicate(
-        context: Context,
         filter: ReaderFilter,
         document: LLDocument
     ): Boolean {
         return when (filter) {
-            ReaderFilter.READING -> document.currentPage > 0 && document.currentPage < document.pages && !document.isRead && document.existsAsFile(
-                context
+            ReaderFilter.READING -> document.currentPage > 0 && document.currentPage < document.pages && !document.isRead && existsAsFile(
+                document
             )
 
             ReaderFilter.FAVORITES -> document.isFavorite
             ReaderFilter.COMPLETED -> document.isRead
             ReaderFilter.ALL -> true
-            ReaderFilter.NO_FILE -> !document.existsAsFile(context)
+            ReaderFilter.NO_FILE -> !existsAsFile(document)
         }
+    }
+
+    private fun existsAsFile(document: LLDocument): Boolean {
+        val key = "${document.id}|${document.contentUri}"
+        val now = SystemClock.elapsedRealtime()
+        val cached = fileExistenceCache[key]
+        if (cached != null && now - cached.checkedAt < FILE_EXISTENCE_CACHE_TTL_MS) {
+            return cached.exists
+        }
+
+        val exists = document.existsAsFile(applicationContext)
+        fileExistenceCache[key] = FileExistenceEntry(exists, now)
+        return exists
     }
 
     private fun sortingComparator(sorting: ReaderSorting): Comparator<LLDocument> {
@@ -325,6 +325,18 @@ class ReaderListViewModel @Inject constructor(
         }
     }
 }
+
+private data class ReaderQuery(
+    val sorting: ReaderSorting = ReaderSorting.LAST_READ,
+    val filter: ReaderFilter = ReaderFilter.ALL,
+)
+
+private data class FileExistenceEntry(
+    val exists: Boolean,
+    val checkedAt: Long,
+)
+
+private const val FILE_EXISTENCE_CACHE_TTL_MS = 5_000L
 
 sealed class DocumentsState {
     data object Loading : DocumentsState()

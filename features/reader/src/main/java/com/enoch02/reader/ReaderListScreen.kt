@@ -126,8 +126,7 @@ fun ReaderListScreen(
 
     LaunchedEffect(sorting, filter) {
         scrollToTheTippyTop = true
-        viewModel.updateFilter(filter)
-        viewModel.updateSorting(sorting)
+        viewModel.updateQuery(sorting, filter)
     }
 
     LaunchedEffect(scrollToTheTippyTop) {
