@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.FileUriExposedException
 import android.view.KeyEvent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -77,6 +79,7 @@ import com.enoch02.resources.mupdf.model.SearchResult
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.LLDocumentViewModel
 import com.enoch02.viewer.model.ContentState
+import com.enoch02.viewer.model.PageImageExport
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.rememberZoomableState
@@ -95,6 +98,32 @@ fun DocumentView(
     val volumePaging by viewModel.getPreference(SettingsRepository.BooleanPreferenceType.VOLUME_BTN_PAGING)
         .collectAsState(initial = false)
     var showDocumentInfo by remember { mutableStateOf(false) }
+    var exportPageIndex by remember { mutableStateOf(0) }
+    val exportPageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(PageImageExport.PNG_MIME_TYPE),
+        onResult = { uri ->
+            if (uri != null) {
+                coroutineScope.launch {
+                    val exported = viewModel.exportPageAsImage(
+                        index = exportPageIndex,
+                        uri = uri,
+                        contentResolver = context.contentResolver,
+                    )
+                    Toast.makeText(
+                        context,
+                        context.getString(
+                            if (exported) {
+                                R.string.export_page_success
+                            } else {
+                                R.string.export_page_failed
+                            }
+                        ),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    )
 
     LaunchedEffect(Unit) {
         viewModel.initDocument(
@@ -349,6 +378,15 @@ fun DocumentView(
                                 coroutineScope.launch {
                                     drawerState.open()
                                 }
+                            },
+                            onExportPage = {
+                                exportPageIndex = viewModel.currentPage
+                                exportPageLauncher.launch(
+                                    PageImageExport.buildFileName(
+                                        title = viewModel.getDocumentTitle(),
+                                        pageNumber = viewModel.currentPage + 1,
+                                    )
+                                )
                             },
                             onViewDocInfo = {
                                 showDocumentInfo = true
