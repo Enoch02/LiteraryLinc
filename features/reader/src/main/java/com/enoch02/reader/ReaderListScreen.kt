@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -34,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -72,6 +73,7 @@ fun ReaderListScreen(
 ) {
     val context = LocalContext.current
     val chooserTitle = stringResource(LLString.chooserTitle)
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant
     val selectedDocumentsState = viewModel.selectedDocuments.collectAsStateWithLifecycle()
     val arrangedDocs by viewModel.documentsState.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
@@ -203,11 +205,30 @@ fun ReaderListScreen(
                                                 }
                                             }
 
+                                            val showDivider =
+                                                index != docList.documents.lastIndex
+
                                             ReaderListItem(
                                                 document = document,
                                                 documentInBookList = document.id in trackedDocumentIds,
                                                 cover = covers[document.cover],
                                                 modifier = Modifier
+                                                    .then(
+                                                        if (showDivider) {
+                                                            Modifier.drawBehind {
+                                                                val strokeWidth = 1.dp.toPx()
+                                                                val y = size.height - strokeWidth / 2f
+                                                                drawLine(
+                                                                    color = dividerColor,
+                                                                    start = Offset(0f, y),
+                                                                    end = Offset(size.width, y),
+                                                                    strokeWidth = strokeWidth
+                                                                )
+                                                            }
+                                                        } else {
+                                                            Modifier
+                                                        }
+                                                    )
                                                     .padding(1.dp)
                                                     .then(
                                                         if (selected) {
@@ -260,10 +281,6 @@ fun ReaderListScreen(
                                                     }
                                                 }
                                             )
-
-                                            if (index != docList.documents.lastIndex) {
-                                                HorizontalDivider()
-                                            }
                                         }
                                     )
                                 },
