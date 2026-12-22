@@ -14,19 +14,17 @@ fun SelectionOverlay(
     content: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(modifier = modifier) {
-        content()
+    val borderModifier = if (selected) {
+        Modifier.border(
+            width = 2.dp,
+            color = MaterialTheme.colorScheme.primary,
+            shape = RoundedCornerShape(4.dp)
+        )
+    } else {
+        Modifier
+    }
 
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .border(
-                        width = 2.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(4.dp)
-                    )
-            )
-        }
+    Box(modifier = modifier.then(borderModifier)) {
+        content()
     }
 }
