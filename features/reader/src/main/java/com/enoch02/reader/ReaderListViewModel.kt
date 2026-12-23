@@ -19,7 +19,6 @@ import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,8 +26,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -54,6 +51,7 @@ class ReaderListViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow("")
     private val _selectedDocuments = MutableStateFlow<Set<String>>(emptySet())
     private val fileExistenceCache = ConcurrentHashMap<String, FileExistenceEntry>()
+    private var hasUserSelectedFilter = false
 
     val filter: StateFlow<ReaderFilter> = _filter
     val selectedDocuments: StateFlow<Set<String>> = _selectedDocuments
@@ -63,9 +61,12 @@ class ReaderListViewModel @Inject constructor(
             val savedOrdinal = settingsRepository.getPreference(
                 SettingsRepository.IntPreferenceType.CURRENT_READER_FILTER
             ).first()
-            val saved = ReaderFilter.entries.getOrNull(savedOrdinal) ?: ReaderFilter.ALL
-            _filter.value = saved
-            _query.update { it.copy(filter = saved) }
+
+            if (!hasUserSelectedFilter) {
+                val saved = ReaderFilter.entries.getOrNull(savedOrdinal) ?: ReaderFilter.ALL
+                _filter.value = saved
+                _query.update { it.copy(filter = saved) }
+            }
         }
     }
 
@@ -77,20 +78,12 @@ class ReaderListViewModel @Inject constructor(
             initialValue = emptySet(),
         )
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val documentsState: StateFlow<DocumentsState> = _query.flatMapLatest { query ->
-        flow {
-            emit(DocumentsState.Loading)
-            documents.collect { docs ->
-                emit(
-                    DocumentsState.Loaded(
-                        docs
-                            .filter { filterPredicate(query.filter, it) }
-                            .sortedWith(sortingComparator(query.sorting))
-                    )
-                )
-            }
-        }
+    val documentsState: StateFlow<DocumentsState> = combine(documents, _query) { docs, query ->
+        DocumentsState.Loaded(
+            docs
+                .filter { filterPredicate(query.filter, it) }
+                .sortedWith(sortingComparator(query.sorting))
+        )
     }.flowOn(Dispatchers.IO)
         .stateIn(
             scope = viewModelScope,
@@ -130,6 +123,7 @@ class ReaderListViewModel @Inject constructor(
 
     fun changeFilter(newFilter: ReaderFilter) {
         if (_filter.value == newFilter) return
+        hasUserSelectedFilter = true
         _filter.value = newFilter
         _query.update { it.copy(filter = newFilter) }
         _selectedDocuments.value = emptySet()
@@ -176,6 +170,7 @@ class ReaderListViewModel @Inject constructor(
             ReaderSorting.LAST_READ -> compareByDescending<LLDocument> { it.lastRead }
                 .thenComparator { a, b -> a.name.naturalCompare(b.name) }
                 .thenBy { it.id }
+
             ReaderSorting.SIZE -> compareByDescending(LLDocument::sizeInMb)
             ReaderSorting.FORMAT -> compareBy(LLDocument::type)
         }
