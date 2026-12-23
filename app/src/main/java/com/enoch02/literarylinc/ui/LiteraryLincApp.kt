@@ -56,7 +56,6 @@ import com.enoch02.literarylinc.ui.components.MoreTopAppBar
 import com.enoch02.literarylinc.ui.components.ReaderListSortOptionsAlert
 import com.enoch02.literarylinc.ui.components.ReaderTopAppBar
 import com.enoch02.literarylinc.ui.components.drawersheets.BookListDrawerSheet
-import com.enoch02.literarylinc.ui.components.drawersheets.ReaderListDrawerSheet
 import com.enoch02.more.MoreScreen
 import com.enoch02.more.navigation.MoreScreenDestination
 import com.enoch02.reader.ReaderListScreen
@@ -95,8 +94,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
     val readingGoal by viewModel.readingGoal.collectAsState(0)
     val readingProgress by viewModel.readingProgress.collectAsState(0)
 
-    val enableDrawerGestures =
-        currentScreen == TopLevelDestination.BookList || currentScreen == TopLevelDestination.Reader
+    val enableDrawerGestures = currentScreen == TopLevelDestination.BookList
 
     ModalNavigationDrawer(
         gesturesEnabled = enableDrawerGestures,
@@ -107,16 +105,6 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                         selectedStatusFilter = statusFilter,
                         onStatusSelected = { selected ->
                             viewModel.changeBookStatusFilter(selected)
-                            scope.launch { drawerState.close() }
-                        }
-                    )
-                }
-
-                TopLevelDestination.Reader -> {
-                    ReaderListDrawerSheet(
-                        selectedFilter = currentReaderListFilter,
-                        onFilterSelected = { selected ->
-                            viewModel.changeReaderFilter(selected)
                             scope.launch { drawerState.close() }
                         }
                     )
