@@ -150,22 +150,10 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                         }
 
                         TopLevelDestination.Reader -> {
-                            currentReaderListFilter?.let {
-                                ReaderTopAppBar(
-                                    readerFilter = it,
-                                    onSearch = { isSearchingInReaderList = true },
-                                    onShowSorting = { showReaderListSortOptions = true },
-                                    onChangeDrawerState = {
-                                        scope.launch {
-                                            if (drawerState.isClosed) {
-                                                drawerState.open()
-                                            } else {
-                                                drawerState.close()
-                                            }
-                                        }
-                                    }
-                                )
-                            }
+                            ReaderTopAppBar(
+                                onSearch = { isSearchingInReaderList = true },
+                                onShowSorting = { showReaderListSortOptions = true }
+                            )
                         }
 
                         TopLevelDestination.Stats -> {
