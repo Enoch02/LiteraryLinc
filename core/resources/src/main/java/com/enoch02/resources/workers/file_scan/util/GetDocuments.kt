@@ -143,7 +143,7 @@ private suspend fun addDocumentsToDb(
                                 pages = metadata?.pages ?: 0,
                                 currentPage = 0,
                                 sizeInMb = metadata?.sizeInMb ?: 0.0,
-                                lastRead = getCurrentDate(),
+                                lastRead = null,
                                 type = fileName
                                     ?.substringAfterLast('.', missingDelimiterValue = "")
                                     ?.uppercase()

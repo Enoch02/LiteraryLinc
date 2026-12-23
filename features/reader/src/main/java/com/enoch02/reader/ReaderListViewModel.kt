@@ -149,7 +149,9 @@ class ReaderListViewModel @Inject constructor(
     private fun sortingComparator(sorting: ReaderSorting): Comparator<LLDocument> {
         return when (sorting) {
             ReaderSorting.NAME -> Comparator { a, b -> a.name.naturalCompare(b.name) }
-            ReaderSorting.LAST_READ -> compareByDescending(LLDocument::lastRead)
+            ReaderSorting.LAST_READ -> compareByDescending<LLDocument> { it.lastRead }
+                .thenComparator { a, b -> a.name.naturalCompare(b.name) }
+                .thenBy { it.id }
             ReaderSorting.SIZE -> compareByDescending(LLDocument::sizeInMb)
             ReaderSorting.FORMAT -> compareBy(LLDocument::type)
         }
