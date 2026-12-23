@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
@@ -38,14 +40,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.core.Thumb
 import com.composables.core.ThumbVisibility
 import com.composables.core.VerticalScrollbar
-import com.composables.core.rememberScrollAreaState
 import com.composeunstyled.UnstyledScrollArea
+import com.composeunstyled.rememberScrollAreaState
 import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.ReaderFilter
 import com.enoch02.database.model.ReaderSorting
@@ -73,14 +76,12 @@ fun ReaderListScreen(
 ) {
     val context = LocalContext.current
     val chooserTitle = stringResource(LLString.chooserTitle)
-    val dividerColor = MaterialTheme.colorScheme.outlineVariant
     val selectedDocumentsState = viewModel.selectedDocuments.collectAsStateWithLifecycle()
     val arrangedDocs by viewModel.documentsState.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val trackedDocumentIds by viewModel.trackedDocumentIds.collectAsStateWithLifecycle()
     val covers by viewModel.covers.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    val scrollAreaState = rememberScrollAreaState(listState)
     val coroutineScope = rememberCoroutineScope()
     var scrollToTheTippyTop by rememberSaveable { mutableStateOf(false) }
 
@@ -104,7 +105,7 @@ fun ReaderListScreen(
             }
         }
 
-    val listItemClicked = { document: LLDocument ->
+    val listItemClicked: (LLDocument) -> Unit = { document ->
         val id = document.id
 
         if (viewModel.hasSelectedDocuments() && !viewModel.isDocumentSelected(id)) { // in item selection mode
@@ -127,13 +128,13 @@ fun ReaderListScreen(
             }
         }
     }
-    val shareDocument = { document: LLDocument ->
+    val shareDocument: (LLDocument) -> Unit = { document ->
         coroutineScope.launch {
             val uri = document.contentUri
             val mimeType = withContext(Dispatchers.IO) {
                 uri?.let { context.contentResolver.getType(it) }
             }
-            val intent = Intent().apply {
+            val intent = Intent().addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply {
                 action = Intent.ACTION_SEND
                 putExtra(Intent.EXTRA_STREAM, uri)
                 type = mimeType
@@ -145,6 +146,14 @@ fun ReaderListScreen(
                     chooserTitle
                 )
             )
+        }
+    }
+    val deleteDocument: (LLDocument) -> Unit = { document ->
+        coroutineScope.launch {
+            viewModel.deleteDocument(document)
+                .onFailure { error ->
+                    deletionFailedSnackbar(error.message.toString(), document)
+                }
         }
     }
 
@@ -160,7 +169,78 @@ fun ReaderListScreen(
         }
     }
 
-    when (val docList = arrangedDocs) {
+    ScreenContent(
+        modifier = modifier,
+        documentsState = arrangedDocs,
+        selectedDocumentsState = selectedDocumentsState,
+        searchResults = searchResults,
+        trackedDocumentIds = trackedDocumentIds,
+        covers = covers,
+        filter = filter,
+        isSearching = isSearching,
+        listState = listState,
+        onDocumentClick = listItemClicked,
+        onDocumentLongClick = { document ->
+            viewModel.addToSelectedDocs(document.id)
+        },
+        onClearSelection = { viewModel.clearSelectedDocs() },
+        onSelectAll = { viewModel.selectAllDocuments() },
+        onInvertSelection = { viewModel.invertSelection() },
+        onDeleteSelected = { viewModel.deleteSelectedDocs() },
+        onScanForDocs = onScanForDocs,
+        onAddToFavoritesClicked = { viewModel.toggleFavoriteStatus(it) },
+        onMarkAsReadClicked = { viewModel.toggleDocumentReadStatus(it) },
+        onAddToBookList = { viewModel.createBookListEntry(it) },
+        onRemoveFromBookList = { viewModel.removeBookListEntry(it) },
+        onToggleAutoTracking = { viewModel.toggleDocumentAutoTracking(it) },
+        onShare = shareDocument,
+        onDeleteDocument = deleteDocument,
+        onSearchQueryChange = { viewModel.updateSearchQuery(it) },
+        onDismissSearch = {
+            viewModel.updateSearchQuery("")
+            onDismissSearching()
+        },
+        onSearchResultClick = { document ->
+            viewModel.updateSearchQuery("")
+            onDismissSearching()
+            listItemClicked(document)
+        }
+    )
+}
+
+@Composable
+private fun ScreenContent(
+    documentsState: DocumentsState,
+    selectedDocumentsState: State<Set<String>>,
+    searchResults: List<LLDocument>,
+    trackedDocumentIds: Set<String>,
+    covers: Map<String, String?>,
+    filter: ReaderFilter,
+    isSearching: Boolean,
+    listState: LazyListState,
+    onDocumentClick: (LLDocument) -> Unit,
+    onDocumentLongClick: (LLDocument) -> Unit,
+    onClearSelection: () -> Unit,
+    onSelectAll: () -> Unit,
+    onInvertSelection: () -> Unit,
+    onDeleteSelected: () -> Unit,
+    onScanForDocs: () -> Unit,
+    onAddToFavoritesClicked: (LLDocument) -> Unit,
+    onMarkAsReadClicked: (LLDocument) -> Unit,
+    onAddToBookList: (LLDocument) -> Unit,
+    onRemoveFromBookList: (String) -> Unit,
+    onToggleAutoTracking: (LLDocument) -> Unit,
+    onShare: (LLDocument) -> Unit,
+    onDeleteDocument: (LLDocument) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onDismissSearch: () -> Unit,
+    onSearchResultClick: (LLDocument) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant
+    val scrollAreaState = rememberScrollAreaState(listState)
+
+    when (documentsState) {
         is DocumentsState.Loading -> {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -170,7 +250,7 @@ fun ReaderListScreen(
         }
 
         is DocumentsState.Loaded -> {
-            if (docList.documents.isEmpty()) {
+            if (documentsState.documents.isEmpty()) {
                 NoDocumentView(
                     filter = filter,
                     onScanForDocs = onScanForDocs
@@ -182,17 +262,17 @@ fun ReaderListScreen(
                         Column {
                             ReaderSelectionTopRow(
                                 selectedDocumentsState = selectedDocumentsState,
-                                onClearSelection = { viewModel.clearSelectedDocs() },
-                                onSelectAll = { viewModel.selectAllDocuments() },
-                                onInvertSelection = { viewModel.invertSelection() },
-                                onDelete = { viewModel.deleteSelectedDocs() },
+                                onClearSelection = onClearSelection,
+                                onSelectAll = onSelectAll,
+                                onInvertSelection = onInvertSelection,
+                                onDelete = onDeleteSelected,
                             )
 
                             LazyColumn(
                                 state = listState,
                                 content = {
                                     itemsIndexed(
-                                        items = docList.documents,
+                                        items = documentsState.documents,
                                         key = { _, item -> item.id },
                                         contentType = { _, _ -> "document" },
                                         itemContent = { index, document ->
@@ -206,7 +286,7 @@ fun ReaderListScreen(
                                             }
 
                                             val showDivider =
-                                                index != docList.documents.lastIndex
+                                                index != documentsState.documents.lastIndex
 
                                             ReaderListItem(
                                                 document = document,
@@ -242,43 +322,31 @@ fun ReaderListScreen(
                                                         }
                                                     ),
                                                 onClick = {
-                                                    listItemClicked(document)
+                                                    onDocumentClick(document)
                                                 },
                                                 onLongClick = {
-                                                    viewModel.addToSelectedDocs(document.id)
+                                                    onDocumentLongClick(document)
                                                 },
                                                 onAddToFavoritesClicked = {
-                                                    viewModel.toggleFavoriteStatus(document)
+                                                    onAddToFavoritesClicked(document)
                                                 },
                                                 onMarkAsReadClicked = {
-                                                    viewModel.toggleDocumentReadStatus(
-                                                        document
-                                                    )
+                                                    onMarkAsReadClicked(document)
                                                 },
                                                 onAddToBookList = {
-                                                    viewModel.createBookListEntry(document)
+                                                    onAddToBookList(document)
                                                 },
                                                 onRemoveFromBookList = {
-                                                    viewModel.removeBookListEntry(document.id)
+                                                    onRemoveFromBookList(document.id)
                                                 },
                                                 onToggleAutoTracking = {
-                                                    viewModel.toggleDocumentAutoTracking(
-                                                        document
-                                                    )
+                                                    onToggleAutoTracking(document)
                                                 },
                                                 onShare = {
-                                                    shareDocument(document)
+                                                    onShare(document)
                                                 },
                                                 onDeleteDocument = {
-                                                    coroutineScope.launch {
-                                                        viewModel.deleteDocument(document)
-                                                            .onFailure { error ->
-                                                                deletionFailedSnackbar(
-                                                                    error.message.toString(),
-                                                                    document
-                                                                )
-                                                            }
-                                                    }
+                                                    onDeleteDocument(document)
                                                 }
                                             )
                                         }
@@ -310,33 +378,19 @@ fun ReaderListScreen(
 
                 ReaderSearchBottomSheet(
                     visible = isSearching,
-                    onDismiss = {
-                        viewModel.updateSearchQuery("")
-                        onDismissSearching()
-                    },
-                    onQueryChange = { viewModel.updateSearchQuery(it) },
+                    onDismiss = onDismissSearch,
+                    onQueryChange = onSearchQueryChange,
                     searchResults = searchResults,
                     covers = covers,
                     trackedDocumentIds = trackedDocumentIds,
-                    onItemClick = {
-                        viewModel.updateSearchQuery("")
-                        onDismissSearching()
-                        listItemClicked(it)
-                    },
-                    onAddToFavoritesClicked = { viewModel.toggleFavoriteStatus(it) },
-                    onMarkAsReadClicked = { viewModel.toggleDocumentReadStatus(it) },
-                    onAddToBookList = { viewModel.createBookListEntry(it) },
-                    onRemoveFromBookList = { viewModel.removeBookListEntry(it) },
-                    onToggleAutoTracking = { viewModel.toggleDocumentAutoTracking(it) },
-                    onDeleteDocument = {
-                        coroutineScope.launch {
-                            viewModel.deleteDocument(it)
-                                .onFailure { error ->
-                                    deletionFailedSnackbar(error.message.toString(), it)
-                                }
-                        }
-                    },
-                    onShare = { shareDocument(it) }
+                    onItemClick = onSearchResultClick,
+                    onAddToFavoritesClicked = onAddToFavoritesClicked,
+                    onMarkAsReadClicked = onMarkAsReadClicked,
+                    onAddToBookList = onAddToBookList,
+                    onRemoveFromBookList = onRemoveFromBookList,
+                    onToggleAutoTracking = onToggleAutoTracking,
+                    onDeleteDocument = onDeleteDocument,
+                    onShare = onShare
                 )
             }
         }
@@ -360,4 +414,70 @@ private fun ReaderSelectionTopRow(
         onInvertSelection = onInvertSelection,
         onDelete = onDelete,
     )
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+private fun ReaderListContentPreview() {
+    val listState = rememberLazyListState()
+    val selectedDocumentsState = remember { mutableStateOf(emptySet<String>()) }
+    val documents = listOf(
+        LLDocument(
+            id = "doc-1",
+            contentUri = null,
+            name = "The Colour of Magic",
+            cover = "",
+            author = "Terry Pratchett",
+            pages = 288,
+            currentPage = 102,
+            sizeInMb = 1.4,
+            lastRead = null,
+            type = "EPUB",
+            isFavorite = true
+        ),
+        LLDocument(
+            id = "doc-2",
+            contentUri = null,
+            name = "Dune",
+            cover = "",
+            author = "Frank Herbert",
+            pages = 412,
+            currentPage = 412,
+            sizeInMb = 2.1,
+            lastRead = null,
+            type = "PDF",
+            isRead = true
+        )
+    )
+
+    Scaffold { paddingValues ->
+        ScreenContent(
+            modifier = Modifier.padding(paddingValues),
+            documentsState = DocumentsState.Loaded(documents),
+            selectedDocumentsState = selectedDocumentsState,
+            searchResults = emptyList(),
+            trackedDocumentIds = setOf("doc-1"),
+            covers = emptyMap(),
+            filter = ReaderFilter.ALL,
+            isSearching = false,
+            listState = listState,
+            onDocumentClick = {},
+            onDocumentLongClick = {},
+            onClearSelection = {},
+            onSelectAll = {},
+            onInvertSelection = {},
+            onDeleteSelected = {},
+            onScanForDocs = {},
+            onAddToFavoritesClicked = {},
+            onMarkAsReadClicked = {},
+            onAddToBookList = {},
+            onRemoveFromBookList = {},
+            onToggleAutoTracking = {},
+            onShare = {},
+            onDeleteDocument = {},
+            onSearchQueryChange = {},
+            onDismissSearch = {},
+            onSearchResultClick = {}
+        )
+    }
 }
