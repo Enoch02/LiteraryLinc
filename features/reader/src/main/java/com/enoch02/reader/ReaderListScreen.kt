@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -251,50 +250,46 @@ private fun ScreenContent(
     val dividerColor = MaterialTheme.colorScheme.outlineVariant
     val scrollAreaState = rememberScrollAreaState(listState)
 
-    when (documentsState) {
-        is DocumentsState.Loading -> {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-                content = { CircularProgressIndicator() }
-            )
-        }
+    UnstyledScrollArea(
+        state = scrollAreaState,
+        modifier = modifier,
+        content = {
+            Column {
+                ReaderSelectionTopRow(
+                    selectedDocumentsState = selectedDocumentsState,
+                    onClearSelection = onClearSelection,
+                    onSelectAll = onSelectAll,
+                    onInvertSelection = onInvertSelection,
+                    onDelete = onDeleteSelected,
+                )
 
-        is DocumentsState.Loaded -> {
-            UnstyledScrollArea(state = scrollAreaState,
-                modifier = modifier,
-                content = {
-                    Column {
-                        ReaderSelectionTopRow(
-                            selectedDocumentsState = selectedDocumentsState,
-                            onClearSelection = onClearSelection,
-                            onSelectAll = onSelectAll,
-                            onInvertSelection = onInvertSelection,
-                            onDelete = onDeleteSelected,
-                        )
+                LazyColumn(
+                    state = listState,
+                    content = {
+                        stickyHeader(key = "reader_filter_chips", contentType = "filter") {
+                            ReaderFilterChipRow(
+                                selectedFilter = filter,
+                                onFilterSelected = onFilterSelected
+                            )
+                        }
 
-                        LazyColumn(
-                            state = listState,
-                            content = {
-                                stickyHeader(
-                                    key = "reader_filter_chips",
-                                    contentType = "filter"
-                                ) {
-                                    ReaderFilterChipRow(
-                                        selectedFilter = filter,
-                                        onFilterSelected = onFilterSelected
-                                    )
+                        when (documentsState) {
+                            is DocumentsState.Loading -> {
+                                item(key = "loading", contentType = "loading") {
+                                    Box(
+                                        modifier = Modifier.fillParentMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) { CircularProgressIndicator() }
                                 }
+                            }
 
+                            is DocumentsState.Loaded -> {
                                 if (documentsState.documents.isEmpty()) {
-                                    item(
-                                        key = "no_documents",
-                                        contentType = "empty"
-                                    ) {
+                                    item(key = "no_documents", contentType = "empty") {
                                         NoDocumentView(
-                                            modifier = Modifier.fillParentMaxSize(),
                                             filter = filter,
-                                            onScanForDocs = onScanForDocs
+                                            onScanForDocs = onScanForDocs,
+                                            modifier = Modifier.fillParentMaxSize()
                                         )
                                     }
                                 } else {
@@ -324,7 +319,8 @@ private fun ScreenContent(
                                                         if (showDivider) {
                                                             Modifier.drawBehind {
                                                                 val strokeWidth = 1.dp.toPx()
-                                                                val y = size.height - strokeWidth / 2f
+                                                                val y =
+                                                                    size.height - strokeWidth / 2f
                                                                 drawLine(
                                                                     color = dividerColor,
                                                                     start = Offset(0f, y),
@@ -379,50 +375,51 @@ private fun ScreenContent(
                                         }
                                     )
                                 }
-                            },
-                            modifier = Modifier.wrapContentWidth()
-                        )
-                        }
-
-                        VerticalScrollbar(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .fillMaxHeight()
-                                .width(8.dp),
-                            thumb = {
-                                Thumb(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(Color.LightGray),
-                                    thumbVisibility = ThumbVisibility.HideWhileIdle(
-                                        enter = fadeIn(),
-                                        exit = fadeOut(),
-                                        hideDelay = 0.5.seconds
-                                    )
-                                )
                             }
-                        )
-                    })
-
-                ReaderSearchBottomSheet(
-                    visible = isSearching,
-                    onDismiss = onDismissSearch,
-                    onQueryChange = onSearchQueryChange,
-                    searchResults = searchResults,
-                    covers = covers,
-                    trackedDocumentIds = trackedDocumentIds,
-                    onItemClick = onSearchResultClick,
-                    onAddToFavoritesClicked = onAddToFavoritesClicked,
-                    onMarkAsReadClicked = onMarkAsReadClicked,
-                    onAddToBookList = onAddToBookList,
-                    onRemoveFromBookList = onRemoveFromBookList,
-                    onToggleAutoTracking = onToggleAutoTracking,
-                    onDeleteDocument = onDeleteDocument,
-                    onShare = onShare
+                        }
+                    },
+                    modifier = Modifier.wrapContentWidth()
                 )
             }
+
+            VerticalScrollbar(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .fillMaxHeight()
+                    .width(8.dp),
+                thumb = {
+                    Thumb(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color.LightGray),
+                        thumbVisibility = ThumbVisibility.HideWhileIdle(
+                            enter = fadeIn(),
+                            exit = fadeOut(),
+                            hideDelay = 0.5.seconds
+                        )
+                    )
+                }
+            )
         }
-    }
+    )
+
+    ReaderSearchBottomSheet(
+        visible = isSearching,
+        onDismiss = onDismissSearch,
+        onQueryChange = onSearchQueryChange,
+        searchResults = searchResults,
+        covers = covers,
+        trackedDocumentIds = trackedDocumentIds,
+        onItemClick = onSearchResultClick,
+        onAddToFavoritesClicked = onAddToFavoritesClicked,
+        onMarkAsReadClicked = onMarkAsReadClicked,
+        onAddToBookList = onAddToBookList,
+        onRemoveFromBookList = onRemoveFromBookList,
+        onToggleAutoTracking = onToggleAutoTracking,
+        onDeleteDocument = onDeleteDocument,
+        onShare = onShare
+    )
+}
 
 @Composable
 private fun ReaderFilterChipRow(
