@@ -3,12 +3,17 @@ package com.enoch02.reader
 import android.content.Intent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -16,12 +21,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -204,10 +212,12 @@ fun ReaderListScreen(
             viewModel.updateSearchQuery("")
             onDismissSearching()
             listItemClicked(document)
-        }
+        },
+        onFilterSelected = viewModel::changeFilter
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ScreenContent(
     documentsState: DocumentsState,
@@ -235,6 +245,7 @@ private fun ScreenContent(
     onSearchQueryChange: (String) -> Unit,
     onDismissSearch: () -> Unit,
     onSearchResultClick: (LLDocument) -> Unit,
+    onFilterSelected: (ReaderFilter) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val dividerColor = MaterialTheme.colorScheme.outlineVariant
@@ -250,27 +261,43 @@ private fun ScreenContent(
         }
 
         is DocumentsState.Loaded -> {
-            if (documentsState.documents.isEmpty()) {
-                NoDocumentView(
-                    filter = filter,
-                    onScanForDocs = onScanForDocs
-                )
-            } else {
-                UnstyledScrollArea(state = scrollAreaState,
-                    modifier = modifier,
-                    content = {
-                        Column {
-                            ReaderSelectionTopRow(
-                                selectedDocumentsState = selectedDocumentsState,
-                                onClearSelection = onClearSelection,
-                                onSelectAll = onSelectAll,
-                                onInvertSelection = onInvertSelection,
-                                onDelete = onDeleteSelected,
-                            )
+            UnstyledScrollArea(state = scrollAreaState,
+                modifier = modifier,
+                content = {
+                    Column {
+                        ReaderSelectionTopRow(
+                            selectedDocumentsState = selectedDocumentsState,
+                            onClearSelection = onClearSelection,
+                            onSelectAll = onSelectAll,
+                            onInvertSelection = onInvertSelection,
+                            onDelete = onDeleteSelected,
+                        )
 
-                            LazyColumn(
-                                state = listState,
-                                content = {
+                        LazyColumn(
+                            state = listState,
+                            content = {
+                                stickyHeader(
+                                    key = "reader_filter_chips",
+                                    contentType = "filter"
+                                ) {
+                                    ReaderFilterChipRow(
+                                        selectedFilter = filter,
+                                        onFilterSelected = onFilterSelected
+                                    )
+                                }
+
+                                if (documentsState.documents.isEmpty()) {
+                                    item(
+                                        key = "no_documents",
+                                        contentType = "empty"
+                                    ) {
+                                        NoDocumentView(
+                                            modifier = Modifier.fillParentMaxSize(),
+                                            filter = filter,
+                                            onScanForDocs = onScanForDocs
+                                        )
+                                    }
+                                } else {
                                     itemsIndexed(
                                         items = documentsState.documents,
                                         key = { _, item -> item.id },
@@ -351,9 +378,10 @@ private fun ScreenContent(
                                             )
                                         }
                                     )
-                                },
-                                modifier = Modifier.wrapContentWidth()
-                            )
+                                }
+                            },
+                            modifier = Modifier.wrapContentWidth()
+                        )
                         }
 
                         VerticalScrollbar(
@@ -393,6 +421,28 @@ private fun ScreenContent(
                     onShare = onShare
                 )
             }
+        }
+    }
+
+@Composable
+private fun ReaderFilterChipRow(
+    selectedFilter: ReaderFilter,
+    onFilterSelected: (ReaderFilter) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        ReaderFilter.entries.forEach { filter ->
+            FilterChip(
+                selected = filter == selectedFilter,
+                onClick = { onFilterSelected(filter) },
+                label = { Text(text = filter.value) }
+            )
         }
     }
 }
@@ -477,7 +527,8 @@ private fun ReaderListContentPreview() {
             onDeleteDocument = {},
             onSearchQueryChange = {},
             onDismissSearch = {},
-            onSearchResultClick = {}
+            onSearchResultClick = {},
+            onFilterSelected = {}
         )
     }
 }
