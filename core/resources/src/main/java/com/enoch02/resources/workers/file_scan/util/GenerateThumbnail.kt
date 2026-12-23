@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.os.StatFs
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.graphics.createBitmap
@@ -15,13 +16,16 @@ import com.enoch02.coverfile.coverSampleSize
 import nl.siegmann.epublib.epub.EpubReader
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
+import java.io.File
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
 import java.util.Locale
 
 private const val TAG = "GenerateThumbnail"
 
 /**
  * Generates a thumbnail from the first image in supported file Uri.
- * Supported: pdf, epub, cbz
+ * Supported: PDF, epub, cbz
  *
  * @param context The context for accessing the content resolver.
  * @return A Bitmap of the first image or null if no image is found.
@@ -111,20 +115,80 @@ private fun generateCbzThumbnail(context: Context, uri: Uri): Bitmap? {
 
     if (parcelFileDescriptor.statSize < 0) {
         parcelFileDescriptor.close()
-        Log.d(TAG, "CBZ stream is not seekable: $uri")
-        return null
+        Log.d(TAG, "CBZ stream is not seekable, copying to cache: $uri")
+        return readCbzCoverFromTempCopy(context, uri)
     }
 
     // ZipFile closes the channel it is given, which also closes this descriptor.
     val input = ParcelFileDescriptor.AutoCloseInputStream(parcelFileDescriptor)
-    val zipFile = openZipFile(input.channel)
+    return readCbzCover(openZipFile(input.channel), uri)
+}
+
+private fun readCbzCover(zipFile: ZipFile, uri: Uri): Bitmap? {
     return zipFile.use { zip ->
         val entry = selectCoverEntry(zip) ?: return@use null
-        if (entry.size <= 0 || entry.size > MAX_COVER_ENTRY_BYTES) {
+        if (entry.size !in 1..MAX_COVER_ENTRY_BYTES) {
             Log.d(TAG, "Skipping CBZ entry ${entry.name} with size ${entry.size}: $uri")
             return@use null
         }
         decodeCbzEntry(zip, entry)
+    }
+}
+
+private fun readCbzCoverFromTempCopy(context: Context, uri: Uri): Bitmap? {
+    val knownSize = queryFileSize(context, uri)?.takeIf { it > 0 }
+    val limit = fallbackCopyLimit(knownSize, availableCacheBytes(context)) ?: run {
+        Log.d(TAG, "Skipping non-seekable CBZ (size=$knownSize): $uri")
+        return null
+    }
+
+    val tempFile = try {
+        File.createTempFile("cbz-cover-", ".tmp", context.cacheDir)
+    } catch (e: Exception) {
+        Log.e(TAG, "Could not create temp file for $uri", e)
+        return null
+    }
+
+    return try {
+        val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+            tempFile.outputStream().use { output ->
+                copyWithLimit(input, output, limit)
+            }
+        } ?: return null
+
+        if (!copied) {
+            Log.d(TAG, "Non-seekable CBZ exceeds copy limit ($limit bytes): $uri")
+            return null
+        }
+
+        val channel = FileChannel.open(tempFile.toPath(), StandardOpenOption.READ)
+        readCbzCover(openZipFile(channel), uri)
+    } finally {
+        tempFile.delete()
+    }
+}
+
+private fun queryFileSize(context: Context, uri: Uri): Long? {
+    return try {
+        context.contentResolver
+            .query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (index < 0 || cursor.isNull(index)) null else cursor.getLong(index)
+            }
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not query size for $uri", e)
+        null
+    }
+}
+
+private fun availableCacheBytes(context: Context): Long {
+    return try {
+        StatFs(context.cacheDir.path).availableBytes
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not read cache free space", e)
+        0L
     }
 }
 
