@@ -2,7 +2,6 @@ package com.enoch02.literarylinc.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.enoch02.database.model.ReaderFilter
 import com.enoch02.database.model.StatusFilter
 import com.enoch02.settings.ReadingProgressManager
 import com.enoch02.settings.SettingsRepository
@@ -31,23 +30,6 @@ class LLAppViewModel @Inject constructor(
 
     private fun getIntPreference(key: SettingsRepository.IntPreferenceType): Flow<Int> {
         return settingsRepository.getPreference(key)
-    }
-
-    fun getCurrentReaderFilter(): Flow<ReaderFilter> {
-        val ordinalFlow =
-            getIntPreference(SettingsRepository.IntPreferenceType.CURRENT_READER_FILTER)
-
-        return ordinalFlow.map {
-            val filter: ReaderFilter? = fromOrdinal<ReaderFilter>(it)
-            filter ?: ReaderFilter.ALL
-        }
-    }
-
-    fun changeReaderFilter(newValue: ReaderFilter) {
-        changeIntPreference(
-            SettingsRepository.IntPreferenceType.CURRENT_READER_FILTER,
-            newValue.ordinal
-        )
     }
 
     fun getCurrentBookStatusFilter(): Flow<StatusFilter> {

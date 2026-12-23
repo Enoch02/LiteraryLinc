@@ -86,8 +86,6 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
     // reader list
     var currentReaderListSorting by rememberSaveable { mutableStateOf(ReaderSorting.LAST_READ) }
     var showReaderListSortOptions by rememberSaveable { mutableStateOf(false) }
-    val currentReaderListFilter by viewModel.getCurrentReaderFilter()
-        .collectAsState(initial = null)
     var isSearchingInReaderList by rememberSaveable { mutableStateOf(false) }
 
     // stats
@@ -292,27 +290,18 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                                     }
                                 )
 
-                                when (currentReaderListFilter) {
-                                    null -> {
-                                        CircularProgressIndicator()
-                                    }
-
-                                    else -> {
-                                        ReaderListScreen(
-                                            modifier = Modifier.padding(paddingValues),
-                                            sorting = currentReaderListSorting,
-                                            filter = currentReaderListFilter!!,
-                                            isSearching = isSearchingInReaderList,
-                                            onScanForDocs = {
-                                                navController.navigate(MoreScreenDestination.FileScan)
-                                            },
-                                            onDismissSearching = {
-                                                isSearchingInReaderList = false
-                                            },
-                                            snackbarHostState = snackbarHostState
-                                        )
-                                    }
-                                }
+                                ReaderListScreen(
+                                    modifier = Modifier.padding(paddingValues),
+                                    sorting = currentReaderListSorting,
+                                    isSearching = isSearchingInReaderList,
+                                    onScanForDocs = {
+                                        navController.navigate(MoreScreenDestination.FileScan)
+                                    },
+                                    onDismissSearching = {
+                                        isSearchingInReaderList = false
+                                    },
+                                    snackbarHostState = snackbarHostState
+                                )
                             }
 
                             composable<TopLevelDestination.Stats> {

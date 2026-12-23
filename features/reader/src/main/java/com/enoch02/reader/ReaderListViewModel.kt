@@ -16,6 +16,7 @@ import com.enoch02.database.model.deleteDocument
 import com.enoch02.database.model.existsAsFile
 import com.enoch02.database.util.currentDateEpochMillis
 import com.enoch02.resources.extensions.naturalCompare
+import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,17 +43,31 @@ class ReaderListViewModel @Inject constructor(
     private val applicationContext: Context,
     private val documentDao: DocumentDao,
     private val bookDao: BookDao,
+    private val settingsRepository: SettingsRepository,
     bookCoverRepository: BookCoverRepository
 ) :
     ViewModel() {
     val covers = bookCoverRepository.latestCoverPath
     private val documents = documentDao.getDocuments()
     private val _query = MutableStateFlow(ReaderQuery())
+    private val _filter = MutableStateFlow(ReaderFilter.ALL)
     private val _searchQuery = MutableStateFlow("")
     private val _selectedDocuments = MutableStateFlow<Set<String>>(emptySet())
     private val fileExistenceCache = ConcurrentHashMap<String, FileExistenceEntry>()
 
+    val filter: StateFlow<ReaderFilter> = _filter
     val selectedDocuments: StateFlow<Set<String>> = _selectedDocuments
+
+    init {
+        viewModelScope.launch {
+            val savedOrdinal = settingsRepository.getPreference(
+                SettingsRepository.IntPreferenceType.CURRENT_READER_FILTER
+            ).first()
+            val saved = ReaderFilter.entries.getOrNull(savedOrdinal) ?: ReaderFilter.ALL
+            _filter.value = saved
+            _query.update { it.copy(filter = saved) }
+        }
+    }
 
     val trackedDocumentIds: StateFlow<Set<String>> = bookDao.getTrackedDocumentMd5s()
         .map { ids -> ids.toSet() }
@@ -109,11 +124,20 @@ class ReaderListViewModel @Inject constructor(
         _searchQuery.value = text
     }
 
-    fun updateQuery(sorting: ReaderSorting, filter: ReaderFilter) {
-        val previousFilter = _query.value.filter
-        _query.update { it.copy(sorting = sorting, filter = filter) }
-        if (previousFilter != filter) {
-            _selectedDocuments.value = emptySet()
+    fun updateQuery(sorting: ReaderSorting) {
+        _query.update { it.copy(sorting = sorting) }
+    }
+
+    fun changeFilter(newFilter: ReaderFilter) {
+        if (_filter.value == newFilter) return
+        _filter.value = newFilter
+        _query.update { it.copy(filter = newFilter) }
+        _selectedDocuments.value = emptySet()
+        viewModelScope.launch(Dispatchers.IO) {
+            settingsRepository.switchPreference(
+                SettingsRepository.IntPreferenceType.CURRENT_READER_FILTER,
+                newFilter.ordinal
+            )
         }
     }
 

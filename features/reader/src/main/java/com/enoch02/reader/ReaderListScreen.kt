@@ -68,7 +68,6 @@ fun ReaderListScreen(
     modifier: Modifier,
     viewModel: ReaderListViewModel = hiltViewModel(),
     sorting: ReaderSorting,
-    filter: ReaderFilter,
     isSearching: Boolean,
     onScanForDocs: () -> Unit,
     onDismissSearching: () -> Unit,
@@ -77,6 +76,7 @@ fun ReaderListScreen(
     val context = LocalContext.current
     val chooserTitle = stringResource(LLString.chooserTitle)
     val selectedDocumentsState = viewModel.selectedDocuments.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
     val arrangedDocs by viewModel.documentsState.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val trackedDocumentIds by viewModel.trackedDocumentIds.collectAsStateWithLifecycle()
@@ -159,7 +159,7 @@ fun ReaderListScreen(
 
     LaunchedEffect(sorting, filter) {
         scrollToTheTippyTop = true
-        viewModel.updateQuery(sorting, filter)
+        viewModel.updateQuery(sorting)
     }
 
     LaunchedEffect(scrollToTheTippyTop) {
