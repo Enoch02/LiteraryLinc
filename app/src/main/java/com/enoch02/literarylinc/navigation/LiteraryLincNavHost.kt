@@ -10,6 +10,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.enoch02.bookdetail.BookDetailScreen
+import com.enoch02.booklist.SeriesDetailScreen
 import com.enoch02.literarylinc.R
 import com.enoch02.literarylinc.ui.LiteraryLincApp
 import com.enoch02.modifybook.AddBookScreen
@@ -51,6 +52,20 @@ fun LiteraryLincNavHost(navController: NavHostController = rememberNavController
                     id = route.id,
                     onEditClick = {
                         navController.navigate(Screen.EditBook(id = route.id))
+                    }
+                )
+            }
+
+            composable<Screen.SeriesDetail> { entry ->
+                val route = entry.toRoute<Screen.SeriesDetail>()
+                SeriesDetailScreen(
+                    seriesName = route.seriesName,
+                    onBack = { navController.popBackStack() },
+                    onBookClick = { id ->
+                        navController.navigate(Screen.BookDetail(id = id))
+                    },
+                    onBookEdit = { id ->
+                        navController.navigate(Screen.EditBook(id = id))
                     }
                 )
             }

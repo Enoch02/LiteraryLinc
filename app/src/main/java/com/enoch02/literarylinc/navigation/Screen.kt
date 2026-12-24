@@ -64,4 +64,7 @@ sealed interface Screen {
 
     @Serializable
     data class BookDetail(val id: Int) : Screen
+
+    @Serializable
+    data class SeriesDetail(val seriesName: String) : Screen
 }
