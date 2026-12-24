@@ -7,6 +7,7 @@ import androidx.work.WorkerParameters
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.export_and_import.csv.CSVManager
+import com.enoch02.database.export_and_import.zipjson.ZipJsonBackupManager
 import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.resources.workers.backup_restore.BackupWorker
 import com.enoch02.resources.workers.backup_restore.RestoreWorker
@@ -19,7 +20,8 @@ class WorkerFactory(
     private val documentDao: Provider<DocumentDao>,
     private val bookCoverRepository: Provider<BookCoverRepository>,
     private val libraryDeletionRepository: Provider<LibraryDeletionRepository>,
-    private val csvManager: Provider<CSVManager>
+    private val csvManager: Provider<CSVManager>,
+    private val zipJsonBackupManager: Provider<ZipJsonBackupManager>
 ) : WorkerFactory() {
     override fun createWorker(
         appContext: Context,
@@ -42,11 +44,11 @@ class WorkerFactory(
             }
 
             BackupWorker::class.java.name -> {
-                BackupWorker(appContext, workerParameters, csvManager.get())
+                BackupWorker(appContext, workerParameters, csvManager.get(), zipJsonBackupManager.get())
             }
 
             RestoreWorker::class.java.name -> {
-                RestoreWorker(appContext, workerParameters, csvManager.get())
+                RestoreWorker(appContext, workerParameters, csvManager.get(), zipJsonBackupManager.get())
             }
 
             PeriodicFileScanWorker::class.java.name -> {
