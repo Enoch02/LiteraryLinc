@@ -17,7 +17,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import java.io.InputStream
 import java.security.MessageDigest
@@ -78,120 +80,154 @@ internal fun isAutoTrackable(mimeType: String?, fileName: String?): Boolean {
     return isSupportedDocument(mimeType, fileName)
 }
 
+private data class PendingDocument(
+    val documentFile: DocumentFile,
+    val sourceFolder: String
+)
+
 /**
- * Get files from specified app directory
+ * Get files from the specified directories and add them to the database.
  *
  * @param context The context for accessing the content resolver.
- * @param directoryUri The Uri of the directory to scan.
- * @return a list of [LLDocument]
+ * @param directoryUris The Uris of the directories to scan.
+ * @param onProgress Called with completion percentages from 0 to 100.
  */
 suspend fun addDocumentsToDb(
     context: Context,
-    directoryUri: Uri,
-    scanned: List<Uri?>,
-    dao: DocumentDao
-) {
-    currentCoroutineContext().ensureActive()
-
-    val documentFile = DocumentFile.fromTreeUri(context, directoryUri)
-    if (documentFile == null || !documentFile.isDirectory) {
-        Log.e("DocumentFile", "Invalid directory URI or not a directory.")
-        return
-    }
-
-    val files = documentFile
-        .listFiles()
-        .filterNot { df -> scanned.contains(df.uri) && df.exists() }
-
-    if (files.isEmpty()) {
-        return
-    }
-    val semaphore = Semaphore(permits = 10)
-
-    addDocumentsToDb(
-        context = context,
-        documentFile = documentFile,
-        scanned = scanned,
-        dao = dao,
-        semaphore = semaphore,
-        sourceFolder = childFolderPath("", documentFile.name)
-    )
-}
-
-private suspend fun addDocumentsToDb(
-    context: Context,
-    documentFile: DocumentFile,
+    directoryUris: List<Uri>,
     scanned: List<Uri?>,
     dao: DocumentDao,
-    semaphore: Semaphore,
-    sourceFolder: String
+    onProgress: suspend (Int) -> Unit = {}
 ) {
     currentCoroutineContext().ensureActive()
 
-    if (!documentFile.isDirectory) return
+    val pendingDocuments = mutableListOf<PendingDocument>()
+    directoryUris.forEach { directoryUri ->
+        val documentFile = DocumentFile.fromTreeUri(context, directoryUri)
+        if (documentFile == null || !documentFile.isDirectory) {
+            Log.e("DocumentFile", "Invalid directory URI or not a directory.")
+            return@forEach
+        }
 
-    val files = documentFile
-        .listFiles()
-        .filterNot { df -> scanned.contains(df.uri) && df.exists() }
+        collectDocuments(
+            documentFile = documentFile,
+            scanned = scanned,
+            sourceFolder = childFolderPath("", documentFile.name),
+            destination = pendingDocuments
+        )
+    }
+
+    val total = pendingDocuments.size
+    if (total == 0) {
+        return
+    }
+
+    onProgress(0)
+
+    val semaphore = Semaphore(permits = 10)
+    val progressMutex = Mutex()
+    var completed = 0
+    var lastReportedProgress = 0
 
     coroutineScope {
-        for (file in files) {
-            currentCoroutineContext().ensureActive()
-            if (file.isFile && file.isSupportedDocument()) {
-                launch(Dispatchers.IO) {
-                    semaphore.withPermit {
-                        val fileUri = file.uri
-                        val fileName = file.name
-                        val nameWithoutExtension = documentNameWithoutExtension(fileName)
-                        val metadata = getDocumentMetadata(context, fileUri)
-                        val documentName = metadata?.title?.takeIf { it.isNotBlank() } ?: nameWithoutExtension
+        for (pending in pendingDocuments) {
+            launch(Dispatchers.IO) {
+                currentCoroutineContext().ensureActive()
+                semaphore.withPermit {
+                    addDocumentToDb(
+                        context = context,
+                        documentFile = pending.documentFile,
+                        sourceFolder = pending.sourceFolder,
+                        dao = dao
+                    )
+                }
 
-                        val documentId = file.getDocumentFileMd5(context.contentResolver)
-                        if (documentId == null) {
-                            Log.e(TAG, "Skipping unreadable document: $fileName")
-                            return@withPermit
-                        }
-
-                        val comicSeries = if (isCbzDocument(file.type, file.name)) {
-                            readComicSeriesMetadata(context, fileUri)
-                        } else {
-                            null
-                        }
-
-                        dao.insertDocument(
-                            LLDocument(
-                                id = documentId,
-                                contentUri = fileUri,
-                                name = documentName,
-                                author = metadata?.author ?: "",
-                                seriesName = comicSeries?.seriesName.orEmpty(),
-                                seriesVolume = comicSeries?.seriesVolume,
-                                sourceFolder = sourceFolder,
-                                pages = metadata?.pages ?: 0,
-                                currentPage = 0,
-                                sizeInMb = metadata?.sizeInMb ?: 0.0,
-                                lastRead = null,
-                                type = fileName
-                                    ?.substringAfterLast('.', missingDelimiterValue = "")
-                                    ?.uppercase()
-                                    .orEmpty(),
-                                autoTrackable = isAutoTrackable(file.type, file.name)
-                            )
-                        )
+                progressMutex.withLock {
+                    completed++
+                    val progress = ((completed.toDouble() / total) * 100).toInt()
+                    if (progress > lastReportedProgress) {
+                        lastReportedProgress = progress
+                        onProgress(progress)
                     }
                 }
-            } else if (file.isDirectory) {
-                addDocumentsToDb(
-                    context = context,
-                    documentFile = file,
-                    scanned = scanned,
-                    dao = dao,
-                    semaphore = semaphore,
-                    sourceFolder = childFolderPath(sourceFolder, file.name)
-                )
             }
         }
     }
+}
+
+private suspend fun collectDocuments(
+    documentFile: DocumentFile,
+    scanned: List<Uri?>,
+    sourceFolder: String,
+    destination: MutableList<PendingDocument>
+) {
+    currentCoroutineContext().ensureActive()
+
+    val files = documentFile
+        .listFiles()
+        .filterNot { df -> scanned.contains(df.uri) && df.exists() }
+
+    for (file in files) {
+        if (file.isFile && file.isSupportedDocument()) {
+            destination += PendingDocument(
+                documentFile = file,
+                sourceFolder = sourceFolder
+            )
+        } else if (file.isDirectory) {
+            collectDocuments(
+                documentFile = file,
+                scanned = scanned,
+                sourceFolder = childFolderPath(sourceFolder, file.name),
+                destination = destination
+            )
+        }
+    }
+}
+
+private suspend fun addDocumentToDb(
+    context: Context,
+    documentFile: DocumentFile,
+    sourceFolder: String,
+    dao: DocumentDao
+) {
+    val fileUri = documentFile.uri
+    val fileName = documentFile.name
+    val nameWithoutExtension = documentNameWithoutExtension(fileName)
+    val metadata = getDocumentMetadata(context, fileUri)
+    val documentName = metadata?.title?.takeIf { it.isNotBlank() } ?: nameWithoutExtension
+
+    val documentId = documentFile.getDocumentFileMd5(context.contentResolver)
+    if (documentId == null) {
+        Log.e(TAG, "Skipping unreadable document: $fileName")
+        return
+    }
+
+    val comicSeries = if (isCbzDocument(documentFile.type, documentFile.name)) {
+        readComicSeriesMetadata(context, fileUri)
+    } else {
+        null
+    }
+
+    dao.insertDocument(
+        LLDocument(
+            id = documentId,
+            contentUri = fileUri,
+            name = documentName,
+            author = metadata?.author ?: "",
+            seriesName = comicSeries?.seriesName.orEmpty(),
+            seriesVolume = comicSeries?.seriesVolume,
+            sourceFolder = sourceFolder,
+            pages = metadata?.pages ?: 0,
+            currentPage = 0,
+            sizeInMb = metadata?.sizeInMb ?: 0.0,
+            lastRead = null,
+            type = fileName
+                ?.substringAfterLast('.', missingDelimiterValue = "")
+                ?.uppercase()
+                .orEmpty(),
+            autoTrackable = isAutoTrackable(documentFile.type, documentFile.name)
+        )
+    )
 }
 
 data class DocumentMetadata(

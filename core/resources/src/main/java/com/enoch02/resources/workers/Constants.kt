@@ -16,9 +16,9 @@ const val COVER_SCAN_WORKER_KEY = "cover_scan_work_id"
 // Notification constants
 const val BACKUP_NOTIFICATION_ID = 1001
 const val RESTORE_NOTIFICATION_ID = 1002
-const val COVER_SCAN_NOTIFICATION_ID = 1003
 const val FILE_SCAN_NOTIFICATION_ID = 1003
-const val PERIODIC_FILE_SCAN_NOTIFICATION_ID = 1003
+const val COVER_SCAN_NOTIFICATION_ID = 1004
+const val PERIODIC_FILE_SCAN_NOTIFICATION_ID = 1005
 
 // Name of Notification Channel for completion notifications of background work
 val COMPLETION_NOTIFICATION_CHANNEL_NAME: CharSequence = "Background Task Completion"

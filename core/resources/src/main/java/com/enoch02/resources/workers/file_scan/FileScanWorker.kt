@@ -5,10 +5,12 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.enoch02.database.dao.DocumentDao
-import com.enoch02.resources.createIndeterminateProgressNotification
+import com.enoch02.resources.createProgressNotification
 import com.enoch02.resources.createProgressNotificationChannel
 import com.enoch02.resources.workers.FILE_SCAN_NOTIFICATION_ID
+import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.resources.workers.file_scan.util.addDocumentsToDb
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -25,27 +27,54 @@ class FileScanWorker @AssistedInject constructor(
 ) : CoroutineWorker(ctx, parameters) {
     override suspend fun doWork(): Result {
         return withContext(Dispatchers.IO) {
-            createProgressNotificationChannel(applicationContext)
-            createIndeterminateProgressNotification(
+            scanDocuments(
                 context = applicationContext,
-                title = "Loading Documents",
-                id = FILE_SCAN_NOTIFICATION_ID
+                documentDao = documentDao,
+                notificationId = FILE_SCAN_NOTIFICATION_ID,
+                reportProgress = { progress ->
+                    setProgress(workDataOf(PROGRESS_KEY to progress))
+                }
             )
-
-            val notificationManager = NotificationManagerCompat.from(applicationContext)
-            val db = documentDao.getDocumentsNonFlow()
-            val persistedUriPermissions = applicationContext.contentResolver.persistedUriPermissions
-            val uris = persistedUriPermissions.map { it.uri }
-            uris.forEach { uri ->
-                addDocumentsToDb(
-                    context = applicationContext,
-                    directoryUri = uri,
-                    scanned = db.map { document -> document.contentUri },
-                    dao = documentDao
-                )
-            }
-            notificationManager.cancel(FILE_SCAN_NOTIFICATION_ID)
             Result.success()
         }
+    }
+}
+
+internal suspend fun scanDocuments(
+    context: Context,
+    documentDao: DocumentDao,
+    notificationId: Int,
+    reportProgress: suspend (Int) -> Unit
+) {
+    createProgressNotificationChannel(context)
+    createProgressNotification(
+        context = context,
+        title = "Loading Documents",
+        progress = null,
+        id = notificationId
+    )
+
+    val notificationManager = NotificationManagerCompat.from(context)
+    try {
+        val db = documentDao.getDocumentsNonFlow()
+        val persistedUriPermissions = context.contentResolver.persistedUriPermissions
+        val uris = persistedUriPermissions.map { it.uri }
+        addDocumentsToDb(
+            context = context,
+            directoryUris = uris,
+            scanned = db.map { document -> document.contentUri },
+            dao = documentDao,
+            onProgress = { progress ->
+                reportProgress(progress)
+                createProgressNotification(
+                    context = context,
+                    title = "Loading Documents",
+                    progress = progress,
+                    id = notificationId
+                )
+            }
+        )
+    } finally {
+        notificationManager.cancel(notificationId)
     }
 }
