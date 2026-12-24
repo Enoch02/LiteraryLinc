@@ -2,8 +2,10 @@ package com.enoch02.resources.workers.backup_restore
 
 import android.net.Uri
 import androidx.work.Data
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.lifecycle.LiveData
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -15,6 +17,8 @@ import com.enoch02.resources.workers.BACKUP_FORMAT_KEY
 import com.enoch02.resources.workers.RESTORE_BACKUP_WORKER_ID
 import com.enoch02.resources.workers.CSV_IMPORT_CONFLICT_MODE_KEY
 import com.enoch02.database.export_and_import.BackupImportConflictMode
+import com.enoch02.resources.workers.AUTOMATIC_BACKUP_WORK_NAME
+import com.enoch02.resources.workers.AUTOMATIC_BACKUP_DIRECTORY_URI_KEY
 
 class WorkManagerBackRestoreRepository(private val workManager: WorkManager) :
     BackupRestoreRepository {
@@ -56,6 +60,29 @@ class WorkManagerBackRestoreRepository(private val workManager: WorkManager) :
             ExistingWorkPolicy.KEEP,
             restoreBackup
         )
+    }
+
+    override fun scheduleAutomaticBackup(directoryUri: Uri, frequency: BackupFrequency) {
+        val request = PeriodicWorkRequestBuilder<ScheduledBackupWorker>(
+            frequency.interval,
+            frequency.unit
+        )
+            .setInputData(
+                Data.Builder()
+                    .putString(AUTOMATIC_BACKUP_DIRECTORY_URI_KEY, directoryUri.toString())
+                    .build()
+            )
+            .build()
+
+        workManager.enqueueUniquePeriodicWork(
+            AUTOMATIC_BACKUP_WORK_NAME,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            request
+        )
+    }
+
+    override fun cancelAutomaticBackup() {
+        workManager.cancelUniqueWork(AUTOMATIC_BACKUP_WORK_NAME)
     }
 
     override fun getBackupWorkId(): UUID = CREATE_BACKUP_WORKER_ID

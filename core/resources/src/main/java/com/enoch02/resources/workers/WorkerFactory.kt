@@ -11,6 +11,7 @@ import com.enoch02.database.export_and_import.zipjson.ZipJsonBackupManager
 import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.resources.workers.backup_restore.BackupWorker
 import com.enoch02.resources.workers.backup_restore.RestoreWorker
+import com.enoch02.resources.workers.backup_restore.ScheduledBackupWorker
 import com.enoch02.resources.workers.file_scan.DocumentMaintenanceWorker
 import com.enoch02.resources.workers.file_scan.FileScanWorker
 import com.enoch02.resources.workers.file_scan.PeriodicFileScanWorker
@@ -49,6 +50,10 @@ class WorkerFactory(
 
             RestoreWorker::class.java.name -> {
                 RestoreWorker(appContext, workerParameters, csvManager.get(), zipJsonBackupManager.get())
+            }
+
+            ScheduledBackupWorker::class.java.name -> {
+                ScheduledBackupWorker(appContext, workerParameters, zipJsonBackupManager.get())
             }
 
             PeriodicFileScanWorker::class.java.name -> {
