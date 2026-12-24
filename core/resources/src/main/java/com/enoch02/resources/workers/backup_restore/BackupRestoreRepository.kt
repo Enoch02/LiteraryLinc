@@ -7,10 +7,23 @@ import androidx.work.WorkInfo
 import com.enoch02.database.export_and_import.csv.CsvImportConflictMode
 import java.util.UUID
 
-interface BackupRestoreRepository {
-    fun createBackup(backupUri: Uri, excelFriendly: Boolean = false)
+enum class BackupFormat {
+    CSV,
+    ZIP_JSON
+}
 
-    fun restoreBackup(backupUri: Uri, conflictMode: CsvImportConflictMode)
+interface BackupRestoreRepository {
+    fun createBackup(
+        backupUri: Uri,
+        excelFriendly: Boolean = false,
+        format: BackupFormat = BackupFormat.CSV
+    )
+
+    fun restoreBackup(
+        backupUri: Uri,
+        conflictMode: CsvImportConflictMode,
+        format: BackupFormat = BackupFormat.CSV
+    )
 
     fun getBackupWorkId(): UUID
 
