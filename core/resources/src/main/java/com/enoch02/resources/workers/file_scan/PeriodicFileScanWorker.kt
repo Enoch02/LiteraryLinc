@@ -27,7 +27,7 @@ class PeriodicFileScanWorker @AssistedInject constructor(
         return withContext(Dispatchers.IO) {
             fileScan()
 
-            val coverScanRequest = OneTimeWorkRequestBuilder<CoverScanWorker>().build()
+            val coverScanRequest = OneTimeWorkRequestBuilder<DocumentMaintenanceWorker>().build()
             WorkManager.getInstance(applicationContext).enqueue(coverScanRequest)
 
             Result.success()

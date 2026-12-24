@@ -10,7 +10,7 @@ import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.export_and_import.csv.CSVManager
 import com.enoch02.resources.workers.backup_restore.BackupWorker
 import com.enoch02.resources.workers.backup_restore.RestoreWorker
-import com.enoch02.resources.workers.file_scan.CoverScanWorker
+import com.enoch02.resources.workers.file_scan.DocumentMaintenanceWorker
 import com.enoch02.resources.workers.file_scan.FileScanWorker
 import com.enoch02.resources.workers.file_scan.PeriodicFileScanWorker
 import javax.inject.Provider
@@ -31,8 +31,8 @@ class WorkerFactory(
                 FileScanWorker(appContext, workerParameters, documentDao.get())
             }
 
-            CoverScanWorker::class.java.name -> {
-                CoverScanWorker(
+            DocumentMaintenanceWorker::class.java.name -> {
+                DocumentMaintenanceWorker(
                     appContext,
                     workerParameters,
                     bookCoverRepository.get(),

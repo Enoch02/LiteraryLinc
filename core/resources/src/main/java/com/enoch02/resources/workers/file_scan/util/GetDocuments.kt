@@ -43,12 +43,14 @@ internal fun documentNameWithoutExtension(fileName: String?): String {
     return nameWithoutExtension.trim().ifEmpty { "Unknown" }
 }
 
-internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean {
-    val extension = fileName
+private fun normalizedExtension(fileName: String?): String =
+    fileName
         ?.substringAfterLast('.', missingDelimiterValue = "")
         ?.lowercase()
         ?: ""
 
+internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean {
+    val extension = normalizedExtension(fileName)
     return mimeType in allowedTypes || extension in allowedExtensions
 }
 
@@ -66,14 +68,14 @@ internal fun childFolderPath(parentPath: String, childName: String?): String {
     }
 }
 
-internal fun isAutoTrackable(mimeType: String?, fileName: String?): Boolean {
-    val cbzMimeTypes = setOf("application/x-cbz", "application/vnd.comicbook+zip")
-    val extension = fileName
-        ?.substringAfterLast('.', missingDelimiterValue = "")
-        ?.lowercase()
-        ?: ""
+private val cbzMimeTypes = setOf("application/x-cbz", "application/vnd.comicbook+zip")
 
-    return mimeType !in cbzMimeTypes && extension != "cbz"
+internal fun isCbzDocument(mimeType: String?, fileName: String?): Boolean {
+    return mimeType in cbzMimeTypes || normalizedExtension(fileName) == "cbz"
+}
+
+internal fun isAutoTrackable(mimeType: String?, fileName: String?): Boolean {
+    return isSupportedDocument(mimeType, fileName)
 }
 
 /**
@@ -150,12 +152,20 @@ private suspend fun addDocumentsToDb(
                             return@withPermit
                         }
 
+                        val comicSeries = if (isCbzDocument(file.type, file.name)) {
+                            readComicSeriesMetadata(context, fileUri)
+                        } else {
+                            null
+                        }
+
                         dao.insertDocument(
                             LLDocument(
                                 id = documentId,
                                 contentUri = fileUri,
                                 name = documentName,
                                 author = metadata?.author ?: "",
+                                seriesName = comicSeries?.seriesName.orEmpty(),
+                                seriesVolume = comicSeries?.seriesVolume,
                                 sourceFolder = sourceFolder,
                                 pages = metadata?.pages ?: 0,
                                 currentPage = 0,

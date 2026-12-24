@@ -46,7 +46,7 @@ class WorkManagerDocumentScanRepository(
         val scanFiles = OneTimeWorkRequestBuilder<FileScanWorker>()
             .setId(FILE_SCAN_WORKER_ID)
             .build()
-        val scanCovers = OneTimeWorkRequestBuilder<CoverScanWorker>()
+        val scanCovers = OneTimeWorkRequestBuilder<DocumentMaintenanceWorker>()
             .setId(COVER_SCAN_WORKER_ID)
             .build()
         var continuation = workManager.beginUniqueWork(
@@ -62,7 +62,7 @@ class WorkManagerDocumentScanRepository(
     }
 
     override fun rescanCovers() {
-        val scanCovers = OneTimeWorkRequestBuilder<CoverScanWorker>()
+        val scanCovers = OneTimeWorkRequestBuilder<DocumentMaintenanceWorker>()
             .setId(COVER_SCAN_WORKER_ID)
             .build()
 
