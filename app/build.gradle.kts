@@ -1,6 +1,4 @@
-﻿import com.android.build.api.variant.FilterConfiguration
-
-plugins {
+﻿plugins {
     id("literarylinc.android.application")
     id("literarylinc.android.compose")
     id("literarylinc.android.hilt")
@@ -49,21 +47,6 @@ android {
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
             isUniversalApk = true
-        }
-    }
-}
-
-val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)
-androidComponents {
-    onVariants { variant ->
-        variant.outputs.forEach { output ->
-            val name =
-                output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
-            val baseAbiCode = abiCodes[name]
-
-            if (baseAbiCode != null) {
-                output.versionCode.set(baseAbiCode * 1000 + output.versionCode.get())
-            }
         }
     }
 }
