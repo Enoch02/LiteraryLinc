@@ -47,6 +47,7 @@ import com.enoch02.addbook.R
 import com.enoch02.components.BackArrowButton
 import com.enoch02.components.FormDatePicker
 import com.enoch02.components.FormIntField
+import com.enoch02.components.GenreField
 import com.enoch02.components.FormSlider
 import com.enoch02.components.FormSpinner
 import com.enoch02.components.FormTextField
@@ -301,8 +302,7 @@ fun AddBookScreen(
                     }
 
                     item {
-                        FormTextField(
-                            label = stringResource(LLString.genre),
+                        GenreField(
                             value = genre,
                             onValueChange = { genre = it },
                             modifier = Modifier.padding(vertical = 8.dp)
