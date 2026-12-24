@@ -11,23 +11,17 @@ import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,8 +34,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.enoch02.booklist.BookListScreen
-import com.enoch02.booklist.BookListViewModel
-import com.enoch02.booklist.components.BookListDrawerSheet
 import com.enoch02.literarylinc.RequestNotificationPermission
 import com.enoch02.literarylinc.navigation.Screen
 import com.enoch02.literarylinc.navigation.TopLevelDestination
@@ -51,187 +43,144 @@ import com.enoch02.more.navigation.MoreScreenDestination
 import com.enoch02.reader.ReaderListScreen
 import com.enoch02.resources.LLString
 import com.enoch02.stats.stats.StatsScreen
-import kotlinx.coroutines.launch
 
 @Composable
 fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hiltViewModel()) {
-    val scope = rememberCoroutineScope()
     val tabNavController = rememberNavController()
     val currentBackStackEntry by tabNavController.currentBackStackEntryAsState()
     val currentDestination = currentBackStackEntry?.destination
     val currentScreen = TopLevelDestination.entries.firstOrNull { destination ->
         currentDestination?.hasRoute(destination::class) == true
     } ?: TopLevelDestination.Reader
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val snackbarHostState = remember { SnackbarHostState() }
-    val bookListViewModel: BookListViewModel = hiltViewModel()
 
-    val enableDrawerGestures = currentScreen == TopLevelDestination.BookList
-
-    ModalNavigationDrawer(
-        gesturesEnabled = enableDrawerGestures,
-        drawerContent = {
+    Scaffold(
+        topBar = {
             when (currentScreen) {
-                TopLevelDestination.BookList -> {
-                    val statusFilter by bookListViewModel.statusFilter.collectAsState()
+                TopLevelDestination.BookList -> {}
 
-                    BookListDrawerSheet(
-                        selectedStatusFilter = statusFilter,
-                        onStatusSelected = { selected ->
-                            bookListViewModel.changeBookStatusFilter(selected)
-                            scope.launch { drawerState.close() }
-                        }
-                    )
-                }
+                TopLevelDestination.Reader -> {}
 
-                else -> {
-                    ModalDrawerSheet {
+                TopLevelDestination.Stats -> {}
 
-                    }
+                TopLevelDestination.More -> {
+                    MoreTopAppBar()
                 }
             }
         },
-        drawerState = drawerState,
-        content = {
-            Scaffold(
-                topBar = {
-                    when (currentScreen) {
-                        TopLevelDestination.BookList -> {}
+        bottomBar = {
+            val screens = TopLevelDestination.entries
+            val icons = listOf(
+                Icons.AutoMirrored.Rounded.ListAlt,
+                Icons.AutoMirrored.Rounded.InsertDriveFile,
+                Icons.Rounded.Analytics,
+                Icons.Rounded.MoreHoriz
+            )
+            val labels = listOf(
+                stringResource(LLString.bookList),
+                stringResource(LLString.reader),
+                stringResource(LLString.statistics),
+                stringResource(LLString.more)
+            )
 
-                        TopLevelDestination.Reader -> {}
-
-                        TopLevelDestination.Stats -> {}
-
-                        TopLevelDestination.More -> {
-                            MoreTopAppBar()
-                        }
-                    }
-                },
-                bottomBar = {
-                    val screens = TopLevelDestination.entries
-                    val icons = listOf(
-                        Icons.AutoMirrored.Rounded.ListAlt,
-                        Icons.AutoMirrored.Rounded.InsertDriveFile,
-                        Icons.Rounded.Analytics,
-                        Icons.Rounded.MoreHoriz
-                    )
-                    val labels = listOf(
-                        stringResource(LLString.bookList),
-                        stringResource(LLString.reader),
-                        stringResource(LLString.statistics),
-                        stringResource(LLString.more)
-                    )
-
-                    NavigationBar {
-                        screens.forEachIndexed { index, screen ->
-                            NavigationBarItem(
-                                selected = screen == currentScreen,
-                                onClick = {
-                                    if (screen != currentScreen) {
-                                        tabNavController.navigate(screen) {
-                                            popUpTo(
-                                                tabNavController.graph.findStartDestination().id
-                                            ) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
+            NavigationBar {
+                screens.forEachIndexed { index, screen ->
+                    NavigationBarItem(
+                        selected = screen == currentScreen,
+                        onClick = {
+                            if (screen != currentScreen) {
+                                tabNavController.navigate(screen) {
+                                    popUpTo(
+                                        tabNavController.graph.findStartDestination().id
+                                    ) {
+                                        saveState = true
                                     }
-                                },
-                                icon = {
-                                    Icon(imageVector = icons[index], contentDescription = null)
-                                },
-                                label = {
-                                    Text(
-                                        text = labels[index],
-                                        maxLines = 1,
-                                        softWrap = true,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
+                            }
+                        },
+                        icon = {
+                            Icon(imageVector = icons[index], contentDescription = null)
+                        },
+                        label = {
+                            Text(
+                                text = labels[index],
+                                maxLines = 1,
+                                softWrap = true,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                    }
-                },
-                floatingActionButton = {
-                    if (currentScreen == TopLevelDestination.BookList) {
-                        FloatingActionButton(
-                            onClick = { navController.navigate(Screen.AddBook) },
-                            content = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = stringResource(LLString.addBookDesc)
-                                )
+                    )
+                }
+            }
+        },
+        floatingActionButton = {
+            if (currentScreen == TopLevelDestination.BookList) {
+                FloatingActionButton(
+                    onClick = { navController.navigate(Screen.AddBook) },
+                    content = {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(LLString.addBookDesc)
+                        )
+                    },
+                )
+            }
+        },
+        content = { paddingValues ->
+            RequestNotificationPermission()
+
+            NavHost(
+                navController = tabNavController,
+                startDestination = TopLevelDestination.Reader,
+                enterTransition = { fadeIn(animationSpec = tween(300)) },
+                exitTransition = { fadeOut(animationSpec = tween(300)) },
+                builder = {
+                    composable<TopLevelDestination.BookList> {
+                        BookListScreen(
+                            modifier = Modifier.padding(
+                                bottom = paddingValues.calculateBottomPadding()
+                            ),
+                            onItemClick = { id ->
+                                navController.navigate(Screen.BookDetail(id = id))
                             },
+                            onItemEdit = { id ->
+                                navController.navigate(Screen.EditBook(id = id))
+                            }
                         )
                     }
-                },
-                content = { paddingValues ->
-                    RequestNotificationPermission()
 
-                    NavHost(
-                        navController = tabNavController,
-                        startDestination = TopLevelDestination.Reader,
-                        enterTransition = { fadeIn(animationSpec = tween(300)) },
-                        exitTransition = { fadeOut(animationSpec = tween(300)) },
-                        builder = {
-                            composable<TopLevelDestination.BookList> {
-                                BookListScreen(
-                                    modifier = Modifier.padding(
-                                        bottom = paddingValues.calculateBottomPadding()
-                                    ),
-                                    onItemClick = { id ->
-                                        navController.navigate(Screen.BookDetail(id = id))
-                                    },
-                                    onItemEdit = { id ->
-                                        navController.navigate(Screen.EditBook(id = id))
-                                    },
-                                    onChangeDrawerState = {
-                                        scope.launch {
-                                            if (drawerState.isClosed) {
-                                                drawerState.open()
-                                            } else {
-                                                drawerState.close()
-                                            }
-                                        }
-                                    },
-                                    viewModel = bookListViewModel
-                                )
-                            }
+                    composable<TopLevelDestination.Reader> {
+                        ReaderListScreen(
+                            modifier = Modifier.padding(
+                                bottom = paddingValues.calculateBottomPadding()
+                            ),
+                            onScanForDocs = {
+                                navController.navigate(MoreScreenDestination.FileScan)
+                            },
+                            snackbarHostState = snackbarHostState
+                        )
+                    }
 
-                            composable<TopLevelDestination.Reader> {
-                                ReaderListScreen(
-                                    modifier = Modifier.padding(
-                                        bottom = paddingValues.calculateBottomPadding()
-                                    ),
-                                    onScanForDocs = {
-                                        navController.navigate(MoreScreenDestination.FileScan)
-                                    },
-                                    snackbarHostState = snackbarHostState
-                                )
-                            }
+                    composable<TopLevelDestination.Stats> {
+                        StatsScreen(
+                            modifier = Modifier.padding(
+                                bottom = paddingValues.calculateBottomPadding()
+                            ),
+                            snackbarHostState = snackbarHostState
+                        )
+                    }
 
-                            composable<TopLevelDestination.Stats> {
-                                StatsScreen(
-                                    modifier = Modifier.padding(
-                                        bottom = paddingValues.calculateBottomPadding()
-                                    ),
-                                    snackbarHostState = snackbarHostState
-                                )
-                            }
-
-                            composable<TopLevelDestination.More> {
-                                MoreScreen(
-                                    navController = navController,
-                                    modifier = Modifier.padding(paddingValues)
-                                )
-                            }
-                        }
-                    )
-                },
-                snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+                    composable<TopLevelDestination.More> {
+                        MoreScreen(
+                            navController = navController,
+                            modifier = Modifier.padding(paddingValues)
+                        )
+                    }
+                }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     )
 }
