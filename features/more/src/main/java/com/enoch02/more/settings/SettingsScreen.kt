@@ -1,6 +1,7 @@
 package com.enoch02.more.settings
 
 import android.os.Build
+import android.text.format.Formatter
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -16,10 +17,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
@@ -32,11 +35,51 @@ import com.enoch02.settings.SettingsRepository
 @Composable
 fun SettingsScreen(navController: NavController, viewModel: SettingViewModel = hiltViewModel()) {
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     val alwaysDark by viewModel.alwaysDark.collectAsState(false)
     val dynamicColors by viewModel.dynamicColors.collectAsState(false)
     val volumeButtonPaging by viewModel.volumeButtonPaging.collectAsState(false)
     val showDocViewerBars by viewModel.showDocViewerBars.collectAsState(false)
+    val coverCleanupState by viewModel.coverCleanupState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshUnusedCovers()
+    }
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            val message = when (event) {
+                is SettingsEvent.CoversCleared -> context.getString(
+                    LLString.cleanupUnusedCoversComplete,
+                    event.summary.fileCount,
+                    Formatter.formatShortFileSize(context, event.summary.totalBytes)
+                )
+                SettingsEvent.CoverCleanupFailed -> context.getString(
+                    LLString.cleanupUnusedCoversFailed
+                )
+                SettingsEvent.BooklistCleared -> context.getString(LLString.booklistCleared)
+                SettingsEvent.ReaderlistCleared -> context.getString(LLString.readerlistCleared)
+            }
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    val unusedCoversDescription = when {
+        coverCleanupState.isLoading -> stringResource(LLString.scanningUnusedCovers)
+        coverCleanupState.summary.isEmpty -> stringResource(LLString.noUnusedCovers)
+        else -> stringResource(
+            LLString.unusedCoversSummary,
+            coverCleanupState.summary.fileCount,
+            Formatter.formatShortFileSize(context, coverCleanupState.summary.totalBytes)
+        )
+    }
+    val canClearUnusedCovers =
+        !coverCleanupState.isLoading && !coverCleanupState.summary.isEmpty
+    val unusedCoversWarning = stringResource(
+        LLString.cleanupUnusedCoversWarning,
+        coverCleanupState.summary.fileCount,
+        Formatter.formatShortFileSize(context, coverCleanupState.summary.totalBytes)
+    )
 
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -143,16 +186,25 @@ fun SettingsScreen(navController: NavController, viewModel: SettingViewModel = h
                                     content = {
                                         ConfirmationSettingItem(
                                             label = stringResource(LLString.resetBooklist),
-                                            onClick = { viewModel.resetBooklist(snackbarHostState) },
+                                            onClick = { viewModel.resetBooklist() },
                                             description = stringResource(LLString.resetBooklistDesc),
                                             alertMsg = stringResource(LLString.resetBooklistWarning)
                                         )
 
                                         ConfirmationSettingItem(
                                             label = stringResource(LLString.resetReaderlist),
-                                            onClick = { viewModel.resetReaderList(snackbarHostState) },
+                                            onClick = { viewModel.resetReaderList() },
                                             description = stringResource(LLString.resetReaderlistDesc),
                                             alertMsg = stringResource(LLString.resetReaderlistWarning)
+                                        )
+
+                                        ConfirmationSettingItem(
+                                            label = stringResource(LLString.cleanupUnusedCovers),
+                                            onClick = { viewModel.clearUnusedCovers() },
+                                            description = unusedCoversDescription,
+                                            alertTitle = stringResource(LLString.warning),
+                                            alertMsg = unusedCoversWarning,
+                                            enabled = canClearUnusedCovers
                                         )
                                     }
                                 )

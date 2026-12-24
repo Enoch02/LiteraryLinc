@@ -167,6 +167,15 @@ object LLString {
     val resetBooklistWarning = R.string.reset_booklist_warning_msg
     val resetReaderlistWarning = R.string.reset_readerlist_warning_msg
     val data = R.string.data
+    val booklistCleared = R.string.booklist_cleared
+    val readerlistCleared = R.string.readerlist_cleared
+    val cleanupUnusedCovers = R.string.cleanup_unused_covers
+    val unusedCoversSummary = R.string.unused_covers_summary
+    val noUnusedCovers = R.string.no_unused_covers
+    val scanningUnusedCovers = R.string.scanning_unused_covers
+    val cleanupUnusedCoversWarning = R.string.cleanup_unused_covers_warning
+    val cleanupUnusedCoversComplete = R.string.cleanup_unused_covers_complete
+    val cleanupUnusedCoversFailed = R.string.cleanup_unused_covers_failed
 
     val nothingToContinue = R.string.nothing_to_continue
     val notFavoritesDocs = R.string.no_favorite_docs

@@ -179,6 +179,15 @@
     <string name="reset_booklist_warning_msg">Do you really want to clear your booklist?</string>
     <string name="reset_readerlist_warning_msg">Do you really want to rest the readerlist? \nDocuments on the device will not be affected</string>
     <string name="reset_readerlist">Reset Readerlist</string>
+    <string name="booklist_cleared">Booklist cleared!</string>
+    <string name="readerlist_cleared">Readerlist cleared!</string>
+    <string name="cleanup_unused_covers">Clean up unused covers</string>
+    <string name="unused_covers_summary">%1$d unused cover files (%2$s)</string>
+    <string name="no_unused_covers">No unused cover files</string>
+    <string name="scanning_unused_covers">Checking for unused covers…</string>
+    <string name="cleanup_unused_covers_warning">Delete %1$d unused cover file(s) and free %2$s? This cannot be undone.</string>
+    <string name="cleanup_unused_covers_complete">Deleted %1$d cover file(s), freed %2$s</string>
+    <string name="cleanup_unused_covers_failed">Could not delete all unused covers</string>
 
     <string name="nothing_to_continue">There\'s nothing to continue reading 😔</string>
     <string name="no_favorite_docs">No favorite documents</string>

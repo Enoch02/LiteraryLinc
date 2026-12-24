@@ -21,7 +21,8 @@ fun ConfirmationSettingItem(
     description: String = "",
     onClick: () -> Unit,
     alertTitle: String = "Warning",
-    alertMsg: String
+    alertMsg: String,
+    enabled: Boolean = true
 ) {
     var showConfirmationDialog by remember { mutableStateOf(false) }
 
@@ -34,12 +35,12 @@ fun ConfirmationSettingItem(
                 Text(text = description)
             }
         },
-        modifier = Modifier.clickable {
+        modifier = Modifier.clickable(enabled = enabled) {
             showConfirmationDialog = true
         }
     )
 
-    if (showConfirmationDialog) {
+    if (enabled && showConfirmationDialog) {
         AlertDialog(
             onDismissRequest = { showConfirmationDialog = false },
             title = { Text(alertTitle) },
