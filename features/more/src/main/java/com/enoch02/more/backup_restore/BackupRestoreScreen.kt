@@ -7,7 +7,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -16,6 +20,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -33,9 +38,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import androidx.work.WorkInfo
 import com.enoch02.database.export_and_import.csv.CsvImportConflictMode
 import com.enoch02.database.util.formatEpochAsString
 import com.enoch02.resources.LLString
+import com.enoch02.resources.workers.PROGRESS_KEY
 
 @Composable
 fun BackupRestoreScreen(
@@ -44,8 +51,14 @@ fun BackupRestoreScreen(
 ) {
     val context = LocalContext.current
     var conflictMode by remember { mutableStateOf(CsvImportConflictMode.SKIP) }
-    val backupSucceeded by viewModel.backupWorkInfo.collectAsState(initial = null)
-    val restoreSucceeded by viewModel.restoreWorkInfo.collectAsState(initial = null)
+    val backupWorkInfo by viewModel.backupWorkInfo.collectAsState(initial = null)
+    val restoreWorkInfo by viewModel.restoreWorkInfo.collectAsState(initial = null)
+    val backupSucceeded = backupWorkInfo.completionResult()
+    val restoreSucceeded = restoreWorkInfo.completionResult()
+    val isBackingUp = backupWorkInfo?.state?.isFinished == false
+    val isRestoring = restoreWorkInfo?.state?.isFinished == false
+    val backupProgress = backupWorkInfo?.progress?.getInt(PROGRESS_KEY, 0) ?: 0
+    val restoreProgress = restoreWorkInfo?.progress?.getInt(PROGRESS_KEY, 0) ?: 0
 
     LaunchedEffect(backupSucceeded) {
         when (backupSucceeded) {
@@ -114,6 +127,25 @@ fun BackupRestoreScreen(
         content = {
             LazyColumn(
                 content = {
+                    if (isBackingUp || isRestoring) {
+                        item {
+                            Column {
+                                if (isBackingUp) {
+                                    BackupRestoreProgress(
+                                        label = stringResource(LLString.backupInProgress),
+                                        progress = backupProgress
+                                    )
+                                }
+                                if (isRestoring) {
+                                    BackupRestoreProgress(
+                                        label = stringResource(LLString.restoreInProgress),
+                                        progress = restoreProgress
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     item {
                         ListItem(
                             content = { Text(text = stringResource(LLString.createCSV)) },
@@ -220,4 +252,37 @@ fun BackupRestoreScreen(
             )
         }
     )
+}
+
+private fun WorkInfo?.completionResult(): Boolean? =
+    when (this?.state) {
+        WorkInfo.State.SUCCEEDED -> true
+        WorkInfo.State.FAILED,
+        WorkInfo.State.CANCELLED -> false
+        else -> null
+    }
+
+@Composable
+private fun BackupRestoreProgress(
+    label: String,
+    progress: Int
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = label)
+            Text(text = stringResource(LLString.progressPercent, progress))
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        LinearProgressIndicator(
+            progress = { progress / 100f },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }

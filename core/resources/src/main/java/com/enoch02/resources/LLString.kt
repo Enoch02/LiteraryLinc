@@ -118,6 +118,9 @@ object LLString {
     val createCSVDesc = R.string.create_csv_bkup_desc
     val restoreCSV = R.string.restore_csv_bkup
     val restoreCSVDesc = R.string.restore_csv_bkup_desc
+    val backupInProgress = R.string.backup_in_progress
+    val restoreInProgress = R.string.restore_in_progress
+    val progressPercent = R.string.progress_percent
     val ossLicensesDesc = R.string.open_source_licenses_desc
     val checkUpdatesDesc = R.string.check_for_updates_desc
     val visitRepoDesc = R.string.visit_repo_desc

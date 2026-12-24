@@ -129,6 +129,9 @@
     <string name="create_csv_bkup_desc">Backup entries in a CSV file. Images are encoded to base64</string>
     <string name="restore_csv_bkup">Restore CSV backup</string>
     <string name="restore_csv_bkup_desc">Restore backup from a CSV file</string>
+    <string name="backup_in_progress">Backup in progress</string>
+    <string name="restore_in_progress">Restore in progress</string>
+    <string name="progress_percent">%1$d%%</string>
     <string name="open_source_licenses_desc">Check out the libraries used to build this application</string>
     <string name="check_for_updates_desc">Check if new releases are available</string>
     <string name="visit_repo_desc">View the source code</string>
