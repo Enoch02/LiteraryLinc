@@ -114,6 +114,9 @@ fun LiteraryLincApp(navController: NavController) {
                             },
                             onItemEdit = { id ->
                                 navController.navigate(Screen.EditBook(id = id))
+                            },
+                            onSeriesClick = { seriesName ->
+                                navController.navigate(Screen.SeriesDetail(seriesName = seriesName))
                             }
                         )
                     }

@@ -46,7 +46,9 @@ import com.enoch02.booklist.components.BookListTopAppBar
 import com.enoch02.booklist.components.BookListView
 import com.enoch02.booklist.components.BookViewMode
 import com.enoch02.booklist.components.BooklistBottomSheet
+import com.enoch02.booklist.components.GroupedBookListView
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.SeriesGrouping
 import com.enoch02.database.model.Sorting
 import com.enoch02.database.model.StatusFilter
 import com.enoch02.resources.composables.ListSelectionTopRow
@@ -59,12 +61,14 @@ fun BookListScreen(
     modifier: Modifier,
     onItemClick: (Int) -> Unit,
     onItemEdit: (Int) -> Unit,
+    onSeriesClick: (String) -> Unit,
     viewModel: BookListViewModel = hiltViewModel()
 ) {
     val covers = viewModel.getCovers()
         .collectAsState(initial = emptyMap()).value
     val sorting by viewModel.sorting.collectAsStateWithLifecycle()
     val listViewMode by viewModel.viewMode.collectAsStateWithLifecycle()
+    val groupBySeries by viewModel.groupBySeries.collectAsStateWithLifecycle()
     val statusFilter by viewModel.statusFilter.collectAsStateWithLifecycle()
     var showBookListSortOptions by rememberSaveable { mutableStateOf(false) }
     var isSearching by rememberSaveable { mutableStateOf(false) }
@@ -88,7 +92,9 @@ fun BookListScreen(
             if (statusFilter != null) {
                 BookListTopAppBar(
                     bookViewMode = listViewMode,
+                    groupBySeries = groupBySeries,
                     onChangeBookListMode = viewModel::updateViewMode,
+                    onToggleGroupBySeries = { viewModel.updateGroupBySeries(!groupBySeries) },
                     onShowSortOption = { showBookListSortOptions = true },
                     onSearch = { isSearching = true }
                 )
@@ -112,6 +118,7 @@ fun BookListScreen(
                     statusFilter = currentStatusFilter,
                     sorting = sorting,
                     listViewMode = listViewMode,
+                    groupBySeries = groupBySeries,
                     selectedBooks = viewModel.selectedBooks,
                     covers = covers,
                     isSearching = isSearching,
@@ -127,6 +134,8 @@ fun BookListScreen(
                     onDeleteSelected = viewModel::deleteSelectedBooks,
                     onSearch = viewModel::searchFor,
                     getBooks = viewModel::getBooks,
+                    getBookGroups = viewModel::getBookGroups,
+                    onSeriesClick = onSeriesClick,
                     onDismissSearch = { isSearching = false }
                 )
             }
@@ -149,6 +158,7 @@ private fun ScreenContent(
     statusFilter: StatusFilter,
     sorting: Sorting,
     listViewMode: BookViewMode,
+    groupBySeries: Boolean,
     selectedBooks: List<Int>,
     covers: Map<String, String?>,
     isSearching: Boolean,
@@ -164,6 +174,8 @@ private fun ScreenContent(
     onDeleteSelected: () -> Unit,
     onSearch: (text: String, currentType: Int, statusFilter: StatusFilter) -> Flow<List<Book>>,
     getBooks: (filter: Int, sorting: Sorting, status: StatusFilter) -> Flow<List<Book>>,
+    getBookGroups: (filter: Int, sorting: Sorting, status: StatusFilter) -> Flow<SeriesGrouping<Book>>,
+    onSeriesClick: (String) -> Unit,
     onDismissSearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -217,36 +229,58 @@ private fun ScreenContent(
             HorizontalPager(
                 state = pagerState,
                 pageContent = { tabIndex ->
-                    val booksFlow by remember(tabIndex, sorting, statusFilter) {
-                        derivedStateOf {
-                            getBooks(tabIndex, sorting, statusFilter)
+                    if (groupBySeries) {
+                        val groupsFlow by remember(tabIndex, sorting, statusFilter) {
+                            derivedStateOf {
+                                getBookGroups(tabIndex, sorting, statusFilter)
+                            }
                         }
-                    }
-                    val books by booksFlow.collectAsState(emptyList())
+                        val grouping by groupsFlow.collectAsState(
+                            initial = SeriesGrouping(emptyList(), emptyList())
+                        )
 
-                    when (listViewMode) {
-                        BookViewMode.LIST_VIEW -> {
-                            BookListView(
-                                books = books,
-                                selectedBookIds = selectedBooks,
-                                covers = covers,
-                                onItemClick = onBookClick,
-                                onItemLongClick = onItemLongClick,
-                                onItemDelete = onItemDelete,
-                                onItemEdit = onItemEdit,
-                                modifier = Modifier
-                            )
+                        GroupedBookListView(
+                            grouping = grouping,
+                            selectedBookIds = selectedBooks,
+                            covers = covers,
+                            onSeriesClick = onSeriesClick,
+                            onBookClick = onBookClick,
+                            onBookLongClick = onItemLongClick,
+                            onBookDelete = onItemDelete,
+                            onBookEdit = onItemEdit
+                        )
+                    } else {
+                        val booksFlow by remember(tabIndex, sorting, statusFilter) {
+                            derivedStateOf {
+                                getBooks(tabIndex, sorting, statusFilter)
+                            }
                         }
+                        val books by booksFlow.collectAsState(emptyList())
 
-                        BookViewMode.GRID_VIEW -> {
-                            BookGridView(
-                                books = books,
-                                selectedBookIds = selectedBooks,
-                                covers = covers,
-                                onItemClick = onBookClick,
-                                onItemLongClick = onItemLongClick,
-                                modifier = Modifier.padding(4.dp)
-                            )
+                        when (listViewMode) {
+                            BookViewMode.LIST_VIEW -> {
+                                BookListView(
+                                    books = books,
+                                    selectedBookIds = selectedBooks,
+                                    covers = covers,
+                                    onItemClick = onBookClick,
+                                    onItemLongClick = onItemLongClick,
+                                    onItemDelete = onItemDelete,
+                                    onItemEdit = onItemEdit,
+                                    modifier = Modifier
+                                )
+                            }
+
+                            BookViewMode.GRID_VIEW -> {
+                                BookGridView(
+                                    books = books,
+                                    selectedBookIds = selectedBooks,
+                                    covers = covers,
+                                    onItemClick = onBookClick,
+                                    onItemLongClick = onItemLongClick,
+                                    modifier = Modifier.padding(4.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -299,6 +333,7 @@ private fun BookListContentPreview() {
             statusFilter = StatusFilter.ALL,
             sorting = Sorting.ALPHABETICAL,
             listViewMode = BookViewMode.LIST_VIEW,
+            groupBySeries = false,
             selectedBooks = emptyList(),
             covers = emptyMap(),
             isSearching = false,
@@ -325,6 +360,10 @@ private fun BookListContentPreview() {
                     )
                 )
             },
+            getBookGroups = { _, _, _ ->
+                flowOf(SeriesGrouping(emptyList(), emptyList()))
+            },
+            onSeriesClick = {},
             onDismissSearch = {}
         )
     }

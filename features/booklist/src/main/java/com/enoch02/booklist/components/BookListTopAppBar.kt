@@ -3,10 +3,13 @@ package com.enoch02.booklist.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -16,7 +19,9 @@ import com.enoch02.resources.LLString
 @Composable
 fun BookListTopAppBar(
     bookViewMode: BookViewMode,
+    groupBySeries: Boolean,
     onChangeBookListMode: (mode: BookViewMode) -> Unit,
+    onToggleGroupBySeries: () -> Unit,
     onShowSortOption: (show: Boolean) -> Unit,
     onSearch: () -> Unit,
 ) {
@@ -36,32 +41,49 @@ fun BookListTopAppBar(
             )
 
             IconButton(
-                onClick = {
-                    when (bookViewMode) {
-                        BookViewMode.LIST_VIEW -> {
-                            onChangeBookListMode(BookViewMode.GRID_VIEW)
-                        }
-
-                        BookViewMode.GRID_VIEW -> {
-                            onChangeBookListMode(BookViewMode.LIST_VIEW)
-                        }
-                    }
-                },
+                onClick = onToggleGroupBySeries,
                 content = {
                     Icon(
-                        imageVector = when (bookViewMode) {
-                            BookViewMode.LIST_VIEW -> {
-                                Icons.Rounded.GridView
-                            }
-
-                            BookViewMode.GRID_VIEW -> {
-                                Icons.AutoMirrored.Rounded.ViewList
-                            }
-                        },
-                        contentDescription = stringResource(LLString.toggleBooklistArrangementDesc)
+                        imageVector = Icons.Rounded.Folder,
+                        contentDescription = stringResource(LLString.toggleGroupBySeriesDesc),
+                        tint = if (groupBySeries) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            LocalContentColor.current
+                        }
                     )
                 }
             )
+
+            if (!groupBySeries) {
+                IconButton(
+                    onClick = {
+                        when (bookViewMode) {
+                            BookViewMode.LIST_VIEW -> {
+                                onChangeBookListMode(BookViewMode.GRID_VIEW)
+                            }
+
+                            BookViewMode.GRID_VIEW -> {
+                                onChangeBookListMode(BookViewMode.LIST_VIEW)
+                            }
+                        }
+                    },
+                    content = {
+                        Icon(
+                            imageVector = when (bookViewMode) {
+                                BookViewMode.LIST_VIEW -> {
+                                    Icons.Rounded.GridView
+                                }
+
+                                BookViewMode.GRID_VIEW -> {
+                                    Icons.AutoMirrored.Rounded.ViewList
+                                }
+                            },
+                            contentDescription = stringResource(LLString.toggleBooklistArrangementDesc)
+                        )
+                    }
+                )
+            }
 
             IconButton(
                 onClick = { onShowSortOption(true) },
