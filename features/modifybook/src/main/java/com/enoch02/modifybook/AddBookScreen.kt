@@ -53,8 +53,12 @@ import com.enoch02.components.FormTextField
 import com.enoch02.components.ImagePicker
 import com.enoch02.components.IncrementalFormIntField
 import com.enoch02.components.ProgressForm
+import com.enoch02.components.progressValueOrZero
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.Book.Companion.BookStatus
+import com.enoch02.database.model.chaptersVisible
+import com.enoch02.database.model.pagesVisible
+import com.enoch02.database.model.volumesVisible
 import com.enoch02.database.util.currentDateEpochMillis
 import com.enoch02.database.util.normalizeDateToUtcStartOfDay
 import com.enoch02.resources.LLString
@@ -87,6 +91,8 @@ fun AddBookScreen(
     var status by rememberSaveable { mutableStateOf(BookStatus.PLANNING.strName) }
     var volumesRead by rememberSaveable { mutableStateOf("0") }
     var totalVolumes by rememberSaveable { mutableStateOf("0") }
+    var chaptersRead by rememberSaveable { mutableStateOf("0") }
+    var totalChapters by rememberSaveable { mutableStateOf("0") }
 
     Scaffold(
         modifier = modifier,
@@ -110,8 +116,8 @@ fun AddBookScreen(
                         viewModel.addBook(
                             title = bookTitle,
                             author = author,
-                            pagesRead = pagesRead,
-                            pageCount = pageCount,
+                            pagesRead = progressValueOrZero(pagesRead, pagesVisible(type)),
+                            pageCount = progressValueOrZero(pageCount, pagesVisible(type)),
                             dateStarted = dateStarted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
                             dateCompleted = dateCompleted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
                             timesReread = timesReread,
@@ -122,10 +128,12 @@ fun AddBookScreen(
                             coverImageUri = coverImageUri,
                             notes = bookNotes,
                             status = status,
-                            volumesRead = volumesRead,
-                            totalVolumes = totalVolumes,
+                            volumesRead = progressValueOrZero(volumesRead, volumesVisible(type)),
+                            totalVolumes = progressValueOrZero(totalVolumes, volumesVisible(type)),
                             seriesName = seriesName,
-                            seriesVolume = seriesVolume
+                            seriesVolume = seriesVolume,
+                            chaptersRead = progressValueOrZero(chaptersRead, chaptersVisible(type)),
+                            totalChapters = progressValueOrZero(totalChapters, chaptersVisible(type))
                         ).onSuccess {
                             navController.popBackStack()
                         }.onFailure { e ->
@@ -246,10 +254,19 @@ fun AddBookScreen(
 
                     item {
                         ProgressForm(
+                            bookType = type,
                             pagesRead = pagesRead,
                             onPagesReadChange = { pagesRead = it },
                             pageCount = pageCount,
-                            onPageCountChange = { pageCount = it }
+                            onPageCountChange = { pageCount = it },
+                            volumesRead = volumesRead,
+                            onVolumesReadChange = { volumesRead = it },
+                            totalVolumes = totalVolumes,
+                            onTotalVolumesChange = { totalVolumes = it },
+                            chaptersRead = chaptersRead,
+                            onChaptersReadChange = { chaptersRead = it },
+                            totalChapters = totalChapters,
+                            onTotalChaptersChange = { totalChapters = it }
                         )
                     }
 

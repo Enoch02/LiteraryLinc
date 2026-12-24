@@ -69,6 +69,9 @@ fun ProgressForm(
     }
 }
 
+internal fun progressValueOrZero(value: String, visible: Boolean): String =
+    if (visible) value else value.ifBlank { "0" }
+
 @Composable
 private fun ProgressRow(
     firstLabel: String,

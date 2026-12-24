@@ -3,7 +3,6 @@ package com.enoch02.modifybook
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,9 +51,14 @@ import com.enoch02.components.FormSpinner
 import com.enoch02.components.FormTextField
 import com.enoch02.components.ImagePicker
 import com.enoch02.components.IncrementalFormIntField
+import com.enoch02.components.ProgressForm
+import com.enoch02.components.progressValueOrZero
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.Book.Companion.BookStatus
 import com.enoch02.database.model.Book.Companion.BookType
+import com.enoch02.database.model.chaptersVisible
+import com.enoch02.database.model.pagesVisible
+import com.enoch02.database.model.volumesVisible
 import com.enoch02.database.util.normalizeDateToUtcStartOfDay
 import com.enoch02.resources.LLString
 import kotlinx.coroutines.launch
@@ -89,6 +93,8 @@ fun EditBookScreen(
     var coverImageUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var volumesRead by rememberSaveable { mutableStateOf("0") }
     var totalVolumes by rememberSaveable { mutableStateOf("0") }
+    var chaptersRead by rememberSaveable { mutableStateOf("0") }
+    var totalChapters by rememberSaveable { mutableStateOf("0") }
 
     LaunchedEffect(key1 = Unit) {
         book = viewModel.getBook(id)
@@ -111,6 +117,10 @@ fun EditBookScreen(
         isbn = book.isbn
         genre = book.genre
         bookNotes = book.notes
+        volumesRead = book.volumesRead.toString()
+        totalVolumes = book.totalVolumes.toString()
+        chaptersRead = book.chaptersRead.toString()
+        totalChapters = book.totalChapters.toString()
     }
 
     Scaffold(
@@ -135,8 +145,8 @@ fun EditBookScreen(
                             id = id,
                             title = title,
                             author = author,
-                            pagesRead = pagesRead,
-                            pageCount = pageCount,
+                            pagesRead = progressValueOrZero(pagesRead, pagesVisible(type)),
+                            pageCount = progressValueOrZero(pageCount, pagesVisible(type)),
                             dateStarted = dateStarted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
                             dateCompleted = dateCompleted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
                             timesReread = timesReread,
@@ -148,11 +158,13 @@ fun EditBookScreen(
                             coverImageName = book.coverImageName,
                             notes = bookNotes,
                             status = status,
-                            volumesRead = volumesRead,
-                            totalVolumes = totalVolumes,
+                            volumesRead = progressValueOrZero(volumesRead, volumesVisible(type)),
+                            totalVolumes = progressValueOrZero(totalVolumes, volumesVisible(type)),
                             documentMd5 = book.documentMd5,
                             seriesName = seriesName,
-                            seriesVolume = seriesVolume
+                            seriesVolume = seriesVolume,
+                            chaptersRead = progressValueOrZero(chaptersRead, chaptersVisible(type)),
+                            totalChapters = progressValueOrZero(totalChapters, chaptersVisible(type))
                         ).onSuccess {
                             navController.popBackStack()
                         }.onFailure { e ->
@@ -273,50 +285,20 @@ fun EditBookScreen(
                     }
 
                     item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            content = {
-                                FormIntField(
-                                    label = stringResource(LLString.pagesRead),
-                                    value = pagesRead,
-                                    onValueChange = { pagesRead = it },
-                                    modifier = Modifier.weight(0.45f)
-                                )
-                                Spacer(
-                                    modifier = Modifier
-                                        .width(4.dp)
-                                        .weight(0.1f)
-                                )
-                                FormIntField(
-                                    label = stringResource(LLString.pageCount),
-                                    value = pageCount,
-                                    onValueChange = { pageCount = it },
-                                    modifier = Modifier.weight(0.45f)
-                                )
-
-                                //INFO: disabling this aspect of manga and comic tracking for now
-                                // till i come up with a better solution
-                                /*FormIntField(
-                                    label = stringResource(R.string.volumes_read_label),
-                                    value = volumesRead,
-                                    onValueChange = { volumesRead = it },
-                                    modifier = Modifier.weight(0.45f)
-                                )
-                                Spacer(
-                                    modifier = Modifier
-                                        .width(4.dp)
-                                        .weight(0.1f)
-                                )
-                                FormIntField(
-                                    label = stringResource(R.string.total_volumes_label),
-                                    value = totalVolumes,
-                                    onValueChange = { totalVolumes = it },
-                                    modifier = Modifier.weight(0.45f)
-                                )*/
-                            }
+                        ProgressForm(
+                            bookType = type,
+                            pagesRead = pagesRead,
+                            onPagesReadChange = { pagesRead = it },
+                            pageCount = pageCount,
+                            onPageCountChange = { pageCount = it },
+                            volumesRead = volumesRead,
+                            onVolumesReadChange = { volumesRead = it },
+                            totalVolumes = totalVolumes,
+                            onTotalVolumesChange = { totalVolumes = it },
+                            chaptersRead = chaptersRead,
+                            onChaptersReadChange = { chaptersRead = it },
+                            totalChapters = totalChapters,
+                            onTotalChaptersChange = { totalChapters = it }
                         )
                     }
 
