@@ -2,13 +2,14 @@ package com.enoch02.viewer
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,28 +17,51 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.lifecycleScope
 import com.artifex.mupdf.viewer.R
 import com.enoch02.resources.theme.LiteraryLincTheme
+import com.enoch02.settings.ReadingSessionManager
 import com.enoch02.viewer.components.DocumentView
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 @AndroidEntryPoint
 class LLDocumentActivity : ComponentActivity() {
+    @Inject
+    lateinit var readingSessionManager: ReadingSessionManager
+
+    private var tracksReadingSession = false
+    private var sessionCheckpointElapsed: Long? = null
+    private var checkpointJob: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val intent = intent
+        tracksReadingSession = intent.action == Intent.ACTION_VIEW && intent.data != null
 
         setContent {
             val viewModel: LLDocumentViewModel = hiltViewModel()
             val dynamicColor by viewModel.dynamicColor.collectAsState(false)
+            val passwordState = rememberTextFieldState(
+                initialText = viewModel.password
+            )
 
             LaunchedEffect(Unit) {
                 viewModel.readingProgressManager.updateReadingStreak(isBookOpen = true)
+            }
+
+            LaunchedEffect(passwordState) {
+                snapshotFlow { passwordState.text.toString() }
+                    .collect { viewModel.password = it }
             }
 
             DisposableEffect(Unit) {
@@ -78,13 +102,8 @@ class LLDocumentActivity : ComponentActivity() {
                                                 Text(stringResource(R.string.password_required))
                                             },
                                             text = {
-                                                OutlinedTextField(
-                                                    value = viewModel.password,
-                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                                    visualTransformation = PasswordVisualTransformation(),
-                                                    onValueChange = {
-                                                        viewModel.password = it
-                                                    }
+                                                OutlinedSecureTextField(
+                                                    state = passwordState
                                                 )
                                             },
                                             confirmButton = {
@@ -117,5 +136,47 @@ class LLDocumentActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!tracksReadingSession) return
+
+        sessionCheckpointElapsed = SystemClock.elapsedRealtime()
+        checkpointJob = lifecycleScope.launch {
+            while (isActive) {
+                delay(SESSION_CHECKPOINT_INTERVAL_MILLIS.milliseconds)
+                persistSessionCheckpoint()
+            }
+        }
+    }
+
+    override fun onPause() {
+        checkpointJob?.cancel()
+        checkpointJob = null
+
+        if (tracksReadingSession) {
+            val checkpointStart = sessionCheckpointElapsed
+
+            sessionCheckpointElapsed = null
+            if (checkpointStart != null) {
+                val duration = SystemClock.elapsedRealtime() - checkpointStart
+                lifecycleScope.launch {
+                    readingSessionManager.recordForegroundDuration(duration)
+                }
+            }
+        }
+        super.onPause()
+    }
+
+    private suspend fun persistSessionCheckpoint() {
+        val checkpointStart = sessionCheckpointElapsed ?: return
+        val now = SystemClock.elapsedRealtime()
+        sessionCheckpointElapsed = now
+        readingSessionManager.recordForegroundDuration(now - checkpointStart)
+    }
+
+    private companion object {
+        const val SESSION_CHECKPOINT_INTERVAL_MILLIS = 30_000L
     }
 }
