@@ -18,7 +18,9 @@ class BookValidationTest {
         timesReread: String = "0",
         personalRating: String = "0",
         volumesRead: String = "0",
-        totalVolumes: String = "0"
+        totalVolumes: String = "0",
+        seriesName: String = "",
+        seriesVolume: String = ""
     ): Book {
         return Book.createBook(
             title = "Test",
@@ -36,7 +38,9 @@ class BookValidationTest {
             notes = "",
             status = Book.Companion.BookStatus.PLANNING.strName,
             volumesRead = volumesRead,
-            totalVolumes = totalVolumes
+            totalVolumes = totalVolumes,
+            seriesName = seriesName,
+            seriesVolume = seriesVolume
         )
     }
 
@@ -95,6 +99,40 @@ class BookValidationTest {
 
         assertEquals("Please enter the Times Reread", rereadException.message)
         assertEquals("Please enter the Personal Rating", ratingException.message)
+    }
+
+    @Test
+    fun seriesFieldsAreParsedAndTrimmed() {
+        val book = createBook(seriesName = "  Saga  ", seriesVolume = " 12 ")
+
+        assertEquals("Saga", book.seriesName)
+        assertEquals(12, book.seriesVolume)
+    }
+
+    @Test
+    fun blankSeriesFieldsAreAccepted() {
+        val book = createBook(seriesName = "", seriesVolume = "")
+
+        assertEquals("", book.seriesName)
+        assertEquals(null, book.seriesVolume)
+    }
+
+    @Test
+    fun malformedSeriesVolumeIsRejected() {
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            createBook(seriesVolume = "two")
+        }
+
+        assertEquals("Series Volume must be a whole number", exception.message)
+    }
+
+    @Test
+    fun negativeSeriesVolumeIsRejected() {
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            createBook(seriesVolume = "-1")
+        }
+
+        assertEquals("Series Volume can not be negative", exception.message)
     }
 
     @Test

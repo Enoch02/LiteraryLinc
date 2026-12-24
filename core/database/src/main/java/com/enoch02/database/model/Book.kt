@@ -1,5 +1,6 @@
 package com.enoch02.database.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.enoch02.database.util.normalizeDateToUtcStartOfDay
@@ -10,6 +11,9 @@ data class Book(
     val id: Int? = null,
     val title: String = "",
     val author: String = "",
+    @ColumnInfo(defaultValue = "''")
+    val seriesName: String = "",
+    val seriesVolume: Int? = null,
     val pagesRead: Int = 0,
     val pageCount: Int = 0,
     val dateStarted: Long? = null,
@@ -63,7 +67,9 @@ data class Book(
             status: String,
             volumesRead: String,
             totalVolumes: String,
-            documentMd5: String? = null
+            documentMd5: String? = null,
+            seriesName: String = "",
+            seriesVolume: String = ""
         ): Book {
             val normalizedDateStarted = dateStarted?.let(::normalizeDateToUtcStartOfDay)
             val normalizedDateCompleted = dateCompleted?.let(::normalizeDateToUtcStartOfDay)
@@ -116,6 +122,12 @@ data class Book(
                 ?: throw IllegalArgumentException("Volumes Read must be a whole number")
             val parsedTotalVolumes = totalVolumes.toIntOrNull()
                 ?: throw IllegalArgumentException("Total Volumes must be a whole number")
+            val parsedSeriesVolume = if (seriesVolume.isBlank()) {
+                null
+            } else {
+                seriesVolume.trim().toIntOrNull()
+                    ?: throw IllegalArgumentException("Series Volume must be a whole number")
+            }
 
             if (parsedPagesRead < 0) {
                 throw IllegalArgumentException("Pages Read can not be negative")
@@ -135,6 +147,9 @@ data class Book(
             if (parsedPersonalRating < 0) {
                 throw IllegalArgumentException("Personal Rating can not be negative")
             }
+            if (parsedSeriesVolume != null && parsedSeriesVolume < 0) {
+                throw IllegalArgumentException("Series Volume can not be negative")
+            }
             if (parsedPagesRead > parsedPageCount) {
                 throw IllegalArgumentException("Pages read can not be greater than the page count")
             }
@@ -146,6 +161,8 @@ data class Book(
                 id = id,
                 title = title,
                 author = author,
+                seriesName = seriesName.trim(),
+                seriesVolume = parsedSeriesVolume,
                 pagesRead = parsedPagesRead,
                 pageCount = parsedPageCount,
                 dateStarted = normalizedDateStarted,
