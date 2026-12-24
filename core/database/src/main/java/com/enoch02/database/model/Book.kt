@@ -28,6 +28,10 @@ data class Book(
     val status: String = BookStatus.PLANNING.strName,
     val volumesRead: Int = 0,
     val totalVolumes: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val chaptersRead: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val totalChapters: Int = 0,
     val documentMd5: String? = null
 ) {
     companion object {
@@ -69,7 +73,9 @@ data class Book(
             totalVolumes: String,
             documentMd5: String? = null,
             seriesName: String = "",
-            seriesVolume: String = ""
+            seriesVolume: String = "",
+            chaptersRead: String = "0",
+            totalChapters: String = "0"
         ): Book {
             val normalizedDateStarted = dateStarted?.let(::normalizeDateToUtcStartOfDay)
             val normalizedDateCompleted = dateCompleted?.let(::normalizeDateToUtcStartOfDay)
@@ -103,6 +109,14 @@ data class Book(
                     throw IllegalArgumentException("Please enter the Total Volumes")
                 }
 
+                chaptersRead.isEmpty() -> {
+                    throw IllegalArgumentException("Please enter the Chapters Read")
+                }
+
+                totalChapters.isEmpty() -> {
+                    throw IllegalArgumentException("Please enter the Total Chapters")
+                }
+
                 (normalizedDateStarted != null && normalizedDateCompleted != null) -> {
                     if (normalizedDateCompleted < normalizedDateStarted) {
                         throw IllegalArgumentException("Completion date can not come before start date")
@@ -122,6 +136,10 @@ data class Book(
                 ?: throw IllegalArgumentException("Volumes Read must be a whole number")
             val parsedTotalVolumes = totalVolumes.toIntOrNull()
                 ?: throw IllegalArgumentException("Total Volumes must be a whole number")
+            val parsedChaptersRead = chaptersRead.toIntOrNull()
+                ?: throw IllegalArgumentException("Chapters Read must be a whole number")
+            val parsedTotalChapters = totalChapters.toIntOrNull()
+                ?: throw IllegalArgumentException("Total Chapters must be a whole number")
             val parsedSeriesVolume = if (seriesVolume.isBlank()) {
                 null
             } else {
@@ -141,6 +159,12 @@ data class Book(
             if (parsedTotalVolumes < 0) {
                 throw IllegalArgumentException("Total Volumes can not be negative")
             }
+            if (parsedChaptersRead < 0) {
+                throw IllegalArgumentException("Chapters Read can not be negative")
+            }
+            if (parsedTotalChapters < 0) {
+                throw IllegalArgumentException("Total Chapters can not be negative")
+            }
             if (parsedTimesReread < 0) {
                 throw IllegalArgumentException("Times Reread can not be negative")
             }
@@ -155,6 +179,9 @@ data class Book(
             }
             if (parsedTotalVolumes > 0 && parsedVolumesRead > parsedTotalVolumes) {
                 throw IllegalArgumentException("Volumes read can not be greater than the total volumes")
+            }
+            if (parsedTotalChapters > 0 && parsedChaptersRead > parsedTotalChapters) {
+                throw IllegalArgumentException("Chapters read can not be greater than the total chapters")
             }
 
             return Book(
@@ -177,6 +204,8 @@ data class Book(
                 status = status,
                 volumesRead = parsedVolumesRead,
                 totalVolumes = parsedTotalVolumes,
+                chaptersRead = parsedChaptersRead,
+                totalChapters = parsedTotalChapters,
                 documentMd5 = documentMd5
             )
         }

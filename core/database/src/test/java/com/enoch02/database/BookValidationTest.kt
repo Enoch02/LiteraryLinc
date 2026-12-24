@@ -19,6 +19,8 @@ class BookValidationTest {
         personalRating: String = "0",
         volumesRead: String = "0",
         totalVolumes: String = "0",
+        chaptersRead: String = "0",
+        totalChapters: String = "0",
         seriesName: String = "",
         seriesVolume: String = ""
     ): Book {
@@ -39,6 +41,8 @@ class BookValidationTest {
             status = Book.Companion.BookStatus.PLANNING.strName,
             volumesRead = volumesRead,
             totalVolumes = totalVolumes,
+            chaptersRead = chaptersRead,
+            totalChapters = totalChapters,
             seriesName = seriesName,
             seriesVolume = seriesVolume
         )
@@ -86,6 +90,49 @@ class BookValidationTest {
         }
 
         assertEquals("Volumes read can not be greater than the total volumes", exception.message)
+    }
+
+    @Test
+    fun chaptersAreParsed() {
+        val book = createBook(chaptersRead = "12", totalChapters = "20")
+
+        assertEquals(12, book.chaptersRead)
+        assertEquals(20, book.totalChapters)
+    }
+
+    @Test
+    fun chaptersReadCannotExceedTotalChapters() {
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            createBook(chaptersRead = "11", totalChapters = "10")
+        }
+
+        assertEquals("Chapters read can not be greater than the total chapters", exception.message)
+    }
+
+    @Test
+    fun malformedChaptersAreRejected() {
+        val readException = assertThrows(IllegalArgumentException::class.java) {
+            createBook(chaptersRead = "two")
+        }
+        val totalException = assertThrows(IllegalArgumentException::class.java) {
+            createBook(totalChapters = "two")
+        }
+
+        assertEquals("Chapters Read must be a whole number", readException.message)
+        assertEquals("Total Chapters must be a whole number", totalException.message)
+    }
+
+    @Test
+    fun negativeChaptersAreRejected() {
+        val readException = assertThrows(IllegalArgumentException::class.java) {
+            createBook(chaptersRead = "-1")
+        }
+        val totalException = assertThrows(IllegalArgumentException::class.java) {
+            createBook(totalChapters = "-1")
+        }
+
+        assertEquals("Chapters Read can not be negative", readException.message)
+        assertEquals("Total Chapters can not be negative", totalException.message)
     }
 
     @Test
