@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +71,7 @@ import com.enoch02.resources.LLString
 import com.enoch02.resources.composables.ListSelectionTopRow
 import com.enoch02.viewer.LLDocumentActivity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.seconds
@@ -92,7 +94,6 @@ fun ReaderListScreen(
     val covers by viewModel.covers.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
-    var scrollToTheTippyTop by rememberSaveable { mutableStateOf(false) }
     var showReaderListSortOptions by rememberSaveable { mutableStateOf(false) }
     var isSearching by rememberSaveable { mutableStateOf(false) }
 
@@ -125,7 +126,9 @@ fun ReaderListScreen(
             if (viewModel.isDocumentSelected(id)) {  // remove selection
                 viewModel.removeFromSelectedBooks(id)
             } else {
-                scrollToTheTippyTop = true
+                coroutineScope.launch {
+                    listState.animateScrollToItem(0)
+                }
                 viewModel.createBookListEntry(document)
 
                 val intent =
@@ -168,15 +171,12 @@ fun ReaderListScreen(
         }
     }
 
-    LaunchedEffect(sorting, filter) {
-        scrollToTheTippyTop = true
-    }
-
-    LaunchedEffect(scrollToTheTippyTop) {
-        if (scrollToTheTippyTop) {
-            listState.scrollToItem(0)
-            scrollToTheTippyTop = false
-        }
+    LaunchedEffect(Unit) {
+        snapshotFlow { sorting to filter }
+            .drop(1)
+            .collect {
+                listState.animateScrollToItem(0)
+            }
     }
 
     Scaffold(
