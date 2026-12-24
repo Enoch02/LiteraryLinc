@@ -1,4 +1,4 @@
-package com.enoch02.literarylinc.ui.components.drawersheets
+package com.enoch02.booklist.components
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn

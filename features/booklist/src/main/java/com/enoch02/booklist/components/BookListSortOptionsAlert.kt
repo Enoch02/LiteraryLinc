@@ -1,4 +1,4 @@
-package com.enoch02.literarylinc.ui.components
+package com.enoch02.booklist.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn

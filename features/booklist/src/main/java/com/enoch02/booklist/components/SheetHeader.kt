@@ -1,4 +1,4 @@
-package com.enoch02.literarylinc.ui.components.drawersheets
+package com.enoch02.booklist.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +17,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.enoch02.literarylinc.R
+import com.enoch02.booklist.R
 import com.enoch02.resources.LLString
 
 @Composable

@@ -3,6 +3,7 @@ package com.enoch02.booklist
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.enoch02.booklist.components.BookViewMode
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.model.Book
@@ -11,11 +12,16 @@ import com.enoch02.database.model.StatusFilter
 import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.resources.extensions.uniqueAdd
 import com.enoch02.resources.extensions.uniqueAddAll
+import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -23,12 +29,29 @@ import javax.inject.Inject
 class BookListViewModel @Inject constructor(
     private val bookDao: BookDao,
     bookCoverRepository: BookCoverRepository,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
     private val books = bookDao.getBooks()
     private val covers = bookCoverRepository.latestCoverPath
 
     private val _selectedBooks = mutableStateListOf<Int>()
     val selectedBooks: List<Int> = _selectedBooks
+
+    private val _sorting = MutableStateFlow(Sorting.ALPHABETICAL)
+    val sorting: StateFlow<Sorting> = _sorting
+
+    private val _viewMode = MutableStateFlow(BookViewMode.LIST_VIEW)
+    val viewMode: StateFlow<BookViewMode> = _viewMode
+
+    val statusFilter: StateFlow<StatusFilter?> = settingsRepository.getPreference(
+        SettingsRepository.IntPreferenceType.CURRENT_BOOKLIST_STATUS_FILTER
+    ).map<Int, StatusFilter?> { ordinal ->
+        StatusFilter.entries.getOrNull(ordinal) ?: StatusFilter.ALL
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = null
+    )
 
     fun getBooks(filter: Int, sorting: Sorting, status: StatusFilter): Flow<List<Book>> {
         val filteredBooks = filterBooks(filter)
@@ -97,6 +120,23 @@ class BookListViewModel @Inject constructor(
     }
 
     fun getCovers() = covers
+
+    fun updateSorting(newSorting: Sorting) {
+        _sorting.value = newSorting
+    }
+
+    fun updateViewMode(mode: BookViewMode) {
+        _viewMode.value = mode
+    }
+
+    fun changeBookStatusFilter(newValue: StatusFilter) {
+        viewModelScope.launch(Dispatchers.IO) {
+            settingsRepository.switchPreference(
+                SettingsRepository.IntPreferenceType.CURRENT_BOOKLIST_STATUS_FILTER,
+                newValue.ordinal
+            )
+        }
+    }
 
     fun deleteBook(id: Int) {
         viewModelScope.launch(Dispatchers.IO) { bookDao.deleteBook(id) }

@@ -11,7 +11,6 @@ import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -27,11 +26,8 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,15 +40,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.enoch02.booklist.BookListScreen
-import com.enoch02.booklist.components.BookViewMode
-import com.enoch02.database.model.Sorting
+import com.enoch02.booklist.BookListViewModel
+import com.enoch02.booklist.components.BookListDrawerSheet
 import com.enoch02.literarylinc.RequestNotificationPermission
 import com.enoch02.literarylinc.navigation.Screen
 import com.enoch02.literarylinc.navigation.TopLevelDestination
-import com.enoch02.literarylinc.ui.components.BookListSortOptionsAlert
-import com.enoch02.literarylinc.ui.components.BookListTopAppBar
 import com.enoch02.literarylinc.ui.components.MoreTopAppBar
-import com.enoch02.literarylinc.ui.components.drawersheets.BookListDrawerSheet
 import com.enoch02.more.MoreScreen
 import com.enoch02.more.navigation.MoreScreenDestination
 import com.enoch02.reader.ReaderListScreen
@@ -71,13 +64,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
     } ?: TopLevelDestination.Reader
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val snackbarHostState = remember { SnackbarHostState() }
-
-    //book list
-    var currentBookListSorting by rememberSaveable { mutableStateOf(Sorting.ALPHABETICAL) }
-    var showBookListSortOptions by rememberSaveable { mutableStateOf(false) }
-    var bookViewMode by rememberSaveable { mutableStateOf(BookViewMode.LIST_VIEW) }
-    val statusFilter by viewModel.getCurrentBookStatusFilter().collectAsState(initial = null)
-    var isSearchingInBookList by rememberSaveable { mutableStateOf(false) }
+    val bookListViewModel: BookListViewModel = hiltViewModel()
 
     val enableDrawerGestures = currentScreen == TopLevelDestination.BookList
 
@@ -86,10 +73,12 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
         drawerContent = {
             when (currentScreen) {
                 TopLevelDestination.BookList -> {
+                    val statusFilter by bookListViewModel.statusFilter.collectAsState()
+
                     BookListDrawerSheet(
                         selectedStatusFilter = statusFilter,
                         onStatusSelected = { selected ->
-                            viewModel.changeBookStatusFilter(selected)
+                            bookListViewModel.changeBookStatusFilter(selected)
                             scope.launch { drawerState.close() }
                         }
                     )
@@ -107,32 +96,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
             Scaffold(
                 topBar = {
                     when (currentScreen) {
-                        TopLevelDestination.BookList -> {
-                            statusFilter?.let {
-                                BookListTopAppBar(
-                                    statusFilter = it,
-                                    bookViewMode = bookViewMode,
-                                    onChangeBookListMode = { mode ->
-                                        bookViewMode = mode
-                                    },
-                                    onShowSortOption = {
-                                        showBookListSortOptions = true
-                                    },
-                                    onChangeDrawerState = {
-                                        scope.launch {
-                                            if (drawerState.isClosed) {
-                                                drawerState.open()
-                                            } else {
-                                                drawerState.close()
-                                            }
-                                        }
-                                    },
-                                    onSearch = {
-                                        isSearchingInBookList = true
-                                    }
-                                )
-                            }
-                        }
+                        TopLevelDestination.BookList -> {}
 
                         TopLevelDestination.Reader -> {}
 
@@ -213,43 +177,27 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                         exitTransition = { fadeOut(animationSpec = tween(300)) },
                         builder = {
                             composable<TopLevelDestination.BookList> {
-                                BookListSortOptionsAlert(
-                                    showBookListSortOptions = showBookListSortOptions,
-                                    currentBookListSorting = currentBookListSorting,
-                                    onDismiss = {
-                                        showBookListSortOptions = false
+                                BookListScreen(
+                                    modifier = Modifier.padding(
+                                        bottom = paddingValues.calculateBottomPadding()
+                                    ),
+                                    onItemClick = { id ->
+                                        navController.navigate(Screen.BookDetail(id = id))
                                     },
-                                    onSortingClicked = { picked ->
-                                        showBookListSortOptions = false
-                                        currentBookListSorting = picked
-                                    }
-                                )
-
-                                when (statusFilter) {
-                                    null -> {
-                                        CircularProgressIndicator()
-                                    }
-
-                                    else -> {
-                                        BookListScreen(
-                                            modifier = Modifier.padding(paddingValues),
-                                            scope = scope,
-                                            sorting = currentBookListSorting,
-                                            statusFilter = statusFilter!!,
-                                            listViewMode = bookViewMode,
-                                            onItemClick = { id ->
-                                                navController.navigate(Screen.BookDetail(id = id))
-                                            },
-                                            onItemEdit = { id ->
-                                                navController.navigate(Screen.EditBook(id = id))
-                                            },
-                                            isSearching = isSearchingInBookList,
-                                            onDismissSearching = {
-                                                isSearchingInBookList = false
+                                    onItemEdit = { id ->
+                                        navController.navigate(Screen.EditBook(id = id))
+                                    },
+                                    onChangeDrawerState = {
+                                        scope.launch {
+                                            if (drawerState.isClosed) {
+                                                drawerState.open()
+                                            } else {
+                                                drawerState.close()
                                             }
-                                        )
-                                    }
-                                }
+                                        }
+                                    },
+                                    viewModel = bookListViewModel
+                                )
                             }
 
                             composable<TopLevelDestination.Reader> {
