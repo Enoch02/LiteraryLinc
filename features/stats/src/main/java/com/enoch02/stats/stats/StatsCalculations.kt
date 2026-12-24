@@ -26,7 +26,7 @@ data class YearReviewSummary(
 internal fun calculateYearReviewSummary(books: List<Book>, year: Int): YearReviewSummary {
     val completedBooks = books.filter { book ->
         book.status == Book.Companion.BookStatus.COMPLETED.strName &&
-            isTimestampInYear(book.dateCompleted, year)
+                isTimestampInYear(book.dateCompleted, year)
     }
     val ratings = completedBooks.map { it.personalRating }.filter { it > 0 }
 
@@ -45,7 +45,8 @@ internal fun calculateLibraryBreakdowns(
     books: List<Book>,
     documents: List<LLDocument>
 ): LibraryBreakdowns {
-    val linkedFormats = documents.associate { it.id to it.type.trim().uppercase(Locale.ROOT)
+    val linkedFormats = documents.associate {
+        it.id to it.type.trim().uppercase(Locale.ROOT)
     }
     return LibraryBreakdowns(
         bookTypes = books.rankedCounts { it.type.trim().ifBlank { "Unknown" } },
@@ -93,6 +94,12 @@ internal fun currentYearUtc(now: Long = System.currentTimeMillis()): Int {
     return Calendar.getInstance(UTC_TIME_ZONE).apply {
         timeInMillis = now
     }.get(Calendar.YEAR)
+}
+
+internal fun shouldShowYearReviewCard(now: Long = System.currentTimeMillis()): Boolean {
+    val calendar = Calendar.getInstance().apply { timeInMillis = now }
+    return calendar.get(Calendar.MONTH) == Calendar.DECEMBER &&
+            calendar.get(Calendar.DAY_OF_MONTH) in 10 until 31
 }
 
 internal fun isTimestampInYear(timestamp: Long?, year: Int): Boolean {

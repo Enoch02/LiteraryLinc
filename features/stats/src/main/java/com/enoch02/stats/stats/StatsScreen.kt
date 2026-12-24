@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.StarRate
+import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -52,7 +53,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.enoch02.resources.LLString
 import com.enoch02.stats.components.EditReadingGoalDialog
 import com.enoch02.stats.components.StatsTopAppBar
+import kotlinx.coroutines.delay
 import java.text.DateFormatSymbols
+import java.text.NumberFormat
+import java.util.Calendar
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun StatsScreen(
@@ -92,6 +97,7 @@ fun StatsScreen(
     val setGoalActionLabel = stringResource(LLString.setGoalActionLabel)
     var goalDialogMode by remember { mutableStateOf<GoalDialogMode?>(null) }
     var showMoreStats by remember { mutableStateOf(false) }
+    var showYearReviewCard by remember { mutableStateOf(shouldShowYearReviewCard()) }
     val goalDialogTitle = stringResource(
         if (goalDialogMode == GoalDialogMode.NEW) {
             LLString.setNewReadingGoal
@@ -102,6 +108,20 @@ fun StatsScreen(
 
     LaunchedEffect(Unit) {
         viewModel.updateReadingStreak()
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val nextMidnight = (Calendar.getInstance().clone() as Calendar).apply {
+                add(Calendar.DAY_OF_YEAR, 1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            delay((nextMidnight.timeInMillis - System.currentTimeMillis()).coerceAtLeast(1L).milliseconds)
+            showYearReviewCard = shouldShowYearReviewCard()
+        }
     }
 
     LaunchedEffect(readingGoal, readingProgress) {
@@ -152,6 +172,15 @@ fun StatsScreen(
                         modifier = Modifier
                             .padding(bottom = 4.dp)
                     ) {
+                        if (showYearReviewCard) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                YearReviewCard(
+                                    year = viewModel.completionYear,
+                                    summary = viewModel.yearReviewSummary
+                                )
+                            }
+                        }
+
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(
                                 text = stringResource(LLString.statsHighlights),
@@ -263,6 +292,7 @@ fun StatsScreen(
                                     onYearSelected = viewModel::selectCompletionYear
                                 )
                             }
+
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 Text(
                                     text = stringResource(LLString.libraryBreakdowns),
@@ -270,24 +300,28 @@ fun StatsScreen(
                                     modifier = Modifier.padding(start = 8.dp, top = 12.dp)
                                 )
                             }
+
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 BreakdownSection(
                                     title = stringResource(LLString.booksByType),
                                     counts = viewModel.libraryBreakdowns.bookTypes
                                 )
                             }
+
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 BreakdownSection(
                                     title = stringResource(LLString.booksByGenre),
                                     counts = viewModel.libraryBreakdowns.genres
                                 )
                             }
+
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 BreakdownSection(
                                     title = stringResource(LLString.linkedFormats),
                                     counts = viewModel.libraryBreakdowns.fileFormats
                                 )
                             }
+
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 StatsRow(
                                     title = stringResource(LLString.readingSessionDuration),
@@ -295,6 +329,7 @@ fun StatsScreen(
                                     icon = Icons.Rounded.AccessTime
                                 )
                             }
+
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 StatsRow(
                                     title = stringResource(LLString.longestStreak),
@@ -302,6 +337,7 @@ fun StatsScreen(
                                     icon = Icons.Rounded.CalendarMonth
                                 )
                             }
+
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 StatsRow(
                                     title = stringResource(LLString.avgRating),
@@ -326,6 +362,78 @@ fun StatsScreen(
             viewModel.updateReadingGoalData(goal, progress)
         }
     )
+}
+
+@Composable
+private fun YearReviewCard(year: Int, summary: YearReviewSummary) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(8.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(LLString.yearInReview),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(year.toString(), style = MaterialTheme.typography.titleSmall)
+            }
+
+            if (summary.completedBooks == 0) {
+                Text(
+                    text = stringResource(LLString.noYearReviewData),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            } else {
+                YearReviewMetric(
+                    label = stringResource(LLString.booksCompleted),
+                    value = stringResource(LLString.completionYearCount, summary.completedBooks)
+                )
+                YearReviewMetric(
+                    label = stringResource(LLString.pagesRead),
+                    value = NumberFormat.getNumberInstance().format(summary.pagesRead)
+                )
+                YearReviewMetric(
+                    label = stringResource(LLString.avgRating),
+                    value = summary.averageRating?.let {
+                        stringResource(LLString.ratingValue, it)
+                    } ?: stringResource(LLString.none)
+                )
+                BreakdownSection(
+                    title = stringResource(LLString.booksByType),
+                    counts = summary.bookTypes
+                )
+                BreakdownSection(
+                    title = stringResource(LLString.booksByGenre),
+                    counts = summary.genres
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun YearReviewMetric(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.titleSmall)
+    }
 }
 
 @Composable
@@ -399,7 +507,9 @@ private fun MonthlyActivitySection(
 
         counts.forEach { (month, count) ->
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -461,11 +571,17 @@ private fun BreakdownSection(title: String, counts: Map<String, Int>) {
         val maxCount = counts.values.maxOrNull()?.coerceAtLeast(1) ?: 1
         counts.forEach { (label, count) ->
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    label,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall
+                )
                 LinearProgressIndicator(
                     progress = { count.toFloat() / maxCount },
                     modifier = Modifier.weight(1f)

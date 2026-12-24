@@ -235,6 +235,10 @@
     <string name="no_breakdown_data">No data available</string>
     <string name="monthly_activity">Monthly completions</string>
     <string name="reading_session_duration">Time spent reading</string>
+    <string name="year_in_review">Year in review</string>
+    <string name="books_completed">Books completed</string>
+    <string name="no_year_review_data">No completed books in the selected year.</string>
+    <string name="rating_value">%1$.1f</string>
     <string name="edit_reading_goal_desc">Edit Reading Goal</string>
     <string name="save">Save</string>
     <string name="reading_goal">Reading Goal</string>

@@ -222,6 +222,10 @@ object LLString {
     val noBreakdownData = R.string.no_breakdown_data
     val monthlyActivity = R.string.monthly_activity
     val readingSessionDuration = R.string.reading_session_duration
+    val yearInReview = R.string.year_in_review
+    val booksCompleted = R.string.books_completed
+    val noYearReviewData = R.string.no_year_review_data
+    val ratingValue = R.string.rating_value
     val avgRating = R.string.average_rating
     val editReadingGoalDesc = R.string.edit_reading_goal_desc
     val save = R.string.save
