@@ -44,7 +44,9 @@ class ModifyBookViewModel @Inject constructor(
         volumesRead: String,
         totalVolumes: String,
         seriesName: String = "",
-        seriesVolume: String = ""
+        seriesVolume: String = "",
+        chaptersRead: String = "0",
+        totalChapters: String = "0"
     ): Result<Unit> {
         try {
             val fileName = coverImageUri?.let { bookCoverRepository.copyCover(it) }
@@ -66,7 +68,9 @@ class ModifyBookViewModel @Inject constructor(
                 volumesRead = volumesRead,
                 totalVolumes = totalVolumes,
                 seriesName = seriesName,
-                seriesVolume = seriesVolume
+                seriesVolume = seriesVolume,
+                chaptersRead = chaptersRead,
+                totalChapters = totalChapters
             )
 
             bookDao.insertBook(newBook)
@@ -98,7 +102,9 @@ class ModifyBookViewModel @Inject constructor(
         totalVolumes: String,
         documentMd5: String?,
         seriesName: String = "",
-        seriesVolume: String = ""
+        seriesVolume: String = "",
+        chaptersRead: String = "0",
+        totalChapters: String = "0"
     ): Result<Unit> {
         try {
             val fileName = coverImageUri?.let { bookCoverRepository.copyCover(it) }
@@ -122,7 +128,9 @@ class ModifyBookViewModel @Inject constructor(
                 totalVolumes = totalVolumes,
                 documentMd5 = documentMd5,
                 seriesName = seriesName,
-                seriesVolume = seriesVolume
+                seriesVolume = seriesVolume,
+                chaptersRead = chaptersRead,
+                totalChapters = totalChapters
             )
 
             bookDao.updateBook(book)

@@ -88,6 +88,8 @@
     <string name="add_cover_image">Add Cover Image</string>
     <string name="volumes_read">Volumes Read</string>
     <string name="total_volumes">Total Volumes</string>
+    <string name="chapters_read">Chapters Read</string>
+    <string name="total_chapters">Total Chapters</string>
     <string name="ok">OK</string>
     <string name="add_image">Add Image</string>
     <string name="start_date">Start Date</string>

@@ -83,6 +83,8 @@ object LLString {
     val addCoverImage = R.string.add_cover_image
     val volumesRead = R.string.volumes_read
     val totalVolumes = R.string.total_volumes
+    val chaptersRead = R.string.chapters_read
+    val totalChapters = R.string.total_chapters
     val ok = R.string.ok
     val addImage = R.string.add_image
     val startDate = R.string.start_date
