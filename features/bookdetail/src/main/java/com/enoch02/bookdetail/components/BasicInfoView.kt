@@ -7,16 +7,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.enoch02.database.model.BookProgress
+import com.enoch02.database.model.ProgressMetric
+import com.enoch02.resources.LLString
 
 @Composable
 fun BasicInfoView(
     modifier: Modifier = Modifier,
     title: String,
     author: String,
-    pagesRead: Int,
-    pageCount: Int
+    progress: BookProgress,
 ) {
     Column(modifier = modifier) {
         Text(
@@ -33,7 +36,25 @@ fun BasicInfoView(
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = "$pagesRead/$pageCount",
+            text = when (progress.metric) {
+                ProgressMetric.PAGES -> stringResource(
+                    LLString.pagesProgress,
+                    progress.read,
+                    progress.total
+                )
+
+                ProgressMetric.CHAPTERS -> stringResource(
+                    LLString.chaptersProgress,
+                    progress.read,
+                    progress.total
+                )
+
+                ProgressMetric.VOLUMES -> stringResource(
+                    LLString.volumesProgress,
+                    progress.read,
+                    progress.total
+                )
+            },
             style = MaterialTheme.typography.titleSmall
         )
     }

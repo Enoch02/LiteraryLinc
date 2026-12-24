@@ -48,6 +48,9 @@ import com.enoch02.bookdetail.components.OtherBookInfoView
 import com.enoch02.bookdetail.components.QuickActionView
 import com.enoch02.bookdetail.components.WarningDialog
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.chaptersVisible
+import com.enoch02.database.model.primaryProgress
+import com.enoch02.database.model.volumesVisible
 import com.enoch02.database.util.formatEpochAsString
 import com.enoch02.resources.LLString
 
@@ -166,8 +169,7 @@ fun BookDetailScreen(
                                         BasicInfoView(
                                             title = book.title,
                                             author = book.author,
-                                            pagesRead = book.pagesRead,
-                                            pageCount = book.pageCount
+                                            progress = book.primaryProgress()
                                         )
 
                                         QuickActionView(
@@ -217,6 +219,36 @@ fun BookDetailScreen(
                                 OtherBookInfoView(
                                     infoLabel = stringResource(LLString.seriesVolume),
                                     value = "${book.seriesVolume}"
+                                )
+                            }
+                        }
+
+                        if (book.chaptersVisible() && (book.chaptersRead > 0 || book.totalChapters > 0)) {
+                            item {
+                                OtherBookInfoView(
+                                    infoLabel = stringResource(LLString.chaptersRead),
+                                    value = "${book.chaptersRead}"
+                                )
+                            }
+                            item {
+                                OtherBookInfoView(
+                                    infoLabel = stringResource(LLString.totalChapters),
+                                    value = "${book.totalChapters}"
+                                )
+                            }
+                        }
+
+                        if (book.volumesVisible() && (book.volumesRead > 0 || book.totalVolumes > 0)) {
+                            item {
+                                OtherBookInfoView(
+                                    infoLabel = stringResource(LLString.volumesRead),
+                                    value = "${book.volumesRead}"
+                                )
+                            }
+                            item {
+                                OtherBookInfoView(
+                                    infoLabel = stringResource(LLString.totalVolumes),
+                                    value = "${book.totalVolumes}"
                                 )
                             }
                         }

@@ -85,6 +85,9 @@ object LLString {
     val totalVolumes = R.string.total_volumes
     val chaptersRead = R.string.chapters_read
     val totalChapters = R.string.total_chapters
+    val pagesProgress = R.string.pages_progress
+    val chaptersProgress = R.string.chapters_progress
+    val volumesProgress = R.string.volumes_progress
     val ok = R.string.ok
     val addImage = R.string.add_image
     val startDate = R.string.start_date
