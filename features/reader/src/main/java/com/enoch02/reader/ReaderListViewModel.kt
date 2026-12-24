@@ -19,16 +19,23 @@ import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
@@ -85,13 +92,23 @@ class ReaderListViewModel @Inject constructor(
             initialValue = emptySet(),
         )
 
-    val documentsState: StateFlow<DocumentsState> = combine(documents, _query) { docs, query ->
-        DocumentsState.Loaded(
-            docs
-                .filter { filterPredicate(query.filter, it) }
-                .sortedWith(sortingComparator(query.sorting))
-        )
-    }.flowOn(Dispatchers.IO)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val documentsState: StateFlow<DocumentsState> = _query
+        .flatMapLatest { query ->
+            flow {
+                emit(DocumentsState.Loading)
+                emitAll(
+                    documents.transformLatest { docs ->
+                        emit(
+                            DocumentsState.Loaded(
+                                filterAndSortDocuments(docs, query)
+                            )
+                        )
+                    }
+                )
+            }
+        }
+        .flowOn(Dispatchers.IO)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000), // 5 second timeout
@@ -141,6 +158,23 @@ class ReaderListViewModel @Inject constructor(
                 newFilter.ordinal
             )
         }
+    }
+
+    private suspend fun filterAndSortDocuments(
+        docs: List<LLDocument>,
+        query: ReaderQuery
+    ): List<LLDocument> {
+        val filtered = buildList {
+            for (document in docs) {
+                currentCoroutineContext().ensureActive()
+                if (filterPredicate(query.filter, document)) {
+                    add(document)
+                }
+            }
+        }
+
+        currentCoroutineContext().ensureActive()
+        return filtered.sortedWith(sortingComparator(query.sorting))
     }
 
     private fun filterPredicate(
