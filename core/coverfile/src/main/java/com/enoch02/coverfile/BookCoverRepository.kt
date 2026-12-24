@@ -42,7 +42,7 @@ class BookCoverRepository(private val context: Context) {
     }
 
     private fun removeCoverFromSnapshot(name: String) {
-        _latestCoverPath.update { covers -> covers.filterKeys { !it.contains(name) } }
+        _latestCoverPath.update { covers -> covers - name }
     }
 
     suspend fun copyCover(coverUri: Uri): String = withContext(Dispatchers.IO) {
@@ -122,15 +122,71 @@ class BookCoverRepository(private val context: Context) {
         return snapshot
     }
 
-    suspend fun deleteCover(name: String): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            val covers = _latestCoverPath.value.ifEmpty { getCoverFolderSnapshot() }
-            val fileToDelete = covers
-                .filterKeys { it.contains(name) }
-                .firstNotNullOf { it.value }
-            val file = File(fileToDelete)
+    suspend fun getUnusedCovers(
+        referencedNames: Collection<String?>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): CoverCleanupSummary = withContext(Dispatchers.IO) {
+        val unusedFiles = findUnusedCoverFiles(
+            coverFiles = coverFolder.listFiles()?.toList().orEmpty(),
+            referencedNames = referencedNames,
+            nowMillis = nowMillis
+        )
+        summarizeCoverFiles(unusedFiles)
+    }
 
-            if (file.delete()) {
+    suspend fun deleteUnusedCovers(
+        referencedNames: Collection<String?>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Result<CoverCleanupSummary> = withContext(Dispatchers.IO) {
+        try {
+            val unusedFiles = findUnusedCoverFiles(
+                coverFiles = coverFolder.listFiles()?.toList().orEmpty(),
+                referencedNames = referencedNames,
+                nowMillis = nowMillis
+            )
+            var deletedCount = 0
+            var freedBytes = 0L
+            val failedNames = mutableListOf<String>()
+
+            unusedFiles.forEach { file ->
+                val fileSize = file.length()
+                if (file.delete()) {
+                    deletedCount++
+                    freedBytes += fileSize
+                    removeCoverFromSnapshot(file.name)
+                } else {
+                    failedNames += file.name
+                    Log.e(TAG, "deleteUnusedCovers: could not delete ${file.absolutePath}")
+                }
+            }
+
+            if (failedNames.isNotEmpty()) {
+                Result.failure(
+                    IOException("Could not delete unused covers: ${failedNames.joinToString()}")
+                )
+            } else {
+                Result.success(
+                    CoverCleanupSummary(
+                        fileCount = deletedCount,
+                        totalBytes = freedBytes
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteCover(name: String): Result<Unit> = withContext(Dispatchers.IO) {
+        if (name.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Cover name cannot be blank")
+            )
+        }
+
+        try {
+            val file = File(coverFolder, name)
+            if (!file.exists() || file.delete()) {
                 removeCoverFromSnapshot(name)
                 Result.success(Unit)
             } else {
