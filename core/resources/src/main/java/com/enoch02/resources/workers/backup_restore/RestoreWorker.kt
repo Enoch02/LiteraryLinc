@@ -14,7 +14,7 @@ import com.enoch02.resources.createIndeterminateProgressNotification
 import com.enoch02.resources.createProgressNotification
 import com.enoch02.resources.createProgressNotificationChannel
 import com.enoch02.resources.makeStatusNotification
-import com.enoch02.database.export_and_import.csv.CsvImportConflictMode
+import com.enoch02.database.export_and_import.BackupImportConflictMode
 import com.enoch02.resources.workers.BACKUP_FILE_URI_KEY
 import com.enoch02.resources.workers.BACKUP_FORMAT_KEY
 import com.enoch02.resources.workers.CSV_IMPORT_CONFLICT_MODE_KEY
@@ -37,8 +37,8 @@ class RestoreWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val backupUri = inputData.getString(BACKUP_FILE_URI_KEY)
         val conflictMode = inputData.getString(CSV_IMPORT_CONFLICT_MODE_KEY)
-            ?.let { value -> runCatching { CsvImportConflictMode.valueOf(value) }.getOrNull() }
-            ?: CsvImportConflictMode.SKIP
+            ?.let { value -> runCatching { BackupImportConflictMode.valueOf(value) }.getOrNull() }
+            ?: BackupImportConflictMode.SKIP
         val format = inputData.getString(BACKUP_FORMAT_KEY)
             ?.let { value -> runCatching { BackupFormat.valueOf(value) }.getOrNull() }
             ?: BackupFormat.CSV

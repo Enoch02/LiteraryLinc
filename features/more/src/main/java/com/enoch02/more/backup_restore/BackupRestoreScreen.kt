@@ -36,10 +36,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.work.WorkInfo
-import com.enoch02.database.export_and_import.csv.CsvImportConflictMode
+import com.enoch02.database.export_and_import.BackupImportConflictMode
 import com.enoch02.database.util.formatEpochAsString
 import com.enoch02.resources.LLString
 import com.enoch02.resources.workers.PROGRESS_KEY
@@ -50,7 +50,7 @@ fun BackupRestoreScreen(
     viewModel: BackupRestoreViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
-    var conflictMode by remember { mutableStateOf(CsvImportConflictMode.SKIP) }
+    var conflictMode by remember { mutableStateOf(BackupImportConflictMode.SKIP) }
     val backupWorkInfo by viewModel.backupWorkInfo.collectAsState(initial = null)
     val restoreWorkInfo by viewModel.restoreWorkInfo.collectAsState(initial = null)
     val backupSucceeded = backupWorkInfo.completionResult()
@@ -172,26 +172,26 @@ fun BackupRestoreScreen(
                             supportingContent = {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(
-                                        selected = conflictMode == CsvImportConflictMode.SKIP,
+                                        selected = conflictMode == BackupImportConflictMode.SKIP,
                                         onClick = {
                                             conflictMode =
-                                                CsvImportConflictMode.SKIP
+                                                BackupImportConflictMode.SKIP
                                         },
                                         label = { Text("Skip") }
                                     )
                                     FilterChip(
-                                        selected = conflictMode == CsvImportConflictMode.MERGE,
+                                        selected = conflictMode == BackupImportConflictMode.MERGE,
                                         onClick = {
                                             conflictMode =
-                                                CsvImportConflictMode.MERGE
+                                                BackupImportConflictMode.MERGE
                                         },
                                         label = { Text("Merge") }
                                     )
                                     FilterChip(
-                                        selected = conflictMode == CsvImportConflictMode.OVERWRITE,
+                                        selected = conflictMode == BackupImportConflictMode.OVERWRITE,
                                         onClick = {
                                             conflictMode =
-                                                CsvImportConflictMode.OVERWRITE
+                                                BackupImportConflictMode.OVERWRITE
                                         },
                                         label = { Text("Overwrite") }
                                     )

@@ -4,7 +4,7 @@ import android.app.Application
 import android.net.Uri
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
-import com.enoch02.database.export_and_import.csv.CsvImportConflictMode
+import com.enoch02.database.export_and_import.BackupImportConflictMode
 import com.enoch02.database.model.Book
 import org.json.JSONArray
 import org.json.JSONObject
@@ -63,7 +63,7 @@ class ZipJsonBackupManager(
 
     suspend fun import(
         uri: Uri,
-        conflictMode: CsvImportConflictMode,
+        conflictMode: BackupImportConflictMode,
         onProgress: suspend (Int) -> Unit = {}
     ): Result<Unit> = runCatching {
         val source = application.contentResolver.openInputStream(uri)
@@ -79,7 +79,7 @@ class ZipJsonBackupManager(
 
     private suspend fun restoreArchive(
         zip: ZipFile,
-        conflictMode: CsvImportConflictMode,
+        conflictMode: BackupImportConflictMode,
         onProgress: suspend (Int) -> Unit
     ) {
         val manifestEntry = zip.getEntry(MANIFEST_ENTRY) ?: error("Backup manifest is missing")
@@ -116,7 +116,7 @@ class ZipJsonBackupManager(
             val (json, restored) = record
             if (processedTitles.add(restored.title.lowercase())) {
                 val existing = bookDao.getBookByTitle(restored.title)
-                if (existing == null || conflictMode != CsvImportConflictMode.SKIP) {
+                if (existing == null || conflictMode != BackupImportConflictMode.SKIP) {
                     val coverEntry = json.optString("coverEntry")
                     val restoredCover = if (coverEntry.isNotEmpty()) {
                         val coverName = json.getString("coverImageName")
@@ -128,12 +128,12 @@ class ZipJsonBackupManager(
                     val book = restored.copy(
                         id = existing?.id,
                         coverImageName = restoredCover
-                            ?: if (conflictMode == CsvImportConflictMode.MERGE) existing?.coverImageName else null
+                            ?: if (conflictMode == BackupImportConflictMode.MERGE) existing?.coverImageName else null
                     )
                     when {
                         existing == null -> bookDao.insertBook(book)
-                        conflictMode == CsvImportConflictMode.OVERWRITE -> bookDao.updateBook(book)
-                        conflictMode == CsvImportConflictMode.MERGE -> bookDao.updateBook(
+                        conflictMode == BackupImportConflictMode.OVERWRITE -> bookDao.updateBook(book)
+                        conflictMode == BackupImportConflictMode.MERGE -> bookDao.updateBook(
                             existing.merge(
                                 book
                             )

@@ -4,7 +4,7 @@ import android.net.Uri
 
 import androidx.lifecycle.LiveData
 import androidx.work.WorkInfo
-import com.enoch02.database.export_and_import.csv.CsvImportConflictMode
+import com.enoch02.database.export_and_import.BackupImportConflictMode
 import java.util.UUID
 
 enum class BackupFormat {
@@ -21,7 +21,7 @@ interface BackupRestoreRepository {
 
     fun restoreBackup(
         backupUri: Uri,
-        conflictMode: CsvImportConflictMode,
+        conflictMode: BackupImportConflictMode,
         format: BackupFormat = BackupFormat.CSV
     )
 

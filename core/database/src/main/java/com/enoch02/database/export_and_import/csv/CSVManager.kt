@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Log
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
+import com.enoch02.database.export_and_import.BackupImportConflictMode
 import com.enoch02.database.model.Book
 import com.enoch02.database.util.Base64Functions
 import com.enoch02.database.util.formatEpochAsString
@@ -21,12 +22,6 @@ import java.io.OutputStreamWriter
 import kotlin.uuid.Uuid
 
 private const val TAG = "CSVManager"
-
-enum class CsvImportConflictMode {
-    SKIP,
-    MERGE,
-    OVERWRITE
-}
 
 class CSVManager(
     private val application: Application,
@@ -181,7 +176,7 @@ class CSVManager(
 
     suspend fun import(
         uri: Uri,
-        conflictMode: CsvImportConflictMode = CsvImportConflictMode.SKIP,
+        conflictMode: BackupImportConflictMode = BackupImportConflictMode.SKIP,
         onProgress: suspend (Int) -> Unit = {}
     ): Result<Unit> {
         try {
@@ -211,13 +206,13 @@ class CSVManager(
                             processRow(row)
                         } else {
                             when (conflictMode) {
-                                CsvImportConflictMode.SKIP ->
+                                BackupImportConflictMode.SKIP ->
                                     Log.i(TAG, "import: skipping $title, title already in db")
 
-                                CsvImportConflictMode.MERGE ->
+                                BackupImportConflictMode.MERGE ->
                                     processRow(row, existingBook)
 
-                                CsvImportConflictMode.OVERWRITE ->
+                                BackupImportConflictMode.OVERWRITE ->
                                     processRow(row, existingBook, overwrite = true)
                             }
                         }

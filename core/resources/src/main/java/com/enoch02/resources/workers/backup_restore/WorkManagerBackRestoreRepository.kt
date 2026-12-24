@@ -14,7 +14,7 @@ import com.enoch02.resources.workers.EXCEL_FRIENDLY_KEY
 import com.enoch02.resources.workers.BACKUP_FORMAT_KEY
 import com.enoch02.resources.workers.RESTORE_BACKUP_WORKER_ID
 import com.enoch02.resources.workers.CSV_IMPORT_CONFLICT_MODE_KEY
-import com.enoch02.database.export_and_import.csv.CsvImportConflictMode
+import com.enoch02.database.export_and_import.BackupImportConflictMode
 
 class WorkManagerBackRestoreRepository(private val workManager: WorkManager) :
     BackupRestoreRepository {
@@ -38,7 +38,7 @@ class WorkManagerBackRestoreRepository(private val workManager: WorkManager) :
 
     override fun restoreBackup(
         backupUri: Uri,
-        conflictMode: CsvImportConflictMode,
+        conflictMode: BackupImportConflictMode,
         format: BackupFormat
     ) {
         val data = Data.Builder()
