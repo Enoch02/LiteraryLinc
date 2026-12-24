@@ -6,11 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
-import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Analytics
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -44,6 +40,8 @@ import com.enoch02.stats.stats.StatsScreen
 
 @Composable
 fun LiteraryLincApp(navController: NavController) {
+    RequestNotificationPermission()
+
     val tabNavController = rememberNavController()
     val currentBackStackEntry by tabNavController.currentBackStackEntryAsState()
     val currentDestination = currentBackStackEntry?.destination
@@ -54,22 +52,8 @@ fun LiteraryLincApp(navController: NavController) {
 
     Scaffold(
         bottomBar = {
-            val screens = TopLevelDestination.entries
-            val icons = listOf(
-                Icons.AutoMirrored.Rounded.ListAlt,
-                Icons.AutoMirrored.Rounded.InsertDriveFile,
-                Icons.Rounded.Analytics,
-                Icons.Rounded.MoreHoriz
-            )
-            val labels = listOf(
-                stringResource(LLString.bookList),
-                stringResource(LLString.reader),
-                stringResource(LLString.statistics),
-                stringResource(LLString.more)
-            )
-
             NavigationBar {
-                screens.forEachIndexed { index, screen ->
+                TopLevelDestination.entries.forEach { screen ->
                     NavigationBarItem(
                         selected = screen == currentScreen,
                         onClick = {
@@ -86,11 +70,11 @@ fun LiteraryLincApp(navController: NavController) {
                             }
                         },
                         icon = {
-                            Icon(imageVector = icons[index], contentDescription = null)
+                            Icon(imageVector = screen.icon, contentDescription = null)
                         },
                         label = {
                             Text(
-                                text = labels[index],
+                                text = stringResource(screen.label),
                                 maxLines = 1,
                                 softWrap = true,
                                 overflow = TextOverflow.Ellipsis
@@ -114,8 +98,6 @@ fun LiteraryLincApp(navController: NavController) {
             }
         },
         content = { paddingValues ->
-            RequestNotificationPermission()
-
             NavHost(
                 navController = tabNavController,
                 startDestination = TopLevelDestination.Reader,
