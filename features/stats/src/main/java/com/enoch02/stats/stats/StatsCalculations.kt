@@ -47,13 +47,17 @@ internal fun isTimestampInYear(timestamp: Long?, year: Int): Boolean {
 }
 
 internal fun completedBooksByYear(books: List<Book>): Map<Int, Int> {
-    return books
+    val currentYear = currentYearUtc()
+    val counts = books
         .asSequence()
         .filter { it.status == Book.Companion.BookStatus.COMPLETED.strName }
         .mapNotNull { book -> book.dateCompleted?.let { timestamp -> currentYearUtc(timestamp) } }
+        .filter { year -> year in (currentYear - 4)..currentYear }
         .groupingBy { it }
         .eachCount()
-        .toSortedMap(compareByDescending { it })
+
+    return (currentYear downTo currentYear - 4)
+        .associateWith { year -> counts[year] ?: 0 }
 }
 
 private fun completedDurationMillis(book: Book): Long? {
