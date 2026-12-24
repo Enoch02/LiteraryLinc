@@ -21,6 +21,8 @@ class CSVRestoreObjectTest {
         assertEquals(1, restoreObjects.size)
         assertEquals(null, restoreObjects.first().volumesRead)
         assertEquals(null, restoreObjects.first().totalVolumes)
+        assertEquals(null, restoreObjects.first().chaptersRead)
+        assertEquals(null, restoreObjects.first().totalChapters)
     }
 
     @Test
@@ -36,6 +38,21 @@ class CSVRestoreObjectTest {
         assertEquals(1, restoreObjects.size)
         assertEquals(3, restoreObjects.first().volumesRead)
         assertEquals(12, restoreObjects.first().totalVolumes)
+    }
+
+    @Test
+    fun newBackupRestoresChapterValues() {
+        val csvData = "Title,Chapters Read,Total Chapters\nNew Backup,7,24\n"
+        val restoreObjects = CsvToBeanBuilder<CSVRestoreObject>(StringReader(csvData))
+            .withType(CSVRestoreObject::class.java)
+            .withFieldAsNull(CSVReaderNullFieldIndicator.BOTH)
+            .withIgnoreLeadingWhiteSpace(true)
+            .build()
+            .parse()
+
+        assertEquals(1, restoreObjects.size)
+        assertEquals(7, restoreObjects.first().chaptersRead)
+        assertEquals(24, restoreObjects.first().totalChapters)
     }
 
     @Test
@@ -83,5 +100,7 @@ class CSVRestoreObjectTest {
         assertEquals(null, restoreObjects.first().pageCount)
         assertEquals(null, restoreObjects.first().timesReread)
         assertEquals(null, restoreObjects.first().personalRating)
+        assertEquals(null, restoreObjects.first().chaptersRead)
+        assertEquals(null, restoreObjects.first().totalChapters)
     }
 }
