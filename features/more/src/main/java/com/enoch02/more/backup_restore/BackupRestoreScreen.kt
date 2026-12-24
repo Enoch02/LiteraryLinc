@@ -2,6 +2,7 @@ package com.enoch02.more.backup_restore
 
 import android.app.Activity.RESULT_OK
 import android.content.Intent
+import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -86,10 +87,12 @@ fun BackupRestoreScreen(
     val createCsvFileIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
         addCategory(Intent.CATEGORY_OPENABLE)
         type = "text/csv"
+        automaticBackupDirectory?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, it.toUri()) }
     }
     val createZipFileIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
         addCategory(Intent.CATEGORY_OPENABLE)
         type = "application/zip"
+        automaticBackupDirectory?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, it.toUri()) }
     }
     val csvBackupLauncher =
         rememberLauncherForActivityResult(
