@@ -1,7 +1,8 @@
 package com.enoch02.stats.stats
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -10,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -22,8 +21,11 @@ import androidx.compose.material.icons.automirrored.rounded.ReadMore
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.StarRate
 import androidx.compose.material.icons.rounded.Timelapse
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -31,6 +33,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.enoch02.resources.LLString
 import com.enoch02.stats.components.EditReadingGoalDialog
-import com.enoch02.stats.components.QuickStatCard
 import com.enoch02.stats.components.StatsTopAppBar
 
 @Composable
@@ -86,6 +88,7 @@ fun StatsScreen(
     val readingGoalAchievedMessage = stringResource(LLString.readingGoalAchieved)
     val setGoalActionLabel = stringResource(LLString.setGoalActionLabel)
     var goalDialogMode by remember { mutableStateOf<GoalDialogMode?>(null) }
+    var showMoreStats by remember { mutableStateOf(false) }
     val goalDialogTitle = stringResource(
         if (goalDialogMode == GoalDialogMode.NEW) {
             LLString.setNewReadingGoal
@@ -141,24 +144,26 @@ fun StatsScreen(
 
                     Spacer(Modifier.height(4.dp))
 
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = stringResource(LLString.roughEstimate),
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    }
-
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         modifier = Modifier
                             .padding(bottom = 4.dp)
                     ) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                text = stringResource(LLString.statsHighlights),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp)
+                            )
+                        }
+
                         if (viewModel.completedBooksByYear.isNotEmpty()) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
-                                Column(modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(8.dp)) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(8.dp)
+                                ) {
                                     Text(
                                         text = stringResource(LLString.completionHistory),
                                         style = MaterialTheme.typography.titleMedium
@@ -193,40 +198,24 @@ fun StatsScreen(
                             }
                         }
 
-                        item {
-                            QuickStatCard(
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            StatsRow(
                                 title = stringResource(LLString.totalBooksRead),
                                 value = viewModel.totalCount.withCommas(),
                                 icon = Icons.AutoMirrored.Rounded.MenuBook
                             )
                         }
 
-                        item {
-                            QuickStatCard(
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            StatsRow(
                                 title = stringResource(LLString.pagesRead),
                                 value = viewModel.pagesReadCount.withCommas(),
                                 icon = Icons.AutoMirrored.Rounded.MenuBook
                             )
                         }
 
-                        item {
-                            QuickStatCard(
-                                title = stringResource(LLString.totalHours),
-                                value = viewModel.totalHoursRead.withCommas(),
-                                icon = Icons.Rounded.AccessTime
-                            )
-                        }
-
-                        item {
-                            QuickStatCard(
-                                title = stringResource(LLString.fastestBookCompleted),
-                                value = viewModel.fastestCompletedBook,
-                                icon = Icons.Rounded.Timelapse
-                            )
-                        }
-
-                        item {
-                            QuickStatCard(
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            StatsRow(
                                 title = stringResource(LLString.reading),
                                 value = stringResource(
                                     LLString.currentlyReading,
@@ -236,28 +225,61 @@ fun StatsScreen(
                             )
                         }
 
-                        item {
-                            QuickStatCard(
-                                title = stringResource(LLString.longestStreak),
-                                value = formattedLongestStreakMessage,
-                                icon = Icons.Rounded.CalendarMonth
-                            )
-                        }
-
-                        item {
-                            QuickStatCard(
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            StatsRow(
                                 title = stringResource(LLString.completedThisYear),
                                 value = viewModel.booksReadThisYear.withCommas(),
                                 icon = Icons.Rounded.Check
                             )
                         }
 
-                        item {
-                            QuickStatCard(
-                                title = stringResource(LLString.avgRating),
-                                value = viewModel.averageRating.toString(),
-                                icon = Icons.Rounded.StarRate
-                            )
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            TextButton(onClick = { showMoreStats = !showMoreStats }) {
+                                Icon(
+                                    imageVector = if (showMoreStats) {
+                                        Icons.Rounded.ExpandLess
+                                    } else {
+                                        Icons.Rounded.ExpandMore
+                                    },
+                                    contentDescription = null
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (showMoreStats) LLString.fewerStats else LLString.moreStats
+                                    )
+                                )
+                            }
+                        }
+
+                        if (showMoreStats) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                StatsRow(
+                                    title = stringResource(LLString.totalHours),
+                                    value = viewModel.totalHoursRead.withCommas(),
+                                    icon = Icons.Rounded.AccessTime
+                                )
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                StatsRow(
+                                    title = stringResource(LLString.fastestBookCompleted),
+                                    value = viewModel.fastestCompletedBook,
+                                    icon = Icons.Rounded.Timelapse
+                                )
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                StatsRow(
+                                    title = stringResource(LLString.longestStreak),
+                                    value = formattedLongestStreakMessage,
+                                    icon = Icons.Rounded.CalendarMonth
+                                )
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                StatsRow(
+                                    title = stringResource(LLString.avgRating),
+                                    value = viewModel.averageRating.toString(),
+                                    icon = Icons.Rounded.StarRate
+                                )
+                            }
                         }
                     }
                 }
@@ -275,6 +297,29 @@ fun StatsScreen(
             viewModel.updateReadingGoalData(goal, progress)
         }
     )
+}
+
+@Composable
+private fun StatsRow(
+    title: String,
+    value: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.titleSmall)
+    }
 }
 
 private enum class GoalDialogMode {

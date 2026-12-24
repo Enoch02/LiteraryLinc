@@ -226,7 +226,9 @@
     <string name="completed_this_year">Completed this Year</string>
     <string name="completion_history">Books Completed by Year</string>
     <string name="completion_year_count">%1$d books</string>
-    <string name="rough_estimate">*Rough Estimate</string>
+    <string name="stats_highlights">Highlights</string>
+    <string name="more_stats">More stats</string>
+    <string name="fewer_stats">Fewer stats</string>
     <string name="edit_reading_goal_desc">Edit Reading Goal</string>
     <string name="save">Save</string>
     <string name="reading_goal">Reading Goal</string>

@@ -213,7 +213,9 @@ object LLString {
     val completedThisYear = R.string.completed_this_year
     val completionHistory = R.string.completion_history
     val completionYearCount = R.string.completion_year_count
-    val roughEstimate = R.string.rough_estimate
+    val statsHighlights = R.string.stats_highlights
+    val moreStats = R.string.more_stats
+    val fewerStats = R.string.fewer_stats
     val avgRating = R.string.average_rating
     val editReadingGoalDesc = R.string.edit_reading_goal_desc
     val save = R.string.save
