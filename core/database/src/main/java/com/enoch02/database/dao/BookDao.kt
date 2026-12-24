@@ -34,6 +34,20 @@ interface BookDao {
     @Query(value = "SELECT * FROM books WHERE id = :id")
     suspend fun getBookById(id: Int): Book
 
+    @Query(value = "SELECT coverImageName FROM books WHERE id = :id")
+    suspend fun getBookCoverName(id: Int): String?
+
+    @Query(
+        value = "SELECT coverImageName FROM books WHERE id IN (:ids) AND coverImageName IS NOT NULL"
+    )
+    suspend fun getBookCoverNames(ids: List<Int>): List<String>
+
+    @Query(value = "SELECT coverImageName FROM books WHERE coverImageName IS NOT NULL")
+    suspend fun getCoverImageNames(): List<String>
+
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM books WHERE coverImageName = :name LIMIT 1)")
+    suspend fun isCoverReferenced(name: String): Boolean
+
     @Query(value = "SELECT * FROM books WHERE id = :id")
     fun getBookByIdFlow(id: Int): Flow<Book?>
 
@@ -66,4 +80,9 @@ interface BookDao {
 
     @Query(value = "SELECT * FROM books WHERE documentMd5 = :documentMd5")
     suspend fun getBookByMd5(documentMd5: String): Book?
+
+    @Query(
+        value = "SELECT coverImageName FROM books WHERE documentMd5 = :md5 AND coverImageName IS NOT NULL"
+    )
+    suspend fun getBookCoverNamesByDocumentMd5(md5: String): List<String>
 }
