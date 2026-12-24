@@ -7,8 +7,12 @@ import com.enoch02.booklist.components.BookViewMode
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.SeriesGrouping
 import com.enoch02.database.model.Sorting
 import com.enoch02.database.model.StatusFilter
+import com.enoch02.database.model.groupSeriesItems
+import com.enoch02.database.model.toSeriesMetadata
+import com.enoch02.database.model.toSeriesProgressItem
 import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.resources.extensions.uniqueAdd
 import com.enoch02.resources.extensions.uniqueAddAll
@@ -53,12 +57,34 @@ class BookListViewModel @Inject constructor(
         initialValue = null
     )
 
+    val groupBySeries: StateFlow<Boolean> = settingsRepository.getPreference(
+        SettingsRepository.BooleanPreferenceType.BOOKLIST_GROUP_BY_SERIES
+    ).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = false
+    )
+
     fun getBooks(filter: Int, sorting: Sorting, status: StatusFilter): Flow<List<Book>> {
         val filteredBooks = filterBooks(filter)
         val sortedBooks = sortBooks(sorting = sorting, filteredBooks = filteredBooks)
         val final = filterStatus(status = status, sortedBooks = sortedBooks)
 
         return final
+    }
+
+    fun getBookGroups(
+        filter: Int,
+        sorting: Sorting,
+        status: StatusFilter
+    ): Flow<SeriesGrouping<Book>> {
+        return getBooks(filter, sorting, status).map { books ->
+            groupSeriesItems(
+                items = books,
+                metadata = { it.toSeriesMetadata() },
+                progress = { it.toSeriesProgressItem() }
+            )
+        }
     }
 
     private fun filterBooks(filter: Int): Flow<List<Book>> {
@@ -127,6 +153,15 @@ class BookListViewModel @Inject constructor(
 
     fun updateViewMode(mode: BookViewMode) {
         _viewMode.value = mode
+    }
+
+    fun updateGroupBySeries(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            settingsRepository.switchPreference(
+                SettingsRepository.BooleanPreferenceType.BOOKLIST_GROUP_BY_SERIES,
+                enabled
+            )
+        }
     }
 
     fun changeBookStatusFilter(newValue: StatusFilter) {

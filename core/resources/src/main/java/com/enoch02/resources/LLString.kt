@@ -36,6 +36,8 @@ object LLString {
     val series = R.string.series
     val seriesName = R.string.series_name
     val seriesVolume = R.string.series_volume
+    val groupBySeries = R.string.group_by_series
+    val toggleGroupBySeriesDesc = R.string.toggle_group_by_series_desc
     val yes = R.string.yes
     val no = R.string.no
     val deleteEntryWarning = R.string.delete_entry_warning
