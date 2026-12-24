@@ -94,6 +94,21 @@ internal fun completedBooksByYear(books: List<Book>): Map<Int, Int> {
         .associateWith { year -> counts[year] ?: 0 }
 }
 
+internal fun completedBooksByMonth(books: List<Book>, year: Int): Map<Int, Int> {
+    val counts = books.asSequence()
+        .filter { it.status == Book.Companion.BookStatus.COMPLETED.strName }
+        .mapNotNull { book ->
+            book.dateCompleted?.let { timestamp ->
+                Calendar.getInstance(UTC_TIME_ZONE).apply { timeInMillis = timestamp }
+            }
+        }
+        .filter { it.get(Calendar.YEAR) == year }
+        .groupingBy { it.get(Calendar.MONTH) + 1 }
+        .eachCount()
+
+    return (1..12).associateWith { month -> counts[month] ?: 0 }
+}
+
 private fun completedDurationMillis(book: Book): Long? {
     val start = book.dateStarted ?: return null
     val end = book.dateCompleted ?: return null

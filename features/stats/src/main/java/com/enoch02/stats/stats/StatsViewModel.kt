@@ -36,7 +36,12 @@ class StatsViewModel @Inject constructor(
     var booksReadThisYear by mutableIntStateOf(0)
     var averageRating by mutableIntStateOf(0)
     var completedBooksByYear by mutableStateOf<Map<Int, Int>>(emptyMap())
+    var completionYear by mutableIntStateOf(currentYearUtc())
+        private set
+    var completedBooksByMonth by mutableStateOf(completedBooksByMonth(emptyList(), completionYear))
+        private set
     var libraryBreakdowns by mutableStateOf(LibraryBreakdowns())
+    private var booksSnapshot: List<Book> = emptyList()
 
     var currentReadingStreak = readingProgressManager.getReadingStreak()
     var longestReadingStreak = readingProgressManager.getLongestReadingStreak()
@@ -52,6 +57,7 @@ class StatsViewModel @Inject constructor(
             combine(booksFlow, documentsFlow) { books, documents -> books to documents }
                 .collect { (books, documents) ->
                     totalCount = books.size
+                    booksSnapshot = books
                     pagesReadCount = books.sumOf { it.pagesRead }
                     currentlyReadingCount =
                         books.filter { it.status == Book.Companion.BookStatus.READING.strName }.size
@@ -60,6 +66,7 @@ class StatsViewModel @Inject constructor(
                     booksReadThisYear = computeBooksReadThisYear(books)
                     averageRating = computeAverageRating(books)
                     completedBooksByYear = completedBooksByYear(books)
+                    completedBooksByMonth = completedBooksByMonth(books, completionYear)
                     libraryBreakdowns = calculateLibraryBreakdowns(books, documents)
                 }
         }
@@ -89,6 +96,12 @@ class StatsViewModel @Inject constructor(
 
     private fun isThisYear(timestamp: Long?): Boolean {
         return isTimestampInYear(timestamp, currentYearUtc())
+    }
+
+    fun selectCompletionYear(year: Int) {
+        if (year !in completedBooksByYear.keys) return
+        completionYear = year
+        completedBooksByMonth = completedBooksByMonth(booksSnapshot, year)
     }
 
     fun updateReadingStreak() {

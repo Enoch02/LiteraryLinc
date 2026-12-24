@@ -222,6 +222,7 @@ object LLString {
     val linkedFormats = R.string.linked_formats
     val breakdownCount = R.string.breakdown_count
     val noBreakdownData = R.string.no_breakdown_data
+    val monthlyActivity = R.string.monthly_activity
     val avgRating = R.string.average_rating
     val editReadingGoalDesc = R.string.edit_reading_goal_desc
     val save = R.string.save

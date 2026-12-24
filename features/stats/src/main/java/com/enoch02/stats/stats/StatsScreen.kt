@@ -1,6 +1,7 @@
 package com.enoch02.stats.stats
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,8 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.StarRate
 import androidx.compose.material.icons.rounded.Timelapse
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +53,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.enoch02.resources.LLString
 import com.enoch02.stats.components.EditReadingGoalDialog
 import com.enoch02.stats.components.StatsTopAppBar
+import java.text.DateFormatSymbols
 
 @Composable
 fun StatsScreen(
@@ -253,6 +257,14 @@ fun StatsScreen(
 
                         if (showMoreStats) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
+                                MonthlyActivitySection(
+                                    year = viewModel.completionYear,
+                                    availableYears = viewModel.completedBooksByYear.keys.toList(),
+                                    counts = viewModel.completedBooksByMonth,
+                                    onYearSelected = viewModel::selectCompletionYear
+                                )
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
                                 Text(
                                     text = stringResource(LLString.libraryBreakdowns),
                                     style = MaterialTheme.typography.titleMedium,
@@ -322,6 +334,73 @@ fun StatsScreen(
             viewModel.updateReadingGoalData(goal, progress)
         }
     )
+}
+
+@Composable
+private fun MonthlyActivitySection(
+    year: Int,
+    availableYears: List<Int>,
+    counts: Map<Int, Int>,
+    onYearSelected: (Int) -> Unit
+) {
+    var yearMenuExpanded by remember { mutableStateOf(false) }
+    val monthNames = DateFormatSymbols.getInstance().shortMonths
+    val maxCount = counts.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(LLString.monthlyActivity),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            Box {
+                TextButton(onClick = { yearMenuExpanded = true }) {
+                    Text(year.toString())
+                }
+                DropdownMenu(
+                    expanded = yearMenuExpanded,
+                    onDismissRequest = { yearMenuExpanded = false }
+                ) {
+                    availableYears.forEach { availableYear ->
+                        DropdownMenuItem(
+                            text = { Text(availableYear.toString()) },
+                            onClick = {
+                                onYearSelected(availableYear)
+                                yearMenuExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        counts.forEach { (month, count) ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = monthNames.getOrNull(month - 1).orEmpty(),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                LinearProgressIndicator(
+                    progress = { count.toFloat() / maxCount },
+                    modifier = Modifier.weight(2f)
+                )
+                Text(stringResource(LLString.completionYearCount, count))
+            }
+        }
+    }
 }
 
 @Composable
