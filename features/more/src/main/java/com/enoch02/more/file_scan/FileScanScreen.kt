@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,11 +44,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
+import androidx.work.WorkInfo
 import com.enoch02.more.settings.components.DialogSettingItem
 import com.enoch02.more.settings.components.SwitchSettingItem
 import com.enoch02.resources.LLString
+import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.settings.SettingsRepository
 
 @Composable
@@ -62,6 +67,21 @@ fun FileScanScreen(navController: NavController, viewModel: FileScanViewModel = 
     val coverScanInfo by viewModel.coverScanWorkInfo.collectAsState()
     val isScanningFiles = viewModel.isScanningFiles(fileScanInfo)
     val isScanningCovers = viewModel.isScanningCovers(coverScanInfo)
+    val scanStatus = when {
+        fileScanInfo?.state == WorkInfo.State.RUNNING -> ScanStatus(
+            label = stringResource(LLString.scanningDocuments),
+            progress = fileScanInfo.progressPercent()
+        )
+        coverScanInfo?.state == WorkInfo.State.RUNNING -> ScanStatus(
+            label = stringResource(LLString.loadingCovers),
+            progress = coverScanInfo.progressPercent()
+        )
+        isScanningFiles || isScanningCovers -> ScanStatus(
+            label = stringResource(LLString.scanning),
+            progress = null
+        )
+        else -> null
+    }
 
     val directoryPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -109,8 +129,7 @@ fun FileScanScreen(navController: NavController, viewModel: FileScanViewModel = 
         },
         content = { paddingValues ->
             ScreenContent(
-                isScanningFiles = isScanningFiles,
-                isScanningCovers = isScanningCovers,
+                scanStatus = scanStatus,
                 autoStartScans = autoStartScans,
                 selectedFrequency = selectedFrequency,
                 totalDocuments = totalDocuments,
@@ -151,10 +170,14 @@ fun FileScanScreen(navController: NavController, viewModel: FileScanViewModel = 
     )
 }
 
+private data class ScanStatus(
+    val label: String,
+    val progress: Int?
+)
+
 @Composable
 private fun ScreenContent(
-    isScanningFiles: Boolean,
-    isScanningCovers: Boolean,
+    scanStatus: ScanStatus?,
     autoStartScans: Boolean,
     selectedFrequency: Int,
     totalDocuments: Int,
@@ -175,8 +198,10 @@ private fun ScreenContent(
 
     Column(
         content = {
-            AnimatedVisibility(visible = isScanningFiles || isScanningCovers) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            AnimatedVisibility(visible = scanStatus != null) {
+                scanStatus?.let { status ->
+                    ScanProgress(label = status.label, progress = status.progress)
+                }
             }
 
             LazyColumn(
@@ -380,13 +405,46 @@ private fun ScreenContent(
     }
 }
 
+@Composable
+private fun ScanProgress(label: String, progress: Int?) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = label)
+            if (progress != null) {
+                Text(text = stringResource(LLString.progressPercent, progress))
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        if (progress != null) {
+            LinearProgressIndicator(
+                progress = { progress / 100f },
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+private fun WorkInfo?.progressPercent(): Int? {
+    if (this == null || state != WorkInfo.State.RUNNING) return null
+    if (!progress.keyValueMap.containsKey(PROGRESS_KEY)) return null
+    return progress.getInt(PROGRESS_KEY, 0)
+}
+
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun FileScanContentPreview() {
     Scaffold { paddingValues ->
         ScreenContent(
-            isScanningFiles = false,
-            isScanningCovers = false,
+            scanStatus = ScanStatus(label = "Scanning documents", progress = 40),
             autoStartScans = true,
             selectedFrequency = 24,
             totalDocuments = 12,

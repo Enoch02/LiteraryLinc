@@ -88,6 +88,8 @@ object LLString {
     val fileScan = R.string.file_scan
     val autoStartScans = R.string.autostart_scans
     val scanning = R.string.scanning
+    val scanningDocuments = R.string.scanning_documents
+    val loadingCovers = R.string.loading_covers
     val startScan = R.string.start_scan
     val reloadCoversLabel = R.string.reload_covers
     val reloadCoversDesc = R.string.reload_covers_desc

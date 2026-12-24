@@ -97,6 +97,8 @@
     <string name="file_scan">File scan</string>
     <string name="autostart_scans">Autostart Scans</string>
     <string name="scanning">Scanning</string>
+    <string name="scanning_documents">Scanning documents</string>
+    <string name="loading_covers">Loading covers</string>
     <string name="start_scan">Start Scan</string>
     <string name="reload_covers">Reload covers</string>
     <string name="reload_covers_desc">Try to load covers for documents with missing covers</string>

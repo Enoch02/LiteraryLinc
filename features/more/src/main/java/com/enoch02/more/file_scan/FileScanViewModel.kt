@@ -143,6 +143,7 @@ class FileScanViewModel @Inject constructor(
                 .show()
         } else {
             documentScanRepository.scanFiles()
+            collectWorks()
         }
     }
 
@@ -163,6 +164,7 @@ class FileScanViewModel @Inject constructor(
                 .show()
         } else {
             documentScanRepository.rescanCovers()
+            collectWorks()
         }
     }
 
