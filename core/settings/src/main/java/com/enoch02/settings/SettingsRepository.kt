@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -73,6 +74,7 @@ class SettingsRepository(private val context: Context) {
         val showDocViewerBars = booleanPreferencesKey("show_doc_viewer_bars")
         val booklistGroupBySeriesKey = booleanPreferencesKey("booklist_group_by_series")
         val readerGroupBySeriesKey = booleanPreferencesKey("reader_group_by_series")
+        val automaticBackupEnabledKey = booleanPreferencesKey("automatic_backup_enabled")
 
         val currentReaderFilterKey = intPreferencesKey("current_reader_filter")
         val currentBooklistStatusFilterKey = intPreferencesKey("current_booklist_status_filter")
@@ -81,9 +83,11 @@ class SettingsRepository(private val context: Context) {
         val longestReadingStreak = intPreferencesKey("longest_reading_streak")
         val bookReadingTarget = intPreferencesKey("book_reading_target")
         val bookReadingProgress = intPreferencesKey("book_reading_progress")
+        val automaticBackupFrequency = intPreferencesKey("automatic_backup_frequency")
 
         val lastBookOpenedTimestamp = longPreferencesKey("last_book_opened_timestamp")
         val lastStreakUpdateTimestamp = longPreferencesKey("last_streak_update_timestamp")
+        val automaticBackupDirectory = stringPreferencesKey("automatic_backup_directory")
     }
 
     // Map enum to preference keys
@@ -96,6 +100,7 @@ class SettingsRepository(private val context: Context) {
             BooleanPreferenceType.SHOW_DOC_VIEWER_BARS -> Keys.showDocViewerBars
             BooleanPreferenceType.BOOKLIST_GROUP_BY_SERIES -> Keys.booklistGroupBySeriesKey
             BooleanPreferenceType.READER_GROUP_BY_SERIES -> Keys.readerGroupBySeriesKey
+            BooleanPreferenceType.AUTOMATIC_BACKUP_ENABLED -> Keys.automaticBackupEnabledKey
         }
     }
 
@@ -108,8 +113,16 @@ class SettingsRepository(private val context: Context) {
             IntPreferenceType.LONGEST_READING_STREAK -> Keys.longestReadingStreak
             IntPreferenceType.BOOK_READING_TARGET -> Keys.bookReadingTarget
             IntPreferenceType.BOOK_READING_PROGRESS -> Keys.bookReadingProgress
+            IntPreferenceType.AUTOMATIC_BACKUP_FREQUENCY -> Keys.automaticBackupFrequency
         }
     }
+
+    suspend fun setAutomaticBackupDirectory(uri: String) {
+        context.dataStore.edit { preferences -> preferences[Keys.automaticBackupDirectory] = uri }
+    }
+
+    fun getAutomaticBackupDirectory(): Flow<String?> =
+        context.dataStore.data.map { preferences -> preferences[Keys.automaticBackupDirectory] }
 
     private fun getKeyForPreference(preference: LongPreferenceType): Preferences.Key<Long> {
         return when (preference) {
@@ -125,7 +138,8 @@ class SettingsRepository(private val context: Context) {
         AUTO_SCAN_FILES,
         SHOW_DOC_VIEWER_BARS,
         BOOKLIST_GROUP_BY_SERIES,
-        READER_GROUP_BY_SERIES
+        READER_GROUP_BY_SERIES,
+        AUTOMATIC_BACKUP_ENABLED
     }
 
     enum class IntPreferenceType {
@@ -135,7 +149,8 @@ class SettingsRepository(private val context: Context) {
         CURRENT_READING_STREAK,
         LONGEST_READING_STREAK,
         BOOK_READING_TARGET,
-        BOOK_READING_PROGRESS
+        BOOK_READING_PROGRESS,
+        AUTOMATIC_BACKUP_FREQUENCY
     }
 
     enum class LongPreferenceType {

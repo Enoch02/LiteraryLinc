@@ -96,6 +96,11 @@ object LLString {
     val coverImagePickerLabel = R.string.cover_image_picker_label
 
     val backupRestore = R.string.backup_and_restore
+    val automaticBackup = R.string.automatic_backup
+    val automaticBackupDesc = R.string.automatic_backup_desc
+    val backupFrequency = R.string.backup_frequency
+    val selectBackupDirectory = R.string.select_backup_directory
+    val noBackupDirectory = R.string.no_backup_directory
     val about = R.string.about_label
     val version = R.string.version_label
     val checkForUpdatesLabel = R.string.check_for_updates_label
@@ -158,6 +163,7 @@ object LLString {
     val daily = R.string.daily
     val every2Days = R.string.every_two_days
     val weekly = R.string.weekly
+    val monthly = R.string.monthly
     val every12Hours = R.string.every_twelve_hours
     val excelFriendlyExport = R.string.excel_friendly_export
     val excelFriendlyExportDesc = R.string.excel_friendly_export_desc

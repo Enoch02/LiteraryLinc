@@ -23,6 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -36,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.documentfile.provider.DocumentFile
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.work.WorkInfo
@@ -43,6 +46,7 @@ import com.enoch02.database.export_and_import.BackupImportConflictMode
 import com.enoch02.database.util.formatEpochAsString
 import com.enoch02.resources.LLString
 import com.enoch02.resources.workers.PROGRESS_KEY
+import com.enoch02.resources.workers.backup_restore.BackupFrequency
 
 @Composable
 fun BackupRestoreScreen(
@@ -50,6 +54,9 @@ fun BackupRestoreScreen(
     viewModel: BackupRestoreViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val automaticBackupEnabled by viewModel.automaticBackupEnabled.collectAsState(initial = false)
+    val automaticBackupFrequency by viewModel.automaticBackupFrequency.collectAsState(initial = BackupFrequency.DAILY.ordinal)
+    val automaticBackupDirectory by viewModel.automaticBackupDirectory.collectAsState(initial = null)
     var conflictMode by remember { mutableStateOf(BackupImportConflictMode.SKIP) }
     val backupWorkInfo by viewModel.backupWorkInfo.collectAsState(initial = null)
     val restoreWorkInfo by viewModel.restoreWorkInfo.collectAsState(initial = null)
@@ -126,6 +133,24 @@ fun BackupRestoreScreen(
             }
         }
     )
+    val directoryPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }.onSuccess {
+            viewModel.setAutomaticBackupDirectory(uri)
+        }.onFailure {
+            Toast.makeText(context, "Could not access selected folder", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val selectedDirectoryName = automaticBackupDirectory?.let { uriString ->
+        DocumentFile.fromTreeUri(context, uriString.toUri())?.name
+    }
 
     Scaffold(
         topBar = {
@@ -168,36 +193,57 @@ fun BackupRestoreScreen(
 
                     item {
                         ListItem(
-                            content = { Text(text = "Duplicate handling") },
+                            content = { Text(stringResource(LLString.automaticBackup)) },
                             supportingContent = {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(
-                                        selected = conflictMode == BackupImportConflictMode.SKIP,
-                                        onClick = {
-                                            conflictMode =
-                                                BackupImportConflictMode.SKIP
-                                        },
-                                        label = { Text("Skip") }
+                                Column {
+                                    Text(stringResource(LLString.automaticBackupDesc))
+                                    Text(
+                                        selectedDirectoryName
+                                            ?: stringResource(LLString.noBackupDirectory)
                                     )
+                                }
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = automaticBackupEnabled,
+                                    enabled = automaticBackupDirectory != null,
+                                    onCheckedChange = viewModel::setAutomaticBackupEnabled
+                                )
+                            }
+                        )
+                    }
+
+                    item {
+                        ListItem(
+                            content = { Text(stringResource(LLString.selectBackupDirectory)) },
+                            supportingContent = {
+                                Text(
+                                    selectedDirectoryName
+                                        ?: stringResource(LLString.noBackupDirectory)
+                                )
+                            },
+                            modifier = Modifier.clickable { directoryPicker.launch(null) }
+                        )
+                    }
+
+                    item {
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Text(text = stringResource(LLString.backupFrequency))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BackupFrequency.entries.forEachIndexed { index, frequency ->
+                                    val label = when (frequency) {
+                                        BackupFrequency.DAILY -> stringResource(LLString.daily)
+                                        BackupFrequency.WEEKLY -> stringResource(LLString.weekly)
+                                        BackupFrequency.MONTHLY -> stringResource(LLString.monthly)
+                                    }
                                     FilterChip(
-                                        selected = conflictMode == BackupImportConflictMode.MERGE,
-                                        onClick = {
-                                            conflictMode =
-                                                BackupImportConflictMode.MERGE
-                                        },
-                                        label = { Text("Merge") }
-                                    )
-                                    FilterChip(
-                                        selected = conflictMode == BackupImportConflictMode.OVERWRITE,
-                                        onClick = {
-                                            conflictMode =
-                                                BackupImportConflictMode.OVERWRITE
-                                        },
-                                        label = { Text("Overwrite") }
+                                        selected = automaticBackupFrequency == index,
+                                        onClick = { viewModel.setAutomaticBackupFrequency(index) },
+                                        label = { Text(label) }
                                     )
                                 }
                             }
-                        )
+                        }
                     }
 
                     item {
@@ -274,29 +320,63 @@ fun BackupRestoreScreen(
                     }
 
                     item {
-                        ListItem(
-                            content = { Text(text = stringResource(LLString.restoreCSV)) },
-                            supportingContent = {
-                                Text(
-                                    text = stringResource(
-                                        LLString.restoreCSVDesc
-                                    )
-                                )
-                            },
-                            modifier = Modifier.clickable {
-                                openFileLauncher.launch("*/*")
-                            }
-                        )
+                        Column {
+                            ListItem(
+                                content = { Text(text = "Duplicate handling") },
+                                supportingContent = {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(
+                                            selected = conflictMode == BackupImportConflictMode.SKIP,
+                                            onClick = {
+                                                conflictMode =
+                                                    BackupImportConflictMode.SKIP
+                                            },
+                                            label = { Text("Skip") }
+                                        )
+                                        FilterChip(
+                                            selected = conflictMode == BackupImportConflictMode.MERGE,
+                                            onClick = {
+                                                conflictMode =
+                                                    BackupImportConflictMode.MERGE
+                                            },
+                                            label = { Text("Merge") }
+                                        )
+                                        FilterChip(
+                                            selected = conflictMode == BackupImportConflictMode.OVERWRITE,
+                                            onClick = {
+                                                conflictMode =
+                                                    BackupImportConflictMode.OVERWRITE
+                                            },
+                                            label = { Text("Overwrite") }
+                                        )
+                                    }
+                                }
+                            )
 
-                        ListItem(
-                            content = { Text(text = stringResource(LLString.restoreZipJson)) },
-                            supportingContent = {
-                                Text(text = stringResource(LLString.restoreZipJsonDesc))
-                            },
-                            modifier = Modifier.clickable {
-                                openZipFileLauncher.launch("application/zip")
-                            }
-                        )
+                            ListItem(
+                                content = { Text(text = stringResource(LLString.restoreCSV)) },
+                                supportingContent = {
+                                    Text(
+                                        text = stringResource(
+                                            LLString.restoreCSVDesc
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.clickable {
+                                    openFileLauncher.launch("*/*")
+                                }
+                            )
+
+                            ListItem(
+                                content = { Text(text = stringResource(LLString.restoreZipJson)) },
+                                supportingContent = {
+                                    Text(text = stringResource(LLString.restoreZipJsonDesc))
+                                },
+                                modifier = Modifier.clickable {
+                                    openZipFileLauncher.launch("application/zip")
+                                }
+                            )
+                        }
                     }
                 },
                 modifier = Modifier.padding(it)
