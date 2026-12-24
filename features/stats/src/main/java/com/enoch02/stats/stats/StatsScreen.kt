@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.StarRate
-import androidx.compose.material.icons.rounded.Timelapse
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -294,20 +293,6 @@ fun StatsScreen(
                                     title = stringResource(LLString.readingSessionDuration),
                                     value = formatReadingDuration(viewModel.totalReadingDurationMillis),
                                     icon = Icons.Rounded.AccessTime
-                                )
-                            }
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                StatsRow(
-                                    title = stringResource(LLString.totalHours),
-                                    value = viewModel.totalHoursRead.withCommas(),
-                                    icon = Icons.Rounded.AccessTime
-                                )
-                            }
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                StatsRow(
-                                    title = stringResource(LLString.fastestBookCompleted),
-                                    value = viewModel.fastestCompletedBook,
-                                    icon = Icons.Rounded.Timelapse
                                 )
                             }
                             item(span = { GridItemSpan(maxLineSpan) }) {

@@ -34,8 +34,6 @@ class StatsViewModel @Inject constructor(
     var totalCount by mutableIntStateOf(0)
     var pagesReadCount by mutableIntStateOf(0)
     var currentlyReadingCount by mutableIntStateOf(0)
-    var totalHoursRead by mutableIntStateOf(0)
-    var fastestCompletedBook by mutableStateOf("")
     var booksReadThisYear by mutableIntStateOf(0)
     var averageRating by mutableIntStateOf(0)
     var completedBooksByYear by mutableStateOf<Map<Int, Int>>(emptyMap())
@@ -70,8 +68,6 @@ class StatsViewModel @Inject constructor(
                     pagesReadCount = books.sumOf { it.pagesRead }
                     currentlyReadingCount =
                         books.filter { it.status == Book.Companion.BookStatus.READING.strName }.size
-                    computeTotalHoursRead(books)
-                    computeFastestCompletedBook(books)
                     booksReadThisYear = computeBooksReadThisYear(books)
                     averageRating = computeAverageRating(books)
                     completedBooksByYear = completedBooksByYear(books)
@@ -79,14 +75,6 @@ class StatsViewModel @Inject constructor(
                     libraryBreakdowns = calculateLibraryBreakdowns(books, documents)
                 }
         }
-    }
-
-    private fun computeTotalHoursRead(books: List<Book>) {
-        totalHoursRead = calculateTotalHoursRead(books)
-    }
-
-    private fun computeFastestCompletedBook(books: List<Book>) {
-        fastestCompletedBook = findFastestCompletedBookTitle(books)
     }
 
     private fun computeBooksReadThisYear(books: List<Book>): Int {

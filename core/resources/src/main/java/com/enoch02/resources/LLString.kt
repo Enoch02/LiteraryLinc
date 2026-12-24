@@ -207,8 +207,6 @@ object LLString {
 
     val totalBooksRead = R.string.total_books_read
     val pagesRead = R.string.pages_read
-    val totalHours = R.string.total_hours
-    val fastestBookCompleted = R.string.fastest_book_completed
     val currentlyReading = R.string.currently_reading
     val completedThisYear = R.string.completed_this_year
     val completionHistory = R.string.completion_history
