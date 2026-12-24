@@ -5,11 +5,15 @@ import android.net.Uri
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.enoch02.database.export_and_import.csv.CSVManager
+import com.enoch02.resources.createProgressNotification
+import com.enoch02.resources.createProgressNotificationChannel
 import com.enoch02.resources.makeStatusNotification
 import com.enoch02.resources.workers.BACKUP_FILE_URI_KEY
 import com.enoch02.resources.workers.BACKUP_NOTIFICATION_ID
 import com.enoch02.resources.workers.EXCEL_FRIENDLY_KEY
+import com.enoch02.resources.workers.PROGRESS_KEY
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +31,13 @@ class BackupWorker @AssistedInject constructor(
         val backupUri = inputData.getString(BACKUP_FILE_URI_KEY)
         val friendly = inputData.getBoolean(EXCEL_FRIENDLY_KEY, false)
 
-        makeStatusNotification("Creating Backup", applicationContext, BACKUP_NOTIFICATION_ID)
+        createProgressNotificationChannel(applicationContext)
+        createProgressNotification(
+            context = applicationContext,
+            title = "Creating Backup",
+            progress = null,
+            id = BACKUP_NOTIFICATION_ID
+        )
 
         return withContext(Dispatchers.IO) {
             require(!backupUri.isNullOrBlank()) {
@@ -36,13 +46,23 @@ class BackupWorker @AssistedInject constructor(
                 errorMessage
             }
 
+            val onProgress: suspend (Int) -> Unit = { progress ->
+                setProgress(workDataOf(PROGRESS_KEY to progress))
+                createProgressNotification(
+                    context = applicationContext,
+                    title = "Creating Backup",
+                    progress = progress,
+                    id = BACKUP_NOTIFICATION_ID
+                )
+            }
+
             try {
                 val uri = backupUri.toUri()
 
                 if (friendly) {
-                    csvManager.excelFriendlyExport(uri)
+                    csvManager.excelFriendlyExport(uri, onProgress)
                 } else {
-                    csvManager.export(uri)
+                    csvManager.export(uri, onProgress)
                 }
 
                 withContext(Dispatchers.Main) {
@@ -56,6 +76,14 @@ class BackupWorker @AssistedInject constructor(
                 Result.success()
             } catch (e: Exception) {
                 Log.e(TAG, "doWork: $e")
+
+                withContext(Dispatchers.Main) {
+                    makeStatusNotification(
+                        "Backup Failed",
+                        applicationContext,
+                        BACKUP_NOTIFICATION_ID
+                    )
+                }
 
                 Result.failure()
             }

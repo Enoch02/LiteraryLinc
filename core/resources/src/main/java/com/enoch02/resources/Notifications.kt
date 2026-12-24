@@ -60,12 +60,40 @@ fun createIndeterminateProgressNotification(
     message: String = "Please wait...",
     id: Int
 ) {
+    createProgressNotification(
+        context = context,
+        title = title,
+        message = message,
+        progress = null,
+        id = id
+    )
+}
+
+fun createProgressNotification(
+    context: Context,
+    title: String,
+    progress: Int?,
+    id: Int,
+    message: String? = null
+) {
+    val clampedProgress = progress?.coerceIn(0, 100)
     val builder = NotificationCompat.Builder(context, PROGRESS_CHANNEL_ID)
         .setContentTitle(title)
-        .setContentText(message)
+        .setContentText(
+            message ?: if (clampedProgress != null) {
+                "Progress: $clampedProgress%"
+            } else {
+                "Please wait..."
+            }
+        )
         .setSmallIcon(R.drawable.app_icon_svg)
-        .setProgress(0, 0, true)
         .setOngoing(true)
+
+    if (clampedProgress != null) {
+        builder.setProgress(100, clampedProgress, false)
+    } else {
+        builder.setProgress(0, 0, true)
+    }
 
     if (ActivityCompat.checkSelfPermission(
             context,

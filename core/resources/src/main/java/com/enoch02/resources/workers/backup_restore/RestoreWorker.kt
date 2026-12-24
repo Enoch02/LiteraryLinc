@@ -7,13 +7,16 @@ import androidx.core.net.toUri
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.enoch02.database.export_and_import.csv.CSVManager
 import com.enoch02.resources.createIndeterminateProgressNotification
+import com.enoch02.resources.createProgressNotification
 import com.enoch02.resources.createProgressNotificationChannel
 import com.enoch02.resources.makeStatusNotification
 import com.enoch02.database.export_and_import.csv.CsvImportConflictMode
 import com.enoch02.resources.workers.BACKUP_FILE_URI_KEY
 import com.enoch02.resources.workers.CSV_IMPORT_CONFLICT_MODE_KEY
+import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.resources.workers.RESTORE_NOTIFICATION_ID
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -22,7 +25,6 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = "RestoreWorker"
 
-//TODO: add progress to restore?
 @HiltWorker
 class RestoreWorker @AssistedInject constructor(
     @Assisted ctx: Context,
@@ -54,7 +56,16 @@ class RestoreWorker @AssistedInject constructor(
                 Log.d(TAG, "doWork: Opening backup file for import")
                 val importResult = csvManager.import(
                     uri = backupUri.toUri(),
-                    conflictMode = conflictMode
+                    conflictMode = conflictMode,
+                    onProgress = { progress ->
+                        setProgress(workDataOf(PROGRESS_KEY to progress))
+                        createProgressNotification(
+                            context = applicationContext,
+                            title = "Restoring Backup",
+                            progress = progress,
+                            id = RESTORE_NOTIFICATION_ID
+                        )
+                    }
                 )
 
                 importResult
