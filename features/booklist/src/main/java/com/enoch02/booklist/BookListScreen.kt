@@ -19,8 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -187,12 +187,7 @@ private fun ScreenContent(
                 onDelete = onDeleteSelected
             )
 
-            BookListStatusFilterRow(
-                selectedFilter = statusFilter,
-                onFilterSelected = onFilterSelected
-            )
-
-            SecondaryScrollableTabRow(
+            PrimaryScrollableTabRow(
                 selectedTabIndex = pagerState.currentPage,
                 tabs = {
                     tabLabels.forEachIndexed { index, type ->
@@ -212,6 +207,11 @@ private fun ScreenContent(
                         )
                     }
                 }
+            )
+
+            BookListStatusFilterRow(
+                selectedFilter = statusFilter,
+                onFilterSelected = onFilterSelected
             )
 
             HorizontalPager(
