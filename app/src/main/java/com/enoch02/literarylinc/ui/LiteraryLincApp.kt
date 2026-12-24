@@ -37,7 +37,6 @@ import com.enoch02.booklist.BookListScreen
 import com.enoch02.literarylinc.RequestNotificationPermission
 import com.enoch02.literarylinc.navigation.Screen
 import com.enoch02.literarylinc.navigation.TopLevelDestination
-import com.enoch02.literarylinc.ui.components.MoreTopAppBar
 import com.enoch02.more.MoreScreen
 import com.enoch02.more.navigation.MoreScreenDestination
 import com.enoch02.reader.ReaderListScreen
@@ -55,19 +54,6 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
     val snackbarHostState = remember { SnackbarHostState() }
 
     Scaffold(
-        topBar = {
-            when (currentScreen) {
-                TopLevelDestination.BookList -> {}
-
-                TopLevelDestination.Reader -> {}
-
-                TopLevelDestination.Stats -> {}
-
-                TopLevelDestination.More -> {
-                    MoreTopAppBar()
-                }
-            }
-        },
         bottomBar = {
             val screens = TopLevelDestination.entries
             val icons = listOf(
@@ -175,7 +161,9 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                     composable<TopLevelDestination.More> {
                         MoreScreen(
                             navController = navController,
-                            modifier = Modifier.padding(paddingValues)
+                            modifier = Modifier.padding(
+                                bottom = paddingValues.calculateBottomPadding()
+                            )
                         )
                     }
                 }
