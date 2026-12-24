@@ -65,6 +65,16 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun addReadingSessionDuration(durationMillis: Long) {
+        if (durationMillis <= 0L) return
+
+        context.dataStore.edit { settings ->
+            val currentDuration = settings[Keys.totalReadingSessionDuration] ?: 0L
+            settings[Keys.totalReadingSessionDuration] =
+                (currentDuration + durationMillis).coerceAtLeast(currentDuration)
+        }
+    }
+
     // Private keys to restrict access
     private object Keys {
         val darkModeKey = booleanPreferencesKey("dark_mode")
@@ -87,6 +97,7 @@ class SettingsRepository(private val context: Context) {
 
         val lastBookOpenedTimestamp = longPreferencesKey("last_book_opened_timestamp")
         val lastStreakUpdateTimestamp = longPreferencesKey("last_streak_update_timestamp")
+        val totalReadingSessionDuration = longPreferencesKey("total_reading_session_duration")
         val automaticBackupDirectory = stringPreferencesKey("automatic_backup_directory")
     }
 
@@ -128,6 +139,7 @@ class SettingsRepository(private val context: Context) {
         return when (preference) {
             LongPreferenceType.LAST_BOOK_OPENED_TIMESTAMP -> Keys.lastBookOpenedTimestamp
             LongPreferenceType.LAST_STREAK_UPDATE_TIMESTAMP -> Keys.lastStreakUpdateTimestamp
+            LongPreferenceType.TOTAL_READING_SESSION_DURATION -> Keys.totalReadingSessionDuration
         }
     }
 
@@ -155,6 +167,7 @@ class SettingsRepository(private val context: Context) {
 
     enum class LongPreferenceType {
         LAST_BOOK_OPENED_TIMESTAMP,
-        LAST_STREAK_UPDATE_TIMESTAMP
+        LAST_STREAK_UPDATE_TIMESTAMP,
+        TOTAL_READING_SESSION_DURATION
     }
 }
