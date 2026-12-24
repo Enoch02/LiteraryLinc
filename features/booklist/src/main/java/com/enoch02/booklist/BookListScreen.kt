@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +48,7 @@ import com.enoch02.booklist.components.BookListView
 import com.enoch02.booklist.components.BookViewMode
 import com.enoch02.booklist.components.BooklistBottomSheet
 import com.enoch02.booklist.components.GroupedBookListView
+import com.enoch02.booklist.components.SeriesSuggestionDialog
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.SeriesGrouping
 import com.enoch02.database.model.Sorting
@@ -70,8 +72,11 @@ fun BookListScreen(
     val listViewMode by viewModel.viewMode.collectAsStateWithLifecycle()
     val groupBySeries by viewModel.groupBySeries.collectAsStateWithLifecycle()
     val statusFilter by viewModel.statusFilter.collectAsStateWithLifecycle()
+    val tabLabels = Book.Companion.BookType.entries.map { it.strName }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabLabels.size })
     var showBookListSortOptions by rememberSaveable { mutableStateOf(false) }
     var isSearching by rememberSaveable { mutableStateOf(false) }
+    var showSeriesSuggestions by rememberSaveable { mutableStateOf(false) }
 
     val onBookClick: (Int) -> Unit = { id ->
         val selectedBooks = viewModel.selectedBooks
@@ -95,6 +100,7 @@ fun BookListScreen(
                     groupBySeries = groupBySeries,
                     onChangeBookListMode = viewModel::updateViewMode,
                     onToggleGroupBySeries = { viewModel.updateGroupBySeries(!groupBySeries) },
+                    onShowSeriesSuggestions = { showSeriesSuggestions = true },
                     onShowSortOption = { showBookListSortOptions = true },
                     onSearch = { isSearching = true }
                 )
@@ -119,6 +125,8 @@ fun BookListScreen(
                     sorting = sorting,
                     listViewMode = listViewMode,
                     groupBySeries = groupBySeries,
+                    tabLabels = tabLabels,
+                    pagerState = pagerState,
                     selectedBooks = viewModel.selectedBooks,
                     covers = covers,
                     isSearching = isSearching,
@@ -151,6 +159,25 @@ fun BookListScreen(
             viewModel.updateSorting(picked)
         }
     )
+
+    val currentStatusFilter = statusFilter
+    if (showSeriesSuggestions && currentStatusFilter != null) {
+        val suggestionsFlow = remember(pagerState.currentPage, currentStatusFilter) {
+            viewModel.getGroupingSuggestions(pagerState.currentPage, currentStatusFilter)
+        }
+        val suggestions by suggestionsFlow.collectAsState(initial = emptyList())
+        val candidatesFlow = remember(pagerState.currentPage, currentStatusFilter) {
+            viewModel.getUngroupedBooks(pagerState.currentPage, currentStatusFilter)
+        }
+        val candidates by candidatesFlow.collectAsState(initial = emptyList())
+
+        SeriesSuggestionDialog(
+            suggestions = suggestions,
+            candidates = candidates,
+            onApply = viewModel::applySeriesAssignments,
+            onDismiss = { showSeriesSuggestions = false }
+        )
+    }
 }
 
 @Composable
@@ -159,6 +186,8 @@ private fun ScreenContent(
     sorting: Sorting,
     listViewMode: BookViewMode,
     groupBySeries: Boolean,
+    tabLabels: List<String>,
+    pagerState: PagerState,
     selectedBooks: List<Int>,
     covers: Map<String, String?>,
     isSearching: Boolean,
@@ -180,8 +209,6 @@ private fun ScreenContent(
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
-    val tabLabels = Book.Companion.BookType.entries.map { it.strName }
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabLabels.size })
 
     LaunchedEffect(pagerState.currentPage, statusFilter) {
         onClearSelection()
@@ -327,6 +354,9 @@ private fun BookListStatusFilterRow(
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun BookListContentPreview() {
+    val tabLabels = Book.Companion.BookType.entries.map { it.strName }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabLabels.size })
+
     Scaffold { paddingValues ->
         ScreenContent(
             modifier = Modifier.padding(paddingValues),
@@ -334,6 +364,8 @@ private fun BookListContentPreview() {
             sorting = Sorting.ALPHABETICAL,
             listViewMode = BookViewMode.LIST_VIEW,
             groupBySeries = false,
+            tabLabels = tabLabels,
+            pagerState = pagerState,
             selectedBooks = emptyList(),
             covers = emptyMap(),
             isSearching = false,
