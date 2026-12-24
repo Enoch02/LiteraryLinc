@@ -229,6 +229,12 @@
     <string name="stats_highlights">Highlights</string>
     <string name="more_stats">More stats</string>
     <string name="fewer_stats">Fewer stats</string>
+    <string name="library_breakdowns">Library breakdowns</string>
+    <string name="books_by_type">Books by type</string>
+    <string name="books_by_genre">Books by genre</string>
+    <string name="linked_formats">Linked document formats</string>
+    <string name="breakdown_count">%1$d</string>
+    <string name="no_breakdown_data">No data available</string>
     <string name="edit_reading_goal_desc">Edit Reading Goal</string>
     <string name="save">Save</string>
     <string name="reading_goal">Reading Goal</string>

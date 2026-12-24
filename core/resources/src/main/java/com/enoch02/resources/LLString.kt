@@ -216,6 +216,12 @@ object LLString {
     val statsHighlights = R.string.stats_highlights
     val moreStats = R.string.more_stats
     val fewerStats = R.string.fewer_stats
+    val libraryBreakdowns = R.string.library_breakdowns
+    val booksByType = R.string.books_by_type
+    val booksByGenre = R.string.books_by_genre
+    val linkedFormats = R.string.linked_formats
+    val breakdownCount = R.string.breakdown_count
+    val noBreakdownData = R.string.no_breakdown_data
     val avgRating = R.string.average_rating
     val editReadingGoalDesc = R.string.edit_reading_goal_desc
     val save = R.string.save

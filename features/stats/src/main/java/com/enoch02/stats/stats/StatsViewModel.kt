@@ -7,10 +7,12 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.enoch02.database.dao.BookDao
+import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
 import com.enoch02.settings.ReadingProgressManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -21,9 +23,11 @@ import kotlin.math.roundToInt
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     bookDao: BookDao,
+    documentDao: DocumentDao,
     private val readingProgressManager: ReadingProgressManager
 ) : ViewModel() {
     private val booksFlow = bookDao.getBooks()
+    private val documentsFlow = documentDao.getDocuments()
     var totalCount by mutableIntStateOf(0)
     var pagesReadCount by mutableIntStateOf(0)
     var currentlyReadingCount by mutableIntStateOf(0)
@@ -32,6 +36,7 @@ class StatsViewModel @Inject constructor(
     var booksReadThisYear by mutableIntStateOf(0)
     var averageRating by mutableIntStateOf(0)
     var completedBooksByYear by mutableStateOf<Map<Int, Int>>(emptyMap())
+    var libraryBreakdowns by mutableStateOf(LibraryBreakdowns())
 
     var currentReadingStreak = readingProgressManager.getReadingStreak()
     var longestReadingStreak = readingProgressManager.getLongestReadingStreak()
@@ -44,17 +49,19 @@ class StatsViewModel @Inject constructor(
 
     private fun collectOtherStats() {
         viewModelScope.launch(Dispatchers.IO) {
-            booksFlow.collect { books ->
-                totalCount = books.size
-                pagesReadCount = books.sumOf { it.pagesRead }
-                currentlyReadingCount =
-                    books.filter { it.status == Book.Companion.BookStatus.READING.strName }.size
-                computeTotalHoursRead(books)
-                computeFastestCompletedBook(books)
-                booksReadThisYear = computeBooksReadThisYear(books)
-                averageRating = computeAverageRating(books)
-                completedBooksByYear = completedBooksByYear(books)
-            }
+            combine(booksFlow, documentsFlow) { books, documents -> books to documents }
+                .collect { (books, documents) ->
+                    totalCount = books.size
+                    pagesReadCount = books.sumOf { it.pagesRead }
+                    currentlyReadingCount =
+                        books.filter { it.status == Book.Companion.BookStatus.READING.strName }.size
+                    computeTotalHoursRead(books)
+                    computeFastestCompletedBook(books)
+                    booksReadThisYear = computeBooksReadThisYear(books)
+                    averageRating = computeAverageRating(books)
+                    completedBooksByYear = completedBooksByYear(books)
+                    libraryBreakdowns = calculateLibraryBreakdowns(books, documents)
+                }
         }
     }
 

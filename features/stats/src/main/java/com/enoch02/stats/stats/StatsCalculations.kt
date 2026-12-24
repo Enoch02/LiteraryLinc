@@ -1,11 +1,45 @@
 package com.enoch02.stats.stats
 
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.LLDocument
 import java.util.Calendar
+import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 private val UTC_TIME_ZONE: TimeZone = TimeZone.getTimeZone("UTC")
+
+data class LibraryBreakdowns(
+    val bookTypes: Map<String, Int> = emptyMap(),
+    val genres: Map<String, Int> = emptyMap(),
+    val fileFormats: Map<String, Int> = emptyMap()
+)
+
+internal fun calculateLibraryBreakdowns(
+    books: List<Book>,
+    documents: List<LLDocument>
+): LibraryBreakdowns {
+    val linkedFormats = documents.associate { it.id to it.type.trim().uppercase(Locale.ROOT)
+    }
+    return LibraryBreakdowns(
+        bookTypes = books.rankedCounts { it.type.trim().ifBlank { "Unknown" } },
+        genres = books.mapNotNull { book -> book.genre.trim().takeIf { it.isNotEmpty() } }
+            .groupingBy { it }
+            .eachCount()
+            .ranked(),
+        fileFormats = books.mapNotNull { book ->
+            book.documentMd5?.let(linkedFormats::get)?.takeIf { it.isNotEmpty() }
+        }.groupingBy { it }.eachCount().ranked()
+    )
+}
+
+private fun List<Book>.rankedCounts(category: (Book) -> String): Map<String, Int> =
+    groupingBy(category).eachCount().ranked()
+
+private fun Map<String, Int>.ranked(): Map<String, Int> =
+    entries
+        .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+        .associate { it.key to it.value }
 
 internal fun calculateTotalHoursRead(books: List<Book>): Int {
     return books.sumOf { book ->

@@ -253,6 +253,31 @@ fun StatsScreen(
 
                         if (showMoreStats) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
+                                Text(
+                                    text = stringResource(LLString.libraryBreakdowns),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.padding(start = 8.dp, top = 12.dp)
+                                )
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                BreakdownSection(
+                                    title = stringResource(LLString.booksByType),
+                                    counts = viewModel.libraryBreakdowns.bookTypes
+                                )
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                BreakdownSection(
+                                    title = stringResource(LLString.booksByGenre),
+                                    counts = viewModel.libraryBreakdowns.genres
+                                )
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                BreakdownSection(
+                                    title = stringResource(LLString.linkedFormats),
+                                    counts = viewModel.libraryBreakdowns.fileFormats
+                                )
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
                                 StatsRow(
                                     title = stringResource(LLString.totalHours),
                                     value = viewModel.totalHoursRead.withCommas(),
@@ -319,6 +344,41 @@ private fun StatsRow(
         )
         Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Text(value, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@Composable
+private fun BreakdownSection(title: String, counts: Map<String, Int>) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        if (counts.isEmpty()) {
+            Text(
+                text = stringResource(LLString.noBreakdownData),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            return@Column
+        }
+
+        val maxCount = counts.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+        counts.forEach { (label, count) ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                LinearProgressIndicator(
+                    progress = { count.toFloat() / maxCount },
+                    modifier = Modifier.weight(1f)
+                )
+                Text(stringResource(LLString.breakdownCount, count))
+            }
+        }
     }
 }
 
