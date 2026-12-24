@@ -35,7 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -60,7 +60,6 @@ import com.enoch02.more.MoreScreen
 import com.enoch02.more.navigation.MoreScreenDestination
 import com.enoch02.reader.ReaderListScreen
 import com.enoch02.resources.LLString
-import com.enoch02.stats.components.StatsTopAppBar
 import com.enoch02.stats.stats.StatsScreen
 import kotlinx.coroutines.launch
 
@@ -87,10 +86,6 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
     var currentReaderListSorting by rememberSaveable { mutableStateOf(ReaderSorting.LAST_READ) }
     var showReaderListSortOptions by rememberSaveable { mutableStateOf(false) }
     var isSearchingInReaderList by rememberSaveable { mutableStateOf(false) }
-
-    // stats
-    val readingGoal by viewModel.readingGoal.collectAsState(0)
-    val readingProgress by viewModel.readingProgress.collectAsState(0)
 
     val enableDrawerGestures = currentScreen == TopLevelDestination.BookList
 
@@ -154,15 +149,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                             )
                         }
 
-                        TopLevelDestination.Stats -> {
-                            StatsTopAppBar(
-                                readingGoal = readingGoal,
-                                readingProgress = readingProgress,
-                                onSaveProgressData = { goal, progress ->
-                                    viewModel.updateReadingGoalData(goal, progress)
-                                }
-                            )
-                        }
+                        TopLevelDestination.Stats -> {}
 
                         TopLevelDestination.More -> {
                             MoreTopAppBar()
@@ -255,6 +242,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                                     null -> {
                                         CircularProgressIndicator()
                                     }
+
                                     else -> {
                                         BookListScreen(
                                             modifier = Modifier.padding(paddingValues),
@@ -306,11 +294,10 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
 
                             composable<TopLevelDestination.Stats> {
                                 StatsScreen(
-                                    modifier = Modifier.padding(paddingValues),
-                                    snackbarHostState = snackbarHostState,
-                                    onSaveProgressData = { goal, progress ->
-                                        viewModel.updateReadingGoalData(goal, progress)
-                                    }
+                                    modifier = Modifier.padding(
+                                        bottom = paddingValues.calculateBottomPadding()
+                                    ),
+                                    snackbarHostState = snackbarHostState
                                 )
                             }
 

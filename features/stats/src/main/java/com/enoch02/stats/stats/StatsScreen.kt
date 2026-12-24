@@ -3,10 +3,14 @@ package com.enoch02.stats.stats
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.Icons
@@ -19,6 +23,7 @@ import androidx.compose.material.icons.rounded.StarRate
 import androidx.compose.material.icons.rounded.Timelapse
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -35,17 +40,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.enoch02.resources.LLString
 import com.enoch02.stats.components.EditReadingGoalDialog
 import com.enoch02.stats.components.QuickStatCard
+import com.enoch02.stats.components.StatsTopAppBar
 
 @Composable
 fun StatsScreen(
     modifier: Modifier,
     viewModel: StatsViewModel = hiltViewModel(),
-    snackbarHostState: SnackbarHostState,
-    onSaveProgressData: (goal: Int, progress: Int) -> Unit
+    snackbarHostState: SnackbarHostState
 ) {
     val currentStreak by viewModel.currentReadingStreak.collectAsState(0)
     val longestStreak by viewModel.longestReadingStreak.collectAsState(0)
@@ -66,7 +71,14 @@ fun StatsScreen(
     val readingProgress by viewModel.readingProgress.collectAsState(0)
     val readingGoalAchievedMessage = stringResource(LLString.readingGoalAchieved)
     val setGoalActionLabel = stringResource(LLString.setGoalActionLabel)
-    var showGoalEditDialog by remember { mutableStateOf(false) }
+    var goalDialogMode by remember { mutableStateOf<GoalDialogMode?>(null) }
+    val goalDialogTitle = stringResource(
+        if (goalDialogMode == GoalDialogMode.NEW) {
+            LLString.setNewReadingGoal
+        } else {
+            LLString.modifyReadingGoal
+        }
+    )
 
     LaunchedEffect(Unit) {
         viewModel.updateReadingStreak()
@@ -83,18 +95,26 @@ fun StatsScreen(
             when (result) {
                 SnackbarResult.Dismissed -> {}
                 SnackbarResult.ActionPerformed -> {
-                    showGoalEditDialog = true
+                    goalDialogMode = GoalDialogMode.NEW
                 }
             }
 
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(8.dp),
-        content = {
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            StatsTopAppBar(onEditGoal = { goalDialogMode = GoalDialogMode.MODIFY })
+        },
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+        content = { paddingValues ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(8.dp),
+                content = {
             StreakView(streakMessage = formattedStreakMessage)
 
             Spacer(Modifier.height(4.dp))
@@ -187,19 +207,26 @@ fun StatsScreen(
                     )
                 }
             }
+                }
+            )
         }
     )
 
     EditReadingGoalDialog(
-        title = stringResource(LLString.setNewReadingGoal),
-        visible = showGoalEditDialog,
+        title = goalDialogTitle,
+        visible = goalDialogMode != null,
         goal = readingGoal,
-        progress = 0,
-        onDismiss = { showGoalEditDialog = false },
+        progress = if (goalDialogMode == GoalDialogMode.NEW) 0 else readingProgress,
+        onDismiss = { goalDialogMode = null },
         onSave = { goal, progress ->
-            onSaveProgressData(goal, progress)
+            viewModel.updateReadingGoalData(goal, progress)
         }
     )
+}
+
+private enum class GoalDialogMode {
+    MODIFY,
+    NEW
 }
 
 @Composable

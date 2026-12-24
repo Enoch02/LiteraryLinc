@@ -11,7 +11,7 @@ import com.enoch02.database.model.Book
 import com.enoch02.settings.ReadingProgressManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -56,10 +56,6 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun getStreak(): Flow<Int> {
-        return readingProgressManager.getReadingStreak()
-    }
-
     private fun computeTotalHoursRead(books: List<Book>) {
         totalHoursRead = calculateTotalHoursRead(books)
     }
@@ -89,6 +85,17 @@ class StatsViewModel @Inject constructor(
     fun updateReadingStreak() {
         viewModelScope.launch(Dispatchers.IO) {
             readingProgressManager.updateReadingStreak(isBookOpen = false)
+        }
+    }
+
+    fun updateReadingGoalData(newGoal: Int, newProgress: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            readingProgressManager.setReadingGoal(newGoal)
+
+            // only update if there is a change
+            if (readingProgress.first() != newProgress) {
+                readingProgressManager.updateReadingGoalProgress(newProgress)
+            }
         }
     }
 }
