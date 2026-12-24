@@ -5,9 +5,9 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import com.enoch02.coverfile.BookCoverRepository
-import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.export_and_import.csv.CSVManager
+import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.resources.workers.backup_restore.BackupWorker
 import com.enoch02.resources.workers.backup_restore.RestoreWorker
 import com.enoch02.resources.workers.file_scan.DocumentMaintenanceWorker
@@ -16,9 +16,9 @@ import com.enoch02.resources.workers.file_scan.PeriodicFileScanWorker
 import javax.inject.Provider
 
 class WorkerFactory(
-    private val bookDao: Provider<BookDao>,
     private val documentDao: Provider<DocumentDao>,
     private val bookCoverRepository: Provider<BookCoverRepository>,
+    private val libraryDeletionRepository: Provider<LibraryDeletionRepository>,
     private val csvManager: Provider<CSVManager>
 ) : WorkerFactory() {
     override fun createWorker(
@@ -37,7 +37,7 @@ class WorkerFactory(
                     workerParameters,
                     bookCoverRepository.get(),
                     documentDao.get(),
-                    bookDao.get(),
+                    libraryDeletionRepository.get(),
                 )
             }
 

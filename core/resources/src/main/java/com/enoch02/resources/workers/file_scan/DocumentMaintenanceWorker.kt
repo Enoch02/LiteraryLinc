@@ -8,13 +8,12 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.enoch02.coverfile.BookCoverRepository
-import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
-import com.enoch02.database.model.Book
 import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.existsAsFile
 import com.enoch02.resources.createProgressNotification
 import com.enoch02.resources.createProgressNotificationChannel
+import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.resources.workers.COVER_SCAN_NOTIFICATION_ID
 import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.resources.workers.file_scan.util.generateThumbnail
@@ -30,7 +29,7 @@ class DocumentMaintenanceWorker @AssistedInject constructor(
     @Assisted parameters: WorkerParameters,
     private val bookCoverRepository: BookCoverRepository,
     private val documentDao: DocumentDao,
-    private val bookDao: BookDao
+    private val libraryDeletionRepository: LibraryDeletionRepository
 ) : CoroutineWorker(ctx, parameters) {
     override suspend fun doWork(): Result {
         createProgressNotificationChannel(applicationContext)
@@ -120,10 +119,10 @@ class DocumentMaintenanceWorker @AssistedInject constructor(
                 documentDao.getDocumentsNonFlow(),
                 applicationContext
             )
-            removeMissingBooklistEntriesCovers(
-                bookDao.getBooksNonFlow(),
-                documentDao.getDocumentsNonFlow()
-            )
+            libraryDeletionRepository.deleteUnusedCovers()
+                .onFailure { e ->
+                    Log.e(TAG, "doWork: could not remove unused covers: ${e.message}")
+                }
         } finally {
             notificationManager.cancel(COVER_SCAN_NOTIFICATION_ID)
         }
@@ -137,29 +136,8 @@ class DocumentMaintenanceWorker @AssistedInject constructor(
     ) {
         for (document in documents) {
             if (!document.existsAsFile(applicationContext)) {
-                bookCoverRepository.deleteCover(document.cover)
-                    .onSuccess {
-                        documentDao.deleteDocument(document.contentUri.toString())
-                    }
-                    .onFailure { e ->
-                        Log.e(TAG, "removeMissingEntriesAndDocumentCovers: ${e.message}")
-                    }
+                libraryDeletionRepository.deleteDocument(document)
             }
-        }
-    }
-
-    private suspend fun removeMissingBooklistEntriesCovers(
-        books: List<Book>,
-        documents: List<LLDocument>
-    ) {
-        val coverFiles = bookCoverRepository.getCoverFolderSnapshot().keys
-        val documentCovers = documents.map { it.cover }
-        val bookCovers = books.map { it.coverImageName.toString() }
-        val missing = coverFiles
-            .filterNot { bookCovers.contains(it) || documentCovers.contains(it) }
-
-        missing.forEach {
-            bookCoverRepository.deleteCover(it)
         }
     }
 }

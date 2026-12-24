@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.model.Book
+import com.enoch02.resources.library.LibraryDeletionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -14,7 +15,8 @@ import javax.inject.Inject
 @HiltViewModel
 class ModifyBookViewModel @Inject constructor(
     private val bookDao: BookDao,
-    private val bookCoverRepository: BookCoverRepository
+    private val bookCoverRepository: BookCoverRepository,
+    private val libraryDeletionRepository: LibraryDeletionRepository
 ) : ViewModel() {
     private val covers = bookCoverRepository.latestCoverPath
 
@@ -134,6 +136,9 @@ class ModifyBookViewModel @Inject constructor(
             )
 
             bookDao.updateBook(book)
+            if (!coverImageName.isNullOrBlank() && coverImageName != book.coverImageName) {
+                libraryDeletionRepository.deleteCoverIfUnused(coverImageName)
+            }
         } catch (e: Exception) {
             return Result.failure(e)
         }

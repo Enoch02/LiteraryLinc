@@ -20,6 +20,7 @@ import com.enoch02.database.model.toSeriesMetadata
 import com.enoch02.database.model.toSeriesProgressItem
 import com.enoch02.database.util.currentDateEpochMillis
 import com.enoch02.resources.extensions.naturalCompare
+import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +53,8 @@ class ReaderListViewModel @Inject constructor(
     private val documentDao: DocumentDao,
     private val bookDao: BookDao,
     private val settingsRepository: SettingsRepository,
-    bookCoverRepository: BookCoverRepository
+    bookCoverRepository: BookCoverRepository,
+    private val libraryDeletionRepository: LibraryDeletionRepository
 ) :
     ViewModel() {
     val covers = bookCoverRepository.latestCoverPath
@@ -357,9 +359,7 @@ class ReaderListViewModel @Inject constructor(
      * */
     fun removeBookListEntry(documentId: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            if (bookDao.doesBookExistByMd5(documentId)) {
-                bookDao.deleteBookWith(documentId)
-            }
+            libraryDeletionRepository.deleteBookByDocumentMd5(documentId)
         }
     }
 
@@ -371,7 +371,7 @@ class ReaderListViewModel @Inject constructor(
 
     suspend fun deleteDocument(document: LLDocument): Result<Unit> {
         if (document.deleteDocument(applicationContext)) {
-            documentDao.deleteDocument(document.contentUri.toString())
+            libraryDeletionRepository.deleteDocument(document)
             return Result.success(Unit)
         } else {
             return Result.failure(Exception("Document may have been moved or deleted"))
@@ -379,7 +379,7 @@ class ReaderListViewModel @Inject constructor(
     }
 
     suspend fun deleteDocumentEntry(document: LLDocument) {
-        documentDao.deleteDocument(document.contentUri.toString())
+        libraryDeletionRepository.deleteDocument(document)
     }
 
     fun isDocumentSelected(id: String): Boolean = id in _selectedDocuments.value
