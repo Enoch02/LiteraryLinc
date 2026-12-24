@@ -15,6 +15,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -121,6 +123,37 @@ class BookCoverRepository(private val context: Context) {
         _latestCoverPath.value = snapshot
         return snapshot
     }
+
+    fun writeCoverTo(name: String, output: OutputStream): Boolean {
+        val file = File(coverFolder, name)
+        if (!file.isFile || file.canonicalFile.parentFile != coverFolder.canonicalFile) return false
+        file.inputStream().use { it.copyTo(output) }
+        return true
+    }
+
+    suspend fun restoreCover(name: String, input: InputStream): String =
+        withContext(Dispatchers.IO) {
+            require(name.isNotBlank() && File(name).name == name) { "Invalid cover name" }
+            ensureCoverFolderExists()
+            val destination = File(coverFolder, name)
+            val temporary = File.createTempFile("restore-cover-", ".tmp", coverFolder)
+
+            try {
+                input.use { source ->
+                    temporary.outputStream().use { output -> source.copyTo(output) }
+                }
+                if (destination.exists() && !destination.delete()) {
+                    throw IOException("Could not replace cover $name")
+                }
+                if (!temporary.renameTo(destination)) {
+                    throw IOException("Could not save cover $name")
+                }
+                updateCoverSnapshot(destination)
+                destination.name
+            } finally {
+                temporary.delete()
+            }
+        }
 
     suspend fun getUnusedCovers(
         referencedNames: Collection<String?>,
