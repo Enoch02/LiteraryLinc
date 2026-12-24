@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -44,7 +43,7 @@ import com.enoch02.resources.LLString
 import com.enoch02.stats.stats.StatsScreen
 
 @Composable
-fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hiltViewModel()) {
+fun LiteraryLincApp(navController: NavController) {
     val tabNavController = rememberNavController()
     val currentBackStackEntry by tabNavController.currentBackStackEntryAsState()
     val currentDestination = currentBackStackEntry?.destination
