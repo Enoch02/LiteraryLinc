@@ -39,6 +39,36 @@ class CSVRestoreObjectTest {
     }
 
     @Test
+    fun oldBackupDefaultsSeriesFields() {
+        val csvData = "Title,Author\nOld Backup,Author Name\n"
+        val restoreObjects = CsvToBeanBuilder<CSVRestoreObject>(StringReader(csvData))
+            .withType(CSVRestoreObject::class.java)
+            .withFieldAsNull(CSVReaderNullFieldIndicator.BOTH)
+            .withIgnoreLeadingWhiteSpace(true)
+            .build()
+            .parse()
+
+        assertEquals(1, restoreObjects.size)
+        assertEquals("", restoreObjects.first().seriesName)
+        assertEquals(null, restoreObjects.first().seriesVolume)
+    }
+
+    @Test
+    fun newBackupRestoresSeriesValues() {
+        val csvData = "Title,Series,Series Volume\nSaga Vol. 2,Saga,2\n"
+        val restoreObjects = CsvToBeanBuilder<CSVRestoreObject>(StringReader(csvData))
+            .withType(CSVRestoreObject::class.java)
+            .withFieldAsNull(CSVReaderNullFieldIndicator.BOTH)
+            .withIgnoreLeadingWhiteSpace(true)
+            .build()
+            .parse()
+
+        assertEquals(1, restoreObjects.size)
+        assertEquals("Saga", restoreObjects.first().seriesName)
+        assertEquals(2, restoreObjects.first().seriesVolume)
+    }
+
+    @Test
     fun missingNumericFieldsRemainNull() {
         val csvData = "Title,Author\nMissing Numbers,Author Name\n"
         val restoreObjects = CsvToBeanBuilder<CSVRestoreObject>(StringReader(csvData))

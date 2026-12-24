@@ -51,6 +51,8 @@ class CSVManager(
                         "Page Count",
                         "Volumes Read",
                         "Total Volumes",
+                        "Series",
+                        "Series Volume",
                         "Date Started",
                         "Date Completed",
                         "Times Reread",
@@ -84,6 +86,8 @@ class CSVManager(
                             it.pageCount.toString(),
                             it.volumesRead.toString(),
                             it.totalVolumes.toString(),
+                            it.seriesName,
+                            it.seriesVolume?.toString() ?: "",
                             formatEpochAsString(it.dateStarted),
                             formatEpochAsString(it.dateCompleted),
                             it.timesReread.toString(),
@@ -123,6 +127,8 @@ class CSVManager(
                         "Page Count",
                         "Volumes Read",
                         "Total Volumes",
+                        "Series",
+                        "Series Volume",
                         "Date Started",
                         "Date Completed",
                         "Times Reread",
@@ -143,6 +149,8 @@ class CSVManager(
                             it.pageCount.toString(),
                             it.volumesRead.toString(),
                             it.totalVolumes.toString(),
+                            it.seriesName,
+                            it.seriesVolume?.toString() ?: "",
                             formatEpochAsString(it.dateStarted),
                             formatEpochAsString(it.dateCompleted),
                             it.timesReread.toString(),
@@ -254,7 +262,9 @@ class CSVManager(
             status = restoreObj.status,
             volumesRead = restoreObj.volumesRead ?: 0,
             totalVolumes = restoreObj.totalVolumes ?: 0,
-            documentMd5 = restoreObj.documentMd5
+            documentMd5 = restoreObj.documentMd5,
+            seriesName = restoreObj.seriesName,
+            seriesVolume = restoreObj.seriesVolume
         )
 
         val mergedBook = if (existingBook != null && !overwrite) {
@@ -274,7 +284,9 @@ class CSVManager(
                 status = restoredBook.status.ifBlank { existingBook.status },
                 volumesRead = restoreObj.volumesRead?.let { restoredBook.volumesRead } ?: existingBook.volumesRead,
                 totalVolumes = restoreObj.totalVolumes?.let { restoredBook.totalVolumes } ?: existingBook.totalVolumes,
-                documentMd5 = restoredBook.documentMd5 ?: existingBook.documentMd5
+                documentMd5 = restoredBook.documentMd5 ?: existingBook.documentMd5,
+                seriesName = restoredBook.seriesName.ifBlank { existingBook.seriesName },
+                seriesVolume = restoreObj.seriesVolume ?: existingBook.seriesVolume
             )
         } else {
             restoredBook
@@ -310,6 +322,12 @@ data class CSVRestoreObject(
 
     @CsvBindByName(column = "Total Volumes")
     val totalVolumes: Int? = null,
+
+    @CsvBindByName(column = "Series")
+    val seriesName: String = "",
+
+    @CsvBindByName(column = "Series Volume")
+    val seriesVolume: Int? = null,
 
     @CsvBindByName(column = "Date Started")
     val dateStarted: String? = null,
