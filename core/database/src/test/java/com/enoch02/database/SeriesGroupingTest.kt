@@ -1,6 +1,7 @@
 package com.enoch02.database
 
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.Book.Companion.BookType
 import com.enoch02.database.model.SeriesItemMetadata
 import com.enoch02.database.model.SeriesProgressItem
 import com.enoch02.database.model.calculateSeriesProgress
@@ -9,6 +10,7 @@ import com.enoch02.database.model.normalizeSeriesName
 import com.enoch02.database.model.suggestSeriesGroups
 import com.enoch02.database.model.toSeriesProgressItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,8 +37,8 @@ class SeriesGroupingTest {
         assertEquals("saga", group.normalizedName)
         assertEquals("SAGA", group.name)
         assertEquals(listOf("2", "1"), group.items.map { it.id })
-        assertEquals(150, group.progress.pagesRead)
-        assertEquals(200, group.progress.pageCount)
+        assertEquals(150, group.progress.read)
+        assertEquals(200, group.progress.total)
         assertEquals(1, group.progress.completedItems)
         assertEquals(2, group.progress.totalItems)
         assertEquals(0.75f, group.progress.fraction, 0.001f)
@@ -58,8 +60,8 @@ class SeriesGroupingTest {
     fun progressFallsBackToCompletedItemsWhenPageCountsAreMissing() {
         val progress = calculateSeriesProgress(
             listOf(
-                SeriesProgressItem(pagesRead = 0, pageCount = 0, isCompleted = true),
-                SeriesProgressItem(pagesRead = 0, pageCount = 0, isCompleted = false)
+                SeriesProgressItem(read = 0, total = 0, isCompleted = true),
+                SeriesProgressItem(read = 0, total = 0, isCompleted = false)
             )
         )
 
@@ -74,13 +76,13 @@ class SeriesGroupingTest {
 
         assertEquals(0f, progress.fraction, 0f)
         assertEquals(0, progress.totalItems)
-        assertEquals(0, progress.pagesRead)
+        assertEquals(0, progress.read)
     }
 
     @Test
     fun clampsPageProgressToOne() {
         val progress = calculateSeriesProgress(
-            listOf(SeriesProgressItem(pagesRead = 150, pageCount = 100, isCompleted = true))
+            listOf(SeriesProgressItem(read = 150, total = 100, isCompleted = true))
         )
 
         assertEquals(1f, progress.fraction, 0f)
@@ -187,6 +189,71 @@ class SeriesGroupingTest {
         assertTrue(progress.isCompleted)
     }
 
+    @Test
+    fun bookMapperUsesChapterProgressForManga() {
+        val book = Book(
+            title = "Manga",
+            type = BookType.MANGA.strName,
+            chaptersRead = 3,
+            totalChapters = 10,
+            pagesRead = 30,
+            pageCount = 100
+        )
+
+        val progress = book.toSeriesProgressItem()
+
+        assertEquals(3, progress.read)
+        assertEquals(10, progress.total)
+        assertFalse(progress.isCompleted)
+    }
+
+    @Test
+    fun bookMapperFallsBackToVolumesThenPages() {
+        val volumes = Book(
+            title = "Comic",
+            type = BookType.COMIC.strName,
+            volumesRead = 2,
+            totalVolumes = 5,
+            pagesRead = 20,
+            pageCount = 100
+        ).toSeriesProgressItem()
+        assertEquals(2, volumes.read)
+        assertEquals(5, volumes.total)
+
+        val pages = Book(
+            title = "Novel",
+            type = BookType.NOVEL.strName,
+            pagesRead = 40,
+            pageCount = 100
+        ).toSeriesProgressItem()
+        assertEquals(40, pages.read)
+        assertEquals(100, pages.total)
+    }
+
+    @Test
+    fun groupedMangaProgressUsesChapters() {
+        val progress = calculateSeriesProgress(
+            listOf(
+                Book(
+                    title = "Manga 1",
+                    type = BookType.MANGA.strName,
+                    chaptersRead = 5,
+                    totalChapters = 10
+                ).toSeriesProgressItem(),
+                Book(
+                    title = "Manga 2",
+                    type = BookType.MANGA.strName,
+                    chaptersRead = 10,
+                    totalChapters = 10
+                ).toSeriesProgressItem()
+            )
+        )
+
+        assertEquals(15, progress.read)
+        assertEquals(20, progress.total)
+        assertEquals(0.75f, progress.fraction, 0.001f)
+    }
+
     private fun item(
         id: String,
         title: String,
@@ -220,8 +287,8 @@ private data class TestItem(
     )
 
     fun progress(): SeriesProgressItem = SeriesProgressItem(
-        pagesRead = read,
-        pageCount = total,
+        read = read,
+        total = total,
         isCompleted = done
     )
 }

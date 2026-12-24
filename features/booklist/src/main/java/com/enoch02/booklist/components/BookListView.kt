@@ -29,12 +29,8 @@ import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,18 +45,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.ThumbVisibility
 import com.composables.core.VerticalScrollbar
-import com.composables.core.rememberScrollAreaState
+import com.composeunstyled.UnstyledScrollArea
+import com.composeunstyled.rememberScrollAreaState
 import com.enoch02.booklist.R
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.primaryProgress
 import com.enoch02.resources.LLString
 import com.enoch02.resources.composables.SelectionOverlay
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BookListView(
     books: List<Book>,
@@ -87,7 +83,7 @@ fun BookListView(
         val listState1 = rememberLazyListState()
         val state = rememberScrollAreaState(listState1)
 
-        ScrollArea(
+        UnstyledScrollArea(
             state = state,
             modifier = modifier,
             content = {
@@ -149,6 +145,7 @@ fun BookListView(
     }
 }
 
+// TODO: optimise book list item
 @Composable
 fun BookListItem(
     modifier: Modifier,
@@ -157,20 +154,12 @@ fun BookListItem(
     onDelete: () -> Unit,
     onEdit: () -> Unit
 ) {
-    var currentProgress by rememberSaveable { mutableFloatStateOf(0f) }
-    val showEmptyProgress by remember { derivedStateOf { book.pagesRead == 0 && book.pageCount == 0 } }
-    var isComplete by remember { mutableStateOf(false) }
+    val progress = book.primaryProgress()
+    val showEmptyProgress = !progress.hasProgress
     var showWarningDialog by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(book) {
-        if (book.pagesRead != 0 && book.pageCount != 0) {
-            currentProgress = (book.pagesRead.toFloat() / book.pageCount.toFloat()) * 100
-        }
-        isComplete = book.pagesRead == book.pageCount && book.pagesRead > 0
-    }
-
     ListItem(
-        headlineContent = {
+        content = {
             Column {
                 Text(
                     text = book.title,
@@ -201,17 +190,10 @@ fun BookListItem(
         },
         supportingContent = {
             Column {
-                if (showEmptyProgress) {
-                    LinearProgressIndicator(
-                        progress = { 0f },
-                        modifier = Modifier.height(10.dp),
-                    )
-                } else {
-                    LinearProgressIndicator(
-                        progress = { currentProgress / 100f },
-                        modifier = Modifier.height(10.dp),
-                    )
-                }
+                LinearProgressIndicator(
+                    progress = { progress.fraction },
+                    modifier = Modifier.height(10.dp),
+                )
                 Spacer(modifier = Modifier.height(4.dp))
 
                 if (showEmptyProgress) {
@@ -222,7 +204,7 @@ fun BookListItem(
                     )
                 } else {
                     Text(
-                        text = "Progress: ${currentProgress.toInt()}%",
+                        text = "Progress: ${(progress.fraction * 100).toInt()}%",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

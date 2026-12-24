@@ -38,7 +38,7 @@ object LLString {
     val seriesVolume = R.string.series_volume
     val groupBySeries = R.string.group_by_series
     val toggleGroupBySeriesDesc = R.string.toggle_group_by_series_desc
-    val seriesProgressPages = R.string.series_progress_pages
+    val seriesProgress = R.string.series_progress
     val seriesCompletedCount = R.string.series_completed_count
     val ungroupedBooks = R.string.ungrouped_books
     val seriesSuggestions = R.string.series_suggestions

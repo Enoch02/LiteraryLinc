@@ -113,9 +113,9 @@ private fun ScreenContent(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(
-                                LLString.seriesProgressPages,
-                                group.progress.pagesRead,
-                                group.progress.pageCount
+                                LLString.seriesProgress,
+                                group.progress.read,
+                                group.progress.total
                             ),
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -175,8 +175,8 @@ private fun SeriesDetailContentPreview() {
         name = "Saga",
         items = books,
         progress = SeriesProgress(
-            pagesRead = 220,
-            pageCount = 320,
+            read = 220,
+            total = 320,
             completedItems = 1,
             totalItems = 2,
             fraction = 220f / 320f

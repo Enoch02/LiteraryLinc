@@ -36,7 +36,7 @@
     <string name="series_volume">Series Volume</string>
     <string name="group_by_series">Group by series</string>
     <string name="toggle_group_by_series_desc">Toggle series grouping</string>
-    <string name="series_progress_pages">%1$d / %2$d pages</string>
+    <string name="series_progress">Progress: %1$d / %2$d</string>
     <string name="series_completed_count">%1$d of %2$d books completed</string>
     <string name="ungrouped_books">Other books</string>
     <string name="series_suggestions">Series suggestions</string>

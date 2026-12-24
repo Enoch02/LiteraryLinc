@@ -13,14 +13,14 @@ data class SeriesItemMetadata(
 )
 
 data class SeriesProgressItem(
-    val pagesRead: Int,
-    val pageCount: Int,
+    val read: Int,
+    val total: Int,
     val isCompleted: Boolean
 )
 
 data class SeriesProgress(
-    val pagesRead: Int,
-    val pageCount: Int,
+    val read: Int,
+    val total: Int,
     val completedItems: Int,
     val totalItems: Int,
     val fraction: Float
@@ -94,18 +94,18 @@ private fun extractSeriesFromTitle(title: String): Pair<String, Int>? {
 fun calculateSeriesProgress(items: List<SeriesProgressItem>): SeriesProgress {
     val totalItems = items.size
     val completedItems = items.count { it.isCompleted }
-    val pagesRead = items.sumOf { it.pagesRead.coerceAtLeast(0) }
-    val pageCount = items.sumOf { it.pageCount.coerceAtLeast(0) }
+    val read = items.sumOf { it.read.coerceAtLeast(0) }
+    val total = items.sumOf { it.total.coerceAtLeast(0) }
 
     val fraction = when {
-        pageCount > 0 -> (pagesRead.toFloat() / pageCount.toFloat()).coerceIn(0f, 1f)
+        total > 0 -> (read.toFloat() / total.toFloat()).coerceIn(0f, 1f)
         totalItems > 0 -> completedItems.toFloat() / totalItems.toFloat()
         else -> 0f
     }
 
     return SeriesProgress(
-        pagesRead = pagesRead,
-        pageCount = pageCount,
+        read = read,
+        total = total,
         completedItems = completedItems,
         totalItems = totalItems,
         fraction = fraction
@@ -267,13 +267,15 @@ fun Book.toSeriesMetadata(sourceFolder: String = ""): SeriesItemMetadata =
         itemType = type
     )
 
-fun Book.toSeriesProgressItem(): SeriesProgressItem =
-    SeriesProgressItem(
-        pagesRead = pagesRead,
-        pageCount = pageCount,
+fun Book.toSeriesProgressItem(): SeriesProgressItem {
+    val progress = primaryProgress()
+    return SeriesProgressItem(
+        read = progress.read,
+        total = progress.total,
         isCompleted = status == Book.Companion.BookStatus.COMPLETED.strName ||
-            (pageCount > 0 && pagesRead >= pageCount)
+            progress.isComplete
     )
+}
 
 fun LLDocument.toSeriesMetadata(): SeriesItemMetadata =
     SeriesItemMetadata(
@@ -286,7 +288,7 @@ fun LLDocument.toSeriesMetadata(): SeriesItemMetadata =
 
 fun LLDocument.toSeriesProgressItem(): SeriesProgressItem =
     SeriesProgressItem(
-        pagesRead = currentPage,
-        pageCount = pages,
+        read = currentPage,
+        total = pages,
         isCompleted = isRead || (pages > 0 && currentPage >= pages)
     )

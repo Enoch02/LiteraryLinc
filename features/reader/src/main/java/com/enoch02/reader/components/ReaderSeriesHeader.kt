@@ -73,9 +73,9 @@ fun ReaderSeriesHeader(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = stringResource(
-                    LLString.seriesProgressPages,
-                    group.progress.pagesRead,
-                    group.progress.pageCount
+                    LLString.seriesProgress,
+                    group.progress.read,
+                    group.progress.total
                 ),
                 style = MaterialTheme.typography.labelSmall
             )
