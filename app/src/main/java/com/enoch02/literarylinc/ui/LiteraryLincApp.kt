@@ -45,7 +45,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.enoch02.booklist.BookListScreen
 import com.enoch02.booklist.components.BookViewMode
-import com.enoch02.database.model.ReaderSorting
 import com.enoch02.database.model.Sorting
 import com.enoch02.literarylinc.RequestNotificationPermission
 import com.enoch02.literarylinc.navigation.Screen
@@ -53,8 +52,6 @@ import com.enoch02.literarylinc.navigation.TopLevelDestination
 import com.enoch02.literarylinc.ui.components.BookListSortOptionsAlert
 import com.enoch02.literarylinc.ui.components.BookListTopAppBar
 import com.enoch02.literarylinc.ui.components.MoreTopAppBar
-import com.enoch02.literarylinc.ui.components.ReaderListSortOptionsAlert
-import com.enoch02.literarylinc.ui.components.ReaderTopAppBar
 import com.enoch02.literarylinc.ui.components.drawersheets.BookListDrawerSheet
 import com.enoch02.more.MoreScreen
 import com.enoch02.more.navigation.MoreScreenDestination
@@ -81,11 +78,6 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
     var bookViewMode by rememberSaveable { mutableStateOf(BookViewMode.LIST_VIEW) }
     val statusFilter by viewModel.getCurrentBookStatusFilter().collectAsState(initial = null)
     var isSearchingInBookList by rememberSaveable { mutableStateOf(false) }
-
-    // reader list
-    var currentReaderListSorting by rememberSaveable { mutableStateOf(ReaderSorting.LAST_READ) }
-    var showReaderListSortOptions by rememberSaveable { mutableStateOf(false) }
-    var isSearchingInReaderList by rememberSaveable { mutableStateOf(false) }
 
     val enableDrawerGestures = currentScreen == TopLevelDestination.BookList
 
@@ -142,12 +134,7 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                             }
                         }
 
-                        TopLevelDestination.Reader -> {
-                            ReaderTopAppBar(
-                                onSearch = { isSearchingInReaderList = true },
-                                onShowSorting = { showReaderListSortOptions = true }
-                            )
-                        }
+                        TopLevelDestination.Reader -> {}
 
                         TopLevelDestination.Stats -> {}
 
@@ -266,27 +253,12 @@ fun LiteraryLincApp(navController: NavController, viewModel: LLAppViewModel = hi
                             }
 
                             composable<TopLevelDestination.Reader> {
-                                ReaderListSortOptionsAlert(
-                                    showReaderListSortOptions = showReaderListSortOptions,
-                                    currentReaderListSorting = currentReaderListSorting,
-                                    onDismiss = {
-                                        showReaderListSortOptions = false
-                                    },
-                                    onSortingClicked = { picked ->
-                                        showReaderListSortOptions = false
-                                        currentReaderListSorting = picked
-                                    }
-                                )
-
                                 ReaderListScreen(
-                                    modifier = Modifier.padding(paddingValues),
-                                    sorting = currentReaderListSorting,
-                                    isSearching = isSearchingInReaderList,
+                                    modifier = Modifier.padding(
+                                        bottom = paddingValues.calculateBottomPadding()
+                                    ),
                                     onScanForDocs = {
                                         navController.navigate(MoreScreenDestination.FileScan)
-                                    },
-                                    onDismissSearching = {
-                                        isSearchingInReaderList = false
                                     },
                                     snackbarHostState = snackbarHostState
                                 )

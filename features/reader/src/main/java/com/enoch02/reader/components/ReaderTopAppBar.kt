@@ -1,6 +1,7 @@
-package com.enoch02.literarylinc.ui.components
+package com.enoch02.reader.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -8,11 +9,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import com.enoch02.literarylinc.R
 import com.enoch02.resources.LLString
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReaderTopAppBar(
     onSearch: () -> Unit,
@@ -24,7 +24,7 @@ fun ReaderTopAppBar(
         },
         actions = {
             IconButton(
-                onClick = { onSearch() },
+                onClick = onSearch,
                 content = {
                     Icon(
                         imageVector = Icons.Rounded.Search,
@@ -34,10 +34,10 @@ fun ReaderTopAppBar(
             )
 
             IconButton(
-                onClick = { onShowSorting() },
+                onClick = onShowSorting,
                 content = {
                     Icon(
-                        painter = painterResource(id = R.drawable.round_sort_24),
+                        imageVector = Icons.AutoMirrored.Rounded.Sort,
                         contentDescription = stringResource(LLString.sort)
                     )
                 }

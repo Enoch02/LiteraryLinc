@@ -55,6 +55,13 @@ class ReaderListViewModel @Inject constructor(
 
     val filter: StateFlow<ReaderFilter> = _filter
     val selectedDocuments: StateFlow<Set<String>> = _selectedDocuments
+    val sorting: StateFlow<ReaderSorting> = _query
+        .map { it.sorting }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = ReaderSorting.LAST_READ
+        )
 
     init {
         viewModelScope.launch {
@@ -117,8 +124,8 @@ class ReaderListViewModel @Inject constructor(
         _searchQuery.value = text
     }
 
-    fun updateQuery(sorting: ReaderSorting) {
-        _query.update { it.copy(sorting = sorting) }
+    fun updateSorting(newSorting: ReaderSorting) {
+        _query.update { it.copy(sorting = newSorting) }
     }
 
     fun changeFilter(newFilter: ReaderFilter) {
@@ -127,6 +134,7 @@ class ReaderListViewModel @Inject constructor(
         _filter.value = newFilter
         _query.update { it.copy(filter = newFilter) }
         _selectedDocuments.value = emptySet()
+
         viewModelScope.launch(Dispatchers.IO) {
             settingsRepository.switchPreference(
                 SettingsRepository.IntPreferenceType.CURRENT_READER_FILTER,
@@ -255,7 +263,7 @@ class ReaderListViewModel @Inject constructor(
                     dateStarted = now,
                     documentMd5 = document.id,
                     coverImageName = document.cover,
-                    status = Book.Companion.BookStatus.READING.strName
+                    status = BookStatus.READING.strName
                 )
 
                 bookDao.insertBook(newBook)

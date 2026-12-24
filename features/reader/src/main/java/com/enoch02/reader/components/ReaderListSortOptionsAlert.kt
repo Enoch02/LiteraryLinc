@@ -1,4 +1,4 @@
-package com.enoch02.literarylinc.ui.components
+package com.enoch02.reader.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.AlertDialog

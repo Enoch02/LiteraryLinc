@@ -3,7 +3,6 @@ package com.enoch02.reader
 import android.content.Intent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -11,9 +10,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,10 +61,11 @@ import com.composeunstyled.UnstyledScrollArea
 import com.composeunstyled.rememberScrollAreaState
 import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.ReaderFilter
-import com.enoch02.database.model.ReaderSorting
 import com.enoch02.reader.components.NoDocumentView
 import com.enoch02.reader.components.ReaderListItem
+import com.enoch02.reader.components.ReaderListSortOptionsAlert
 import com.enoch02.reader.components.ReaderSearchBottomSheet
+import com.enoch02.reader.components.ReaderTopAppBar
 import com.enoch02.resources.LLString
 import com.enoch02.resources.composables.ListSelectionTopRow
 import com.enoch02.viewer.LLDocumentActivity
@@ -74,16 +78,14 @@ import kotlin.time.Duration.Companion.seconds
 fun ReaderListScreen(
     modifier: Modifier,
     viewModel: ReaderListViewModel = hiltViewModel(),
-    sorting: ReaderSorting,
-    isSearching: Boolean,
     onScanForDocs: () -> Unit,
-    onDismissSearching: () -> Unit,
     snackbarHostState: SnackbarHostState
 ) {
     val context = LocalContext.current
     val chooserTitle = stringResource(LLString.chooserTitle)
     val selectedDocumentsState = viewModel.selectedDocuments.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val sorting by viewModel.sorting.collectAsStateWithLifecycle()
     val arrangedDocs by viewModel.documentsState.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val trackedDocumentIds by viewModel.trackedDocumentIds.collectAsStateWithLifecycle()
@@ -91,6 +93,8 @@ fun ReaderListScreen(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     var scrollToTheTippyTop by rememberSaveable { mutableStateOf(false) }
+    var showReaderListSortOptions by rememberSaveable { mutableStateOf(false) }
+    var isSearching by rememberSaveable { mutableStateOf(false) }
 
     val deletionFailedSnackbar: (message: String, document: LLDocument) -> Unit =
         remember(coroutineScope, snackbarHostState, viewModel) {
@@ -166,7 +170,6 @@ fun ReaderListScreen(
 
     LaunchedEffect(sorting, filter) {
         scrollToTheTippyTop = true
-        viewModel.updateQuery(sorting)
     }
 
     LaunchedEffect(scrollToTheTippyTop) {
@@ -176,47 +179,68 @@ fun ReaderListScreen(
         }
     }
 
-    ScreenContent(
+    Scaffold(
         modifier = modifier,
-        documentsState = arrangedDocs,
-        selectedDocumentsState = selectedDocumentsState,
-        searchResults = searchResults,
-        trackedDocumentIds = trackedDocumentIds,
-        covers = covers,
-        filter = filter,
-        isSearching = isSearching,
-        listState = listState,
-        onDocumentClick = listItemClicked,
-        onDocumentLongClick = { document ->
-            viewModel.addToSelectedDocs(document.id)
+        topBar = {
+            ReaderTopAppBar(
+                onSearch = { isSearching = true },
+                onShowSorting = { showReaderListSortOptions = true }
+            )
         },
-        onClearSelection = { viewModel.clearSelectedDocs() },
-        onSelectAll = { viewModel.selectAllDocuments() },
-        onInvertSelection = { viewModel.invertSelection() },
-        onDeleteSelected = { viewModel.deleteSelectedDocs() },
-        onScanForDocs = onScanForDocs,
-        onAddToFavoritesClicked = { viewModel.toggleFavoriteStatus(it) },
-        onMarkAsReadClicked = { viewModel.toggleDocumentReadStatus(it) },
-        onAddToBookList = { viewModel.createBookListEntry(it) },
-        onRemoveFromBookList = { viewModel.removeBookListEntry(it) },
-        onToggleAutoTracking = { viewModel.toggleDocumentAutoTracking(it) },
-        onShare = shareDocument,
-        onDeleteDocument = deleteDocument,
-        onSearchQueryChange = { viewModel.updateSearchQuery(it) },
-        onDismissSearch = {
-            viewModel.updateSearchQuery("")
-            onDismissSearching()
-        },
-        onSearchResultClick = { document ->
-            viewModel.updateSearchQuery("")
-            onDismissSearching()
-            listItemClicked(document)
-        },
-        onFilterSelected = viewModel::changeFilter
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+        content = { paddingValues ->
+            ScreenContent(
+                modifier = Modifier.padding(paddingValues),
+                documentsState = arrangedDocs,
+                selectedDocumentsState = selectedDocumentsState,
+                searchResults = searchResults,
+                trackedDocumentIds = trackedDocumentIds,
+                covers = covers,
+                filter = filter,
+                isSearching = isSearching,
+                listState = listState,
+                onDocumentClick = listItemClicked,
+                onDocumentLongClick = { document ->
+                    viewModel.addToSelectedDocs(document.id)
+                },
+                onClearSelection = { viewModel.clearSelectedDocs() },
+                onSelectAll = { viewModel.selectAllDocuments() },
+                onInvertSelection = { viewModel.invertSelection() },
+                onDeleteSelected = { viewModel.deleteSelectedDocs() },
+                onScanForDocs = onScanForDocs,
+                onAddToFavoritesClicked = { viewModel.toggleFavoriteStatus(it) },
+                onMarkAsReadClicked = { viewModel.toggleDocumentReadStatus(it) },
+                onAddToBookList = { viewModel.createBookListEntry(it) },
+                onRemoveFromBookList = { viewModel.removeBookListEntry(it) },
+                onToggleAutoTracking = { viewModel.toggleDocumentAutoTracking(it) },
+                onShare = shareDocument,
+                onDeleteDocument = deleteDocument,
+                onSearchQueryChange = { viewModel.updateSearchQuery(it) },
+                onDismissSearch = {
+                    viewModel.updateSearchQuery("")
+                    isSearching = false
+                },
+                onSearchResultClick = { document ->
+                    viewModel.updateSearchQuery("")
+                    isSearching = false
+                    listItemClicked(document)
+                },
+                onFilterSelected = viewModel::changeFilter
+            )
+        }
+    )
+
+    ReaderListSortOptionsAlert(
+        showReaderListSortOptions = showReaderListSortOptions,
+        currentReaderListSorting = sorting,
+        onDismiss = { showReaderListSortOptions = false },
+        onSortingClicked = { picked ->
+            showReaderListSortOptions = false
+            viewModel.updateSorting(picked)
+        }
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ScreenContent(
     documentsState: DocumentsState,
