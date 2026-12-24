@@ -291,6 +291,13 @@ fun StatsScreen(
                             }
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 StatsRow(
+                                    title = stringResource(LLString.readingSessionDuration),
+                                    value = formatReadingDuration(viewModel.totalReadingDurationMillis),
+                                    icon = Icons.Rounded.AccessTime
+                                )
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                StatsRow(
                                     title = stringResource(LLString.totalHours),
                                     value = viewModel.totalHoursRead.withCommas(),
                                     icon = Icons.Rounded.AccessTime
@@ -334,6 +341,29 @@ fun StatsScreen(
             viewModel.updateReadingGoalData(goal, progress)
         }
     )
+}
+
+@Composable
+private fun formatReadingDuration(durationMillis: Long): String {
+    val totalMinutes = durationMillis.coerceAtLeast(0L) / 60_000L
+    val hours = totalMinutes / 60L
+    val minutes = (totalMinutes % 60L).toInt()
+    val durationText = mutableListOf<String>()
+    if (hours > 0) {
+        durationText += pluralStringResource(
+            com.enoch02.resources.R.plurals.reading_duration_hours,
+            hours.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            hours
+        )
+    }
+    if (minutes > 0 || hours == 0L) {
+        durationText += pluralStringResource(
+            com.enoch02.resources.R.plurals.reading_duration_minutes,
+            minutes,
+            minutes
+        )
+    }
+    return durationText.joinToString(" ")
 }
 
 @Composable

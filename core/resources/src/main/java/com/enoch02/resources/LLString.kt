@@ -223,6 +223,7 @@ object LLString {
     val breakdownCount = R.string.breakdown_count
     val noBreakdownData = R.string.no_breakdown_data
     val monthlyActivity = R.string.monthly_activity
+    val readingSessionDuration = R.string.reading_session_duration
     val avgRating = R.string.average_rating
     val editReadingGoalDesc = R.string.edit_reading_goal_desc
     val save = R.string.save

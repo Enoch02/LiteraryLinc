@@ -2,6 +2,7 @@ package com.enoch02.stats.stats
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -10,6 +11,7 @@ import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
 import com.enoch02.settings.ReadingProgressManager
+import com.enoch02.settings.ReadingSessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -24,7 +26,8 @@ import kotlin.math.roundToInt
 class StatsViewModel @Inject constructor(
     bookDao: BookDao,
     documentDao: DocumentDao,
-    private val readingProgressManager: ReadingProgressManager
+    private val readingProgressManager: ReadingProgressManager,
+    readingSessionManager: ReadingSessionManager
 ) : ViewModel() {
     private val booksFlow = bookDao.getBooks()
     private val documentsFlow = documentDao.getDocuments()
@@ -41,6 +44,7 @@ class StatsViewModel @Inject constructor(
     var completedBooksByMonth by mutableStateOf(completedBooksByMonth(emptyList(), completionYear))
         private set
     var libraryBreakdowns by mutableStateOf(LibraryBreakdowns())
+    var totalReadingDurationMillis by mutableLongStateOf(0L)
     private var booksSnapshot: List<Book> = emptyList()
 
     var currentReadingStreak = readingProgressManager.getReadingStreak()
@@ -50,6 +54,11 @@ class StatsViewModel @Inject constructor(
 
     init {
         collectOtherStats()
+        viewModelScope.launch(Dispatchers.IO) {
+            readingSessionManager.getTotalDurationMillis().collect { duration ->
+                totalReadingDurationMillis = duration
+            }
+        }
     }
 
     private fun collectOtherStats() {

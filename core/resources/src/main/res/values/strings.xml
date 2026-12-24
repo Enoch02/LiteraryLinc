@@ -236,6 +236,7 @@
     <string name="breakdown_count">%1$d</string>
     <string name="no_breakdown_data">No data available</string>
     <string name="monthly_activity">Monthly completions</string>
+    <string name="reading_session_duration">Time spent reading</string>
     <string name="edit_reading_goal_desc">Edit Reading Goal</string>
     <string name="save">Save</string>
     <string name="reading_goal">Reading Goal</string>
@@ -258,5 +259,13 @@
     <plurals name="streak_days">
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="reading_duration_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="reading_duration_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
     </plurals>
 </resources>
