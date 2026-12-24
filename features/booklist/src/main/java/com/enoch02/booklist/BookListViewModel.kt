@@ -6,11 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.enoch02.booklist.components.BookViewMode
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
+import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.SeriesGrouping
+import com.enoch02.database.model.SeriesSuggestion
 import com.enoch02.database.model.Sorting
 import com.enoch02.database.model.StatusFilter
 import com.enoch02.database.model.groupSeriesItems
+import com.enoch02.database.model.suggestSeriesGroups
 import com.enoch02.database.model.toSeriesMetadata
 import com.enoch02.database.model.toSeriesProgressItem
 import com.enoch02.resources.extensions.naturalCompare
@@ -23,6 +26,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -32,6 +36,7 @@ import javax.inject.Inject
 @HiltViewModel
 class BookListViewModel @Inject constructor(
     private val bookDao: BookDao,
+    private val documentDao: DocumentDao,
     bookCoverRepository: BookCoverRepository,
     private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
@@ -84,6 +89,45 @@ class BookListViewModel @Inject constructor(
                 metadata = { it.toSeriesMetadata() },
                 progress = { it.toSeriesProgressItem() }
             )
+        }
+    }
+
+    fun getGroupingSuggestions(
+        filter: Int,
+        status: StatusFilter
+    ): Flow<List<SeriesSuggestion<Book>>> {
+        val filteredBooks = filterStatus(status, filterBooks(filter))
+
+        return combine(filteredBooks, documentDao.getDocuments()) { books, documents ->
+            val folderByDocumentId = documents.associate { it.id to it.sourceFolder }
+            val ungroupedBooks = books.filter { it.seriesName.isBlank() }
+
+            suggestSeriesGroups(ungroupedBooks) { book ->
+                val sourceFolder = book.documentMd5
+                    ?.let(folderByDocumentId::get)
+                    .orEmpty()
+                book.toSeriesMetadata(sourceFolder = sourceFolder)
+            }
+        }
+    }
+
+    fun getUngroupedBooks(filter: Int, status: StatusFilter): Flow<List<Book>> {
+        return filterStatus(status, filterBooks(filter)).map { books ->
+            books.filter { it.seriesName.isBlank() }
+        }
+    }
+
+    fun applySeriesAssignments(
+        seriesName: String,
+        assignments: Map<Int, Int?>
+    ) {
+        val trimmedName = seriesName.trim()
+        if (trimmedName.isEmpty() || assignments.isEmpty()) return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            assignments.forEach { (bookId, volume) ->
+                bookDao.updateBookSeries(bookId, trimmedName, volume)
+            }
         }
     }
 
