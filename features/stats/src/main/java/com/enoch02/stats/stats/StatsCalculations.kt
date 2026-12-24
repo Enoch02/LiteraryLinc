@@ -15,6 +15,32 @@ data class LibraryBreakdowns(
     val fileFormats: Map<String, Int> = emptyMap()
 )
 
+data class YearReviewSummary(
+    val completedBooks: Int = 0,
+    val pagesRead: Long = 0L,
+    val averageRating: Double? = null,
+    val bookTypes: Map<String, Int> = emptyMap(),
+    val genres: Map<String, Int> = emptyMap()
+)
+
+internal fun calculateYearReviewSummary(books: List<Book>, year: Int): YearReviewSummary {
+    val completedBooks = books.filter { book ->
+        book.status == Book.Companion.BookStatus.COMPLETED.strName &&
+            isTimestampInYear(book.dateCompleted, year)
+    }
+    val ratings = completedBooks.map { it.personalRating }.filter { it > 0 }
+
+    return YearReviewSummary(
+        completedBooks = completedBooks.size,
+        pagesRead = completedBooks.sumOf { it.pagesRead.toLong() },
+        averageRating = ratings.takeIf { it.isNotEmpty() }?.average(),
+        bookTypes = completedBooks.rankedCounts { it.type.trim().ifBlank { "Unknown" } },
+        genres = completedBooks.mapNotNull { book ->
+            book.genre.trim().takeIf { it.isNotEmpty() }
+        }.groupingBy { it }.eachCount().ranked()
+    )
+}
+
 internal fun calculateLibraryBreakdowns(
     books: List<Book>,
     documents: List<LLDocument>

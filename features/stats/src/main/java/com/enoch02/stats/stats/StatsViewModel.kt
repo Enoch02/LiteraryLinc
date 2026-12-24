@@ -41,6 +41,8 @@ class StatsViewModel @Inject constructor(
         private set
     var completedBooksByMonth by mutableStateOf(completedBooksByMonth(emptyList(), completionYear))
         private set
+    var yearReviewSummary by mutableStateOf(calculateYearReviewSummary(emptyList(), completionYear))
+        private set
     var libraryBreakdowns by mutableStateOf(LibraryBreakdowns())
     var totalReadingDurationMillis by mutableLongStateOf(0L)
     private var booksSnapshot: List<Book> = emptyList()
@@ -72,6 +74,7 @@ class StatsViewModel @Inject constructor(
                     averageRating = computeAverageRating(books)
                     completedBooksByYear = completedBooksByYear(books)
                     completedBooksByMonth = completedBooksByMonth(books, completionYear)
+                    yearReviewSummary = calculateYearReviewSummary(books, completionYear)
                     libraryBreakdowns = calculateLibraryBreakdowns(books, documents)
                 }
         }
@@ -99,6 +102,7 @@ class StatsViewModel @Inject constructor(
         if (year !in completedBooksByYear.keys) return
         completionYear = year
         completedBooksByMonth = completedBooksByMonth(booksSnapshot, year)
+        yearReviewSummary = calculateYearReviewSummary(booksSnapshot, year)
     }
 
     fun updateReadingStreak() {
