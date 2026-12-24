@@ -119,21 +119,3 @@ fun createProgressNotificationChannel(context: Context) {
         notificationManager?.createNotificationChannel(channel)
     }
 }
-
-fun sendFinalProgressNotification(context: Context, id: Int) {
-    val finalNotification = NotificationCompat.Builder(context, PROGRESS_CHANNEL_ID)
-        .setContentTitle(NOTIFICATION_TITLE)
-        .setContentText("Loading Complete!")
-        .setSmallIcon(R.drawable.app_icon_svg)
-        .setOngoing(false)
-        .build()
-
-    if (ActivityCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS
-        ) != PackageManager.PERMISSION_GRANTED
-    ) {
-        return
-    }
-    NotificationManagerCompat.from(context).notify(id, finalNotification)
-}

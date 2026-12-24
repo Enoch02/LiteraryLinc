@@ -17,8 +17,6 @@ import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val TAG = "FileScanWorker"
-
 @HiltWorker
 class FileScanWorker @AssistedInject constructor(
     @Assisted ctx: Context,
