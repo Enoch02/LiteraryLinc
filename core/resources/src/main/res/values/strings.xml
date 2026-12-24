@@ -31,6 +31,9 @@
     <string name="personal_rating">Personal Rating</string>
     <string name="isbn">ISBN</string>
     <string name="genre">Genre(s)</string>
+    <string name="series">Series</string>
+    <string name="series_name">Series Name</string>
+    <string name="series_volume">Series Volume</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="delete_entry_warning">Do you want to delete this entry?</string>

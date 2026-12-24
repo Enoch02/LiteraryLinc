@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -42,7 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.enoch02.addbook.R
 import com.enoch02.components.BackArrowButton
@@ -60,7 +59,6 @@ import com.enoch02.database.util.normalizeDateToUtcStartOfDay
 import com.enoch02.resources.LLString
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditBookScreen(
     navController: NavController,
@@ -75,6 +73,8 @@ fun EditBookScreen(
 
     var title by rememberSaveable { mutableStateOf("") }
     var author by rememberSaveable { mutableStateOf("") }
+    var seriesName by rememberSaveable { mutableStateOf("") }
+    var seriesVolume by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf(BookType.ANY.strName) }
     var status by rememberSaveable { mutableStateOf(BookStatus.PLANNING.strName) }
     var pagesRead by rememberSaveable { mutableStateOf("0") }
@@ -98,6 +98,8 @@ fun EditBookScreen(
 
         title = book.title
         author = book.author
+        seriesName = book.seriesName
+        seriesVolume = book.seriesVolume?.toString().orEmpty()
         type = book.type
         status = book.status
         pagesRead = book.pagesRead.toString()
@@ -148,7 +150,9 @@ fun EditBookScreen(
                             status = status,
                             volumesRead = volumesRead,
                             totalVolumes = totalVolumes,
-                            documentMd5 = book.documentMd5
+                            documentMd5 = book.documentMd5,
+                            seriesName = seriesName,
+                            seriesVolume = seriesVolume
                         ).onSuccess {
                             navController.popBackStack()
                         }.onFailure { e ->
@@ -212,9 +216,27 @@ fun EditBookScreen(
                     }
 
                     item {
+                        FormTextField(
+                            label = stringResource(LLString.seriesName),
+                            value = seriesName,
+                            onValueChange = { seriesName = it },
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    item {
+                        FormIntField(
+                            label = stringResource(LLString.seriesVolume),
+                            value = seriesVolume,
+                            onValueChange = { seriesVolume = it },
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    item {
                         FormSpinner(
                             label = stringResource(LLString.bookType),
-                            options = Book.Companion.BookType.entries.map { it.strName },
+                            options = BookType.entries.map { it.strName },
                             selectedOption = type,
                             onSelectionChange = { type = it },
                             modifier = Modifier.padding(vertical = 8.dp)

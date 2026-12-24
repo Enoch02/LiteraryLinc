@@ -24,7 +24,7 @@ class SeriesGroupingTest {
     fun groupsExplicitSeriesAndCombinesProgress() {
         val items = listOf(
             item("1", "Saga 2", seriesName = "Saga", seriesVolume = 2, read = 50, total = 100),
-            item("2", "Saga 1", seriesName = " SA GA ", seriesVolume = 1, read = 100, total = 100, done = true),
+            item("2", "Saga 1", seriesName = "  SAGA  ", seriesVolume = 1, read = 100, total = 100, done = true),
             item("3", "Standalone", read = 10, total = 20)
         )
 

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -41,7 +40,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.enoch02.addbook.R
@@ -61,7 +60,6 @@ import com.enoch02.database.util.normalizeDateToUtcStartOfDay
 import com.enoch02.resources.LLString
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddBookScreen(
     navController: NavController,
@@ -73,6 +71,8 @@ fun AddBookScreen(
 
     var bookTitle by rememberSaveable { mutableStateOf("") }
     var author by rememberSaveable { mutableStateOf("") }
+    var seriesName by rememberSaveable { mutableStateOf("") }
+    var seriesVolume by rememberSaveable { mutableStateOf("") }
     var pagesRead by rememberSaveable { mutableStateOf("0") }
     var pageCount by rememberSaveable { mutableStateOf("0") }
     val dateStarted = rememberDatePickerState(initialSelectedDateMillis = currentDateEpochMillis())
@@ -123,7 +123,9 @@ fun AddBookScreen(
                             notes = bookNotes,
                             status = status,
                             volumesRead = volumesRead,
-                            totalVolumes = totalVolumes
+                            totalVolumes = totalVolumes,
+                            seriesName = seriesName,
+                            seriesVolume = seriesVolume
                         ).onSuccess {
                             navController.popBackStack()
                         }.onFailure { e ->
@@ -181,6 +183,24 @@ fun AddBookScreen(
                             label = stringResource(LLString.author),
                             value = author,
                             onValueChange = { author = it },
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    item {
+                        FormTextField(
+                            label = stringResource(LLString.seriesName),
+                            value = seriesName,
+                            onValueChange = { seriesName = it },
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    item {
+                        FormIntField(
+                            label = stringResource(LLString.seriesVolume),
+                            value = seriesVolume,
+                            onValueChange = { seriesVolume = it },
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
                     }
