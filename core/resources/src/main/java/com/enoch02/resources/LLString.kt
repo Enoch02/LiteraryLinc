@@ -136,8 +136,12 @@ object LLString {
     val volumePagingDesc = R.string.volume_paging_desc
     val createCSV = R.string.create_csv_bkup
     val createCSVDesc = R.string.create_csv_bkup_desc
+    val createZipJson = R.string.create_zip_json_bkup
+    val createZipJsonDesc = R.string.create_zip_json_bkup_desc
     val restoreCSV = R.string.restore_csv_bkup
     val restoreCSVDesc = R.string.restore_csv_bkup_desc
+    val restoreZipJson = R.string.restore_zip_json_bkup
+    val restoreZipJsonDesc = R.string.restore_zip_json_bkup_desc
     val backupInProgress = R.string.backup_in_progress
     val restoreInProgress = R.string.restore_in_progress
     val progressPercent = R.string.progress_percent

@@ -7,6 +7,7 @@ import androidx.work.WorkInfo
 import kotlinx.coroutines.flow.Flow
 import com.enoch02.database.export_and_import.csv.CsvImportConflictMode
 import com.enoch02.resources.workers.backup_restore.BackupRestoreRepository
+import com.enoch02.resources.workers.backup_restore.BackupFormat
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -22,8 +23,16 @@ class BackupRestoreViewModel @Inject constructor(
         backupRestoreRepository.createBackup(uri, excelFriendly = true)
     }
 
+    fun createZipJsonBackup(uri: Uri) {
+        backupRestoreRepository.createBackup(uri, format = BackupFormat.ZIP_JSON)
+    }
+
     fun restoreCSVBackup(uri: Uri, conflictMode: CsvImportConflictMode) {
         backupRestoreRepository.restoreBackup(uri, conflictMode)
+    }
+
+    fun restoreZipJsonBackup(uri: Uri, conflictMode: CsvImportConflictMode) {
+        backupRestoreRepository.restoreBackup(uri, conflictMode, BackupFormat.ZIP_JSON)
     }
 
     val backupWorkInfo: Flow<WorkInfo?> = backupRestoreRepository

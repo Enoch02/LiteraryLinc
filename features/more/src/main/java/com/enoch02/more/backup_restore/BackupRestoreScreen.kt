@@ -76,9 +76,13 @@ fun BackupRestoreScreen(
         }
     }
 
-    val createFileIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+    val createCsvFileIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
         addCategory(Intent.CATEGORY_OPENABLE)
         type = "text/csv"
+    }
+    val createZipFileIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "application/zip"
     }
     val csvBackupLauncher =
         rememberLauncherForActivityResult(
@@ -97,12 +101,28 @@ fun BackupRestoreScreen(
             }
         }
     )
+    val zipJsonBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+        onResult = { result ->
+            if (result.resultCode == RESULT_OK) {
+                result.data?.data?.let(viewModel::createZipJsonBackup)
+            }
+        }
+    )
 
     val openFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
         onResult = { uri ->
             uri?.let { selectedUri ->
                 viewModel.restoreCSVBackup(selectedUri, conflictMode)
+            }
+        }
+    )
+    val openZipFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+        onResult = { uri ->
+            uri?.let { selectedUri ->
+                viewModel.restoreZipJsonBackup(selectedUri, conflictMode)
             }
         }
     )
@@ -148,72 +168,6 @@ fun BackupRestoreScreen(
 
                     item {
                         ListItem(
-                            content = { Text(text = stringResource(LLString.createCSV)) },
-                            supportingContent = {
-                                Text(text = stringResource(LLString.createCSVDesc))
-                            },
-                            modifier = Modifier.clickable {
-                                csvBackupLauncher.launch(
-                                    createFileIntent.apply {
-                                        putExtra(
-                                            Intent.EXTRA_TITLE,
-                                            "literarylinc_csv_backup-${
-                                                formatEpochAsString(
-                                                    System.currentTimeMillis()
-                                                )
-                                            }"
-                                        )
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    item {
-                        ListItem(
-                            content = { Text(text = stringResource(LLString.excelFriendlyExport)) },
-                            supportingContent = {
-                                Text(
-                                    text = stringResource(
-                                        LLString.excelFriendlyExportDesc
-                                    )
-                                )
-                            },
-                            modifier = Modifier.clickable {
-                                excelFriendlyBackupLauncher.launch(
-                                    createFileIntent.apply {
-                                        putExtra(
-                                            Intent.EXTRA_TITLE,
-                                            "literarylinc_friendly_csv_backup-${
-                                                formatEpochAsString(
-                                                    System.currentTimeMillis()
-                                                )
-                                            }"
-                                        )
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    item { HorizontalDivider() }
-
-                    item {
-                        ListItem(
-                            content = { Text(text = stringResource(LLString.restoreCSV)) },
-                            supportingContent = {
-                                Text(
-                                    text = stringResource(
-                                        LLString.restoreCSVDesc
-                                    )
-                                )
-                            },
-                            modifier = Modifier.clickable {
-                                openFileLauncher.launch("*/*")
-                            }
-                        )
-
-                        ListItem(
                             content = { Text(text = "Duplicate handling") },
                             supportingContent = {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -246,7 +200,104 @@ fun BackupRestoreScreen(
                         )
                     }
 
-                    item { HorizontalDivider() }
+                    item {
+                        Column {
+                            HorizontalDivider()
+
+                            ListItem(
+                                content = { Text(text = stringResource(LLString.createCSV)) },
+                                supportingContent = {
+                                    Text(text = stringResource(LLString.createCSVDesc))
+                                },
+                                modifier = Modifier.clickable {
+                                    csvBackupLauncher.launch(
+                                        createCsvFileIntent.apply {
+                                            putExtra(
+                                                Intent.EXTRA_TITLE,
+                                                "literarylinc_csv_backup-${
+                                                    formatEpochAsString(
+                                                        System.currentTimeMillis()
+                                                    )
+                                                }"
+                                            )
+                                        }
+                                    )
+                                }
+                            )
+
+                            ListItem(
+                                content = { Text(text = stringResource(LLString.excelFriendlyExport)) },
+                                supportingContent = {
+                                    Text(
+                                        text = stringResource(
+                                            LLString.excelFriendlyExportDesc
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.clickable {
+                                    excelFriendlyBackupLauncher.launch(
+                                        createCsvFileIntent.apply {
+                                            putExtra(
+                                                Intent.EXTRA_TITLE,
+                                                "literarylinc_friendly_csv_backup-${
+                                                    formatEpochAsString(
+                                                        System.currentTimeMillis()
+                                                    )
+                                                }"
+                                            )
+                                        }
+                                    )
+                                }
+                            )
+
+                            ListItem(
+                                content = { Text(text = stringResource(LLString.createZipJson)) },
+                                supportingContent = {
+                                    Text(text = stringResource(LLString.createZipJsonDesc))
+                                },
+                                modifier = Modifier.clickable {
+                                    zipJsonBackupLauncher.launch(
+                                        createZipFileIntent.apply {
+                                            putExtra(
+                                                Intent.EXTRA_TITLE,
+                                                "literarylinc_zip_json_backup-${
+                                                    formatEpochAsString(System.currentTimeMillis())
+                                                }.zip"
+                                            )
+                                        }
+                                    )
+                                }
+                            )
+
+                            HorizontalDivider()
+                        }
+                    }
+
+                    item {
+                        ListItem(
+                            content = { Text(text = stringResource(LLString.restoreCSV)) },
+                            supportingContent = {
+                                Text(
+                                    text = stringResource(
+                                        LLString.restoreCSVDesc
+                                    )
+                                )
+                            },
+                            modifier = Modifier.clickable {
+                                openFileLauncher.launch("*/*")
+                            }
+                        )
+
+                        ListItem(
+                            content = { Text(text = stringResource(LLString.restoreZipJson)) },
+                            supportingContent = {
+                                Text(text = stringResource(LLString.restoreZipJsonDesc))
+                            },
+                            modifier = Modifier.clickable {
+                                openZipFileLauncher.launch("application/zip")
+                            }
+                        )
+                    }
                 },
                 modifier = Modifier.padding(it)
             )
@@ -259,6 +310,7 @@ private fun WorkInfo?.completionResult(): Boolean? =
         WorkInfo.State.SUCCEEDED -> true
         WorkInfo.State.FAILED,
         WorkInfo.State.CANCELLED -> false
+
         else -> null
     }
 

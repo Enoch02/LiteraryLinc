@@ -147,8 +147,12 @@
 <!--    <string name="show_confirmation_dialogs_desc">Display a warning dialog before the deletion of booklist and readerlist entries</string>-->
     <string name="create_csv_bkup">Create CSV backup</string>
     <string name="create_csv_bkup_desc">Backup entries in a CSV file. Images are encoded to base64</string>
+    <string name="create_zip_json_bkup">Create ZIP/JSON backup</string>
+    <string name="create_zip_json_bkup_desc">Backup entries and cover images in a ZIP file</string>
     <string name="restore_csv_bkup">Restore CSV backup</string>
     <string name="restore_csv_bkup_desc">Restore backup from a CSV file</string>
+    <string name="restore_zip_json_bkup">Restore ZIP/JSON backup</string>
+    <string name="restore_zip_json_bkup_desc">Restore backup from a ZIP file</string>
     <string name="backup_in_progress">Backup in progress</string>
     <string name="restore_in_progress">Restore in progress</string>
     <string name="progress_percent">%1$d%%</string>
@@ -157,7 +161,7 @@
     <string name="visit_repo_desc">View the source code</string>
     <string name="file_scan_desc">Auto scans, start scans, select scan locations</string>
     <string name="settings_desc">Theme, dynamic colors, app behavior</string>
-    <string name="bckup_res_desc"><![CDATA[CSV Backup & Restore]]></string>
+    <string name="bckup_res_desc"><![CDATA[CSV and ZIP Backup & Restore]]></string>
     <string name="about_desc">Version, licenses, check for updates</string>
     <string name="file_scan_freq">Automatic file scan frequency</string>
     <string name="auto_file_scan_freq_diag_title">Automatic file scan frequency</string>
