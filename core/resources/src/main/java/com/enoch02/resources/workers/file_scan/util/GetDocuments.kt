@@ -4,7 +4,6 @@ import android.content.ContentResolver
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
-import android.os.Build
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
@@ -22,9 +21,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.InputStream
 import java.security.MessageDigest
-import java.time.Instant
-import java.util.Calendar
-import java.util.Date
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -58,6 +54,17 @@ internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean 
 
 private fun DocumentFile.isSupportedDocument(): Boolean =
     isSupportedDocument(type, name)
+
+internal fun childFolderPath(parentPath: String, childName: String?): String {
+    val parent = parentPath.trim().trim('/')
+    val child = childName?.trim()?.trim('/').orEmpty()
+
+    return when {
+        parent.isEmpty() -> child
+        child.isEmpty() -> parent
+        else -> "$parent/$child"
+    }
+}
 
 internal fun isAutoTrackable(mimeType: String?, fileName: String?): Boolean {
     val cbzMimeTypes = setOf("application/x-cbz", "application/vnd.comicbook+zip")
@@ -98,7 +105,15 @@ suspend fun addDocumentsToDb(
         return
     }
     val semaphore = Semaphore(permits = 10)
-    addDocumentsToDb(context, documentFile, scanned, dao, semaphore)
+
+    addDocumentsToDb(
+        context = context,
+        documentFile = documentFile,
+        scanned = scanned,
+        dao = dao,
+        semaphore = semaphore,
+        sourceFolder = childFolderPath("", documentFile.name)
+    )
 }
 
 private suspend fun addDocumentsToDb(
@@ -106,7 +121,8 @@ private suspend fun addDocumentsToDb(
     documentFile: DocumentFile,
     scanned: List<Uri?>,
     dao: DocumentDao,
-    semaphore: Semaphore
+    semaphore: Semaphore,
+    sourceFolder: String
 ) {
     currentCoroutineContext().ensureActive()
 
@@ -138,8 +154,9 @@ private suspend fun addDocumentsToDb(
                             LLDocument(
                                 id = documentId,
                                 contentUri = fileUri,
-                                name = documentName.toString(),
+                                name = documentName,
                                 author = metadata?.author ?: "",
+                                sourceFolder = sourceFolder,
                                 pages = metadata?.pages ?: 0,
                                 currentPage = 0,
                                 sizeInMb = metadata?.sizeInMb ?: 0.0,
@@ -154,7 +171,14 @@ private suspend fun addDocumentsToDb(
                     }
                 }
             } else if (file.isDirectory) {
-                addDocumentsToDb(context, file, scanned, dao, semaphore)
+                addDocumentsToDb(
+                    context = context,
+                    documentFile = file,
+                    scanned = scanned,
+                    dao = dao,
+                    semaphore = semaphore,
+                    sourceFolder = childFolderPath(sourceFolder, file.name)
+                )
             }
         }
     }
@@ -197,7 +221,7 @@ private fun getDocumentMetadata(context: Context, uri: Uri): DocumentMetadata? {
                 }
             }
         }
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         // Ignore any exception and depend on default values for title
         // and size unless one was decoded
     } finally {
@@ -283,10 +307,3 @@ fun DocumentFile.getDocumentFileMd5(contentResolver: ContentResolver): String? {
     }
 }
 
-private fun getCurrentDate(): Date {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        Date.from(Instant.now())
-    } else {
-        Calendar.getInstance().time
-    }
-}

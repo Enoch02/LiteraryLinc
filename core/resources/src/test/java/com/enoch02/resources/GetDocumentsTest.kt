@@ -1,5 +1,6 @@
 package com.enoch02.resources
 
+import com.enoch02.resources.workers.file_scan.util.childFolderPath
 import com.enoch02.resources.workers.file_scan.util.documentNameWithoutExtension
 import com.enoch02.resources.workers.file_scan.util.isAutoTrackable
 import com.enoch02.resources.workers.file_scan.util.isSupportedDocument
@@ -45,5 +46,14 @@ class GetDocumentsTest {
     fun unsupportedMimeAndExtensionAreRejected() {
         assertFalse(isSupportedDocument("application/octet-stream", "notes.txt"))
         assertFalse(isSupportedDocument(null, null))
+    }
+
+    @Test
+    fun childFolderPathJoinsAndNormalizesSegments() {
+        assertEquals("Comics", childFolderPath("", "Comics"))
+        assertEquals("Comics/Saga", childFolderPath("Comics", "Saga"))
+        assertEquals("Comics/Saga", childFolderPath("Comics/", "/Saga/"))
+        assertEquals("", childFolderPath("", null))
+        assertEquals("Comics", childFolderPath(" /Comics/ ", " "))
     }
 }

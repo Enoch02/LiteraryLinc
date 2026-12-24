@@ -258,6 +258,8 @@ class ReaderListViewModel @Inject constructor(
                 val newBook = Book(
                     title = document.name,
                     author = document.author,
+                    seriesName = document.seriesName,
+                    seriesVolume = document.seriesVolume,
                     pagesRead = pagesRead,
                     pageCount = document.pages,
                     dateStarted = now,
