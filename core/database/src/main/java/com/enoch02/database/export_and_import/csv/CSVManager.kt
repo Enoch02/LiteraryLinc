@@ -33,12 +33,14 @@ class CSVManager(
     private val bookDao: BookDao,
     private val bookCoverRepository: BookCoverRepository
 ) {
-    suspend fun export(uri: Uri) {
+    suspend fun export(uri: Uri, onProgress: suspend (Int) -> Unit = {}) {
         val contentResolver = application.contentResolver
         val outputStream = contentResolver.openOutputStream(uri)
         val books = bookDao.getBooksNonFlow()
         val covers = bookCoverRepository.latestCoverPath
+        val total = books.size
 
+        onProgress(0)
         outputStream?.use { stream ->
             OutputStreamWriter(stream).use { writer ->
                 CSVWriter(writer).use { csvWriter ->
@@ -63,7 +65,7 @@ class CSVManager(
                     )
 
                     csvWriter.writeNext(header)
-                    books.forEach {
+                    books.forEachIndexed { index, it ->
                         val coverImagePath = it.coverImageName
                             ?.let { name -> covers.first()[name] }
                             ?.takeIf { path -> path.isNotBlank() && java.io.File(path).isFile }
@@ -97,17 +99,20 @@ class CSVManager(
 
                         csvWriter.writeNext(row)
                         Log.d(TAG, "export: ${it.title} exported")
+                        onProgress(percent(index + 1, total))
                     }
                 }
             }
         }
     }
 
-    suspend fun excelFriendlyExport(uri: Uri) {
+    suspend fun excelFriendlyExport(uri: Uri, onProgress: suspend (Int) -> Unit = {}) {
         val contentResolver = application.contentResolver
         val outputStream = contentResolver.openOutputStream(uri)
         val books = bookDao.getBooksNonFlow().sortedBy { it.title }
+        val total = books.size
 
+        onProgress(0)
         outputStream?.use { stream ->
             OutputStreamWriter(stream).use { writer ->
                 CSVWriter(writer).use { csvWriter ->
@@ -130,7 +135,7 @@ class CSVManager(
                     )
 
                     csvWriter.writeNext(header)
-                    books.forEach {
+                    books.forEachIndexed { index, it ->
                         val row = arrayOf(
                             it.title,
                             it.author,
@@ -151,6 +156,7 @@ class CSVManager(
 
                         csvWriter.writeNext(row)
                         Log.d(TAG, "export: ${it.title} exported")
+                        onProgress(percent(index + 1, total))
                     }
                 }
             }
@@ -159,7 +165,8 @@ class CSVManager(
 
     suspend fun import(
         uri: Uri,
-        conflictMode: CsvImportConflictMode = CsvImportConflictMode.SKIP
+        conflictMode: CsvImportConflictMode = CsvImportConflictMode.SKIP,
+        onProgress: suspend (Int) -> Unit = {}
     ): Result<Unit> {
         try {
             val inputStream = application.contentResolver.openInputStream(uri)
@@ -171,12 +178,13 @@ class CSVManager(
                     .withIgnoreLeadingWhiteSpace(true)
                     .withThrowExceptions(false)
                     .build()
-                val iterator = csvBean.iterator()
+                val rows = csvBean.iterator().asSequence().toList()
+                val total = rows.size
 
+                onProgress(0)
                 val processedTitles = mutableSetOf<String>()
 
-                while (iterator.hasNext()) {
-                    val row = iterator.next()
+                rows.forEachIndexed { index, row ->
                     val title = row.title.trim()
                     val comparisonTitle = title.lowercase(java.util.Locale.ROOT)
                     if (!processedTitles.add(comparisonTitle)) {
@@ -198,6 +206,7 @@ class CSVManager(
                             }
                         }
                     }
+                    onProgress(percent(index + 1, total))
                 }
             }
         } catch (e: Exception) {
@@ -277,6 +286,9 @@ class CSVManager(
             bookDao.insertBook(mergedBook)
         }
     }
+
+    private fun percent(completed: Int, total: Int): Int =
+        if (total == 0) 100 else (completed * 100 / total)
 }
 
 
