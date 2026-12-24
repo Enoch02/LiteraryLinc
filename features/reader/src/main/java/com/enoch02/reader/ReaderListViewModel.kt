@@ -12,8 +12,12 @@ import com.enoch02.database.model.Book.Companion.BookStatus
 import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.ReaderFilter
 import com.enoch02.database.model.ReaderSorting
+import com.enoch02.database.model.SeriesGrouping
 import com.enoch02.database.model.deleteDocument
 import com.enoch02.database.model.existsAsFile
+import com.enoch02.database.model.groupSeriesItems
+import com.enoch02.database.model.toSeriesMetadata
+import com.enoch02.database.model.toSeriesProgressItem
 import com.enoch02.database.util.currentDateEpochMillis
 import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.settings.SettingsRepository
@@ -70,6 +74,14 @@ class ReaderListViewModel @Inject constructor(
             initialValue = ReaderSorting.LAST_READ
         )
 
+    val groupBySeries: StateFlow<Boolean> = settingsRepository.getPreference(
+        SettingsRepository.BooleanPreferenceType.READER_GROUP_BY_SERIES
+    ).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = false
+    )
+
     init {
         viewModelScope.launch {
             val savedOrdinal = settingsRepository.getPreference(
@@ -115,6 +127,28 @@ class ReaderListViewModel @Inject constructor(
             initialValue = DocumentsState.Loading
         )
 
+    val groupedDocumentsState: StateFlow<GroupedDocumentsState> = documentsState
+        .map { state ->
+            when (state) {
+                DocumentsState.Loading -> GroupedDocumentsState.Loading
+
+                is DocumentsState.Loaded -> GroupedDocumentsState.Loaded(
+                    groupSeriesItems(
+                        items = state.documents,
+                        metadata = { it.toSeriesMetadata() },
+                        progress = { it.toSeriesProgressItem() },
+                        includeFallbackSuggestions = true
+                    )
+                )
+            }
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = GroupedDocumentsState.Loading
+        )
+
     @OptIn(FlowPreview::class)
     val searchResults: StateFlow<List<LLDocument>> = _searchQuery
         .debounce { query -> if (query.isEmpty()) 0L else SEARCH_DEBOUNCE_MS }
@@ -143,6 +177,15 @@ class ReaderListViewModel @Inject constructor(
 
     fun updateSorting(newSorting: ReaderSorting) {
         _query.update { it.copy(sorting = newSorting) }
+    }
+
+    fun updateGroupBySeries(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            settingsRepository.switchPreference(
+                SettingsRepository.BooleanPreferenceType.READER_GROUP_BY_SERIES,
+                enabled
+            )
+        }
     }
 
     fun changeFilter(newFilter: ReaderFilter) {
@@ -411,4 +454,9 @@ private const val SEARCH_DEBOUNCE_MS = 300L
 sealed class DocumentsState {
     data object Loading : DocumentsState()
     data class Loaded(val documents: List<LLDocument>) : DocumentsState()
+}
+
+sealed class GroupedDocumentsState {
+    data object Loading : GroupedDocumentsState()
+    data class Loaded(val grouping: SeriesGrouping<LLDocument>) : GroupedDocumentsState()
 }

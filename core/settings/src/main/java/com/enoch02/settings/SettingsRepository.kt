@@ -72,6 +72,7 @@ class SettingsRepository(private val context: Context) {
         val autoScanFilesKey = booleanPreferencesKey("auto_scan_files")
         val showDocViewerBars = booleanPreferencesKey("show_doc_viewer_bars")
         val booklistGroupBySeriesKey = booleanPreferencesKey("booklist_group_by_series")
+        val readerGroupBySeriesKey = booleanPreferencesKey("reader_group_by_series")
 
         val currentReaderFilterKey = intPreferencesKey("current_reader_filter")
         val currentBooklistStatusFilterKey = intPreferencesKey("current_booklist_status_filter")
@@ -94,6 +95,7 @@ class SettingsRepository(private val context: Context) {
             BooleanPreferenceType.AUTO_SCAN_FILES -> Keys.autoScanFilesKey
             BooleanPreferenceType.SHOW_DOC_VIEWER_BARS -> Keys.showDocViewerBars
             BooleanPreferenceType.BOOKLIST_GROUP_BY_SERIES -> Keys.booklistGroupBySeriesKey
+            BooleanPreferenceType.READER_GROUP_BY_SERIES -> Keys.readerGroupBySeriesKey
         }
     }
 
@@ -122,7 +124,8 @@ class SettingsRepository(private val context: Context) {
         VOLUME_BTN_PAGING,
         AUTO_SCAN_FILES,
         SHOW_DOC_VIEWER_BARS,
-        BOOKLIST_GROUP_BY_SERIES
+        BOOKLIST_GROUP_BY_SERIES,
+        READER_GROUP_BY_SERIES
     }
 
     enum class IntPreferenceType {

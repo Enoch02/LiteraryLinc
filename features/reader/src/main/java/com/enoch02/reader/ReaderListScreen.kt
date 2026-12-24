@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,6 +68,7 @@ import com.enoch02.reader.components.NoDocumentView
 import com.enoch02.reader.components.ReaderListItem
 import com.enoch02.reader.components.ReaderListSortOptionsAlert
 import com.enoch02.reader.components.ReaderSearchBottomSheet
+import com.enoch02.reader.components.ReaderSeriesHeader
 import com.enoch02.reader.components.ReaderTopAppBar
 import com.enoch02.resources.LLString
 import com.enoch02.resources.composables.ListSelectionTopRow
@@ -88,7 +91,9 @@ fun ReaderListScreen(
     val selectedDocumentsState = viewModel.selectedDocuments.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val sorting by viewModel.sorting.collectAsStateWithLifecycle()
+    val groupBySeries by viewModel.groupBySeries.collectAsStateWithLifecycle()
     val arrangedDocs by viewModel.documentsState.collectAsStateWithLifecycle()
+    val groupedDocs by viewModel.groupedDocumentsState.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val trackedDocumentIds by viewModel.trackedDocumentIds.collectAsStateWithLifecycle()
     val covers by viewModel.covers.collectAsStateWithLifecycle()
@@ -183,6 +188,8 @@ fun ReaderListScreen(
         modifier = modifier,
         topBar = {
             ReaderTopAppBar(
+                groupBySeries = groupBySeries,
+                onToggleGroupBySeries = { viewModel.updateGroupBySeries(!groupBySeries) },
                 onSearch = { isSearching = true },
                 onShowSorting = { showReaderListSortOptions = true }
             )
@@ -192,6 +199,8 @@ fun ReaderListScreen(
             ScreenContent(
                 modifier = Modifier.padding(paddingValues),
                 documentsState = arrangedDocs,
+                groupedDocumentsState = groupedDocs,
+                groupBySeries = groupBySeries,
                 selectedDocumentsState = selectedDocumentsState,
                 searchResults = searchResults,
                 trackedDocumentIds = trackedDocumentIds,
@@ -244,6 +253,8 @@ fun ReaderListScreen(
 @Composable
 private fun ScreenContent(
     documentsState: DocumentsState,
+    groupedDocumentsState: GroupedDocumentsState,
+    groupBySeries: Boolean,
     selectedDocumentsState: State<Set<String>>,
     searchResults: List<LLDocument>,
     trackedDocumentIds: Set<String>,
@@ -271,8 +282,8 @@ private fun ScreenContent(
     onFilterSelected: (ReaderFilter) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val dividerColor = MaterialTheme.colorScheme.outlineVariant
     val scrollAreaState = rememberScrollAreaState(listState)
+    val expandedSeries = remember { mutableStateMapOf<String, Boolean>() }
 
     UnstyledScrollArea(
         state = scrollAreaState,
@@ -297,107 +308,162 @@ private fun ScreenContent(
                             )
                         }
 
-                        when (documentsState) {
-                            is DocumentsState.Loading -> {
-                                item(key = "loading", contentType = "loading") {
-                                    Box(
-                                        modifier = Modifier.fillParentMaxSize(),
-                                        contentAlignment = Alignment.Center
-                                    ) { CircularProgressIndicator() }
-                                }
-                            }
-
-                            is DocumentsState.Loaded -> {
-                                if (documentsState.documents.isEmpty()) {
-                                    item(key = "no_documents", contentType = "empty") {
-                                        NoDocumentView(
-                                            filter = filter,
-                                            onScanForDocs = onScanForDocs,
-                                            modifier = Modifier.fillParentMaxSize()
-                                        )
+                        if (groupBySeries) {
+                            when (groupedDocumentsState) {
+                                GroupedDocumentsState.Loading -> {
+                                    item(key = "loading", contentType = "loading") {
+                                        Box(
+                                            modifier = Modifier.fillParentMaxSize(),
+                                            contentAlignment = Alignment.Center
+                                        ) { CircularProgressIndicator() }
                                     }
-                                } else {
-                                    itemsIndexed(
-                                        items = documentsState.documents,
-                                        key = { _, item -> item.id },
-                                        contentType = { _, _ -> "document" },
-                                        itemContent = { index, document ->
-                                            val selected by remember(
-                                                document.id,
-                                                selectedDocumentsState
-                                            ) {
-                                                derivedStateOf {
-                                                    document.id in selectedDocumentsState.value
-                                                }
-                                            }
+                                }
 
-                                            val showDivider =
-                                                index != documentsState.documents.lastIndex
-
-                                            ReaderListItem(
-                                                document = document,
-                                                documentInBookList = document.id in trackedDocumentIds,
-                                                cover = covers[document.cover],
-                                                modifier = Modifier
-                                                    .then(
-                                                        if (showDivider) {
-                                                            Modifier.drawBehind {
-                                                                val strokeWidth = 1.dp.toPx()
-                                                                val y =
-                                                                    size.height - strokeWidth / 2f
-                                                                drawLine(
-                                                                    color = dividerColor,
-                                                                    start = Offset(0f, y),
-                                                                    end = Offset(size.width, y),
-                                                                    strokeWidth = strokeWidth
-                                                                )
-                                                            }
-                                                        } else {
-                                                            Modifier
-                                                        }
-                                                    )
-                                                    .padding(1.dp)
-                                                    .then(
-                                                        if (selected) {
-                                                            Modifier.border(
-                                                                width = 2.dp,
-                                                                color = MaterialTheme.colorScheme.primary,
-                                                                shape = RoundedCornerShape(4.dp)
-                                                            )
-                                                        } else {
-                                                            Modifier
-                                                        }
-                                                    ),
-                                                onClick = {
-                                                    onDocumentClick(document)
-                                                },
-                                                onLongClick = {
-                                                    onDocumentLongClick(document)
-                                                },
-                                                onAddToFavoritesClicked = {
-                                                    onAddToFavoritesClicked(document)
-                                                },
-                                                onMarkAsReadClicked = {
-                                                    onMarkAsReadClicked(document)
-                                                },
-                                                onAddToBookList = {
-                                                    onAddToBookList(document)
-                                                },
-                                                onRemoveFromBookList = {
-                                                    onRemoveFromBookList(document.id)
-                                                },
-                                                onToggleAutoTracking = {
-                                                    onToggleAutoTracking(document)
-                                                },
-                                                onShare = {
-                                                    onShare(document)
-                                                },
-                                                onDeleteDocument = {
-                                                    onDeleteDocument(document)
-                                                }
+                                is GroupedDocumentsState.Loaded -> {
+                                    val grouping = groupedDocumentsState.grouping
+                                    if (grouping.groups.isEmpty() && grouping.ungrouped.isEmpty()) {
+                                        item(key = "no_documents", contentType = "empty") {
+                                            NoDocumentView(
+                                                filter = filter,
+                                                onScanForDocs = onScanForDocs,
+                                                modifier = Modifier.fillParentMaxSize()
                                             )
                                         }
-                                    )
+                                    } else {
+                                        grouping.groups.forEach { group ->
+                                            val isExpanded =
+                                                expandedSeries[group.normalizedName] == true
+
+                                            item(
+                                                key = "series-${group.normalizedName}",
+                                                contentType = "series"
+                                            ) {
+                                                ReaderSeriesHeader(
+                                                    group = group,
+                                                    expanded = isExpanded,
+                                                    onToggle = {
+                                                        expandedSeries[group.normalizedName] =
+                                                            !isExpanded
+                                                    },
+                                                    modifier = Modifier.padding(
+                                                        horizontal = 8.dp,
+                                                        vertical = 4.dp
+                                                    )
+                                                )
+                                            }
+
+                                            if (isExpanded) {
+                                                items(
+                                                    items = group.items,
+                                                    key = { document -> document.id },
+                                                    contentType = { "document" }
+                                                ) { document ->
+                                                    ReaderDocumentRow(
+                                                        document = document,
+                                                        showDivider = true,
+                                                        selectedDocumentsState = selectedDocumentsState,
+                                                        trackedDocumentIds = trackedDocumentIds,
+                                                        covers = covers,
+                                                        onDocumentClick = onDocumentClick,
+                                                        onDocumentLongClick = onDocumentLongClick,
+                                                        onAddToFavoritesClicked = onAddToFavoritesClicked,
+                                                        onMarkAsReadClicked = onMarkAsReadClicked,
+                                                        onAddToBookList = onAddToBookList,
+                                                        onRemoveFromBookList = onRemoveFromBookList,
+                                                        onToggleAutoTracking = onToggleAutoTracking,
+                                                        onShare = onShare,
+                                                        onDeleteDocument = onDeleteDocument
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        if (grouping.ungrouped.isNotEmpty()) {
+                                            item(
+                                                key = "ungrouped-header",
+                                                contentType = "header"
+                                            ) {
+                                                Text(
+                                                    text = stringResource(LLString.ungroupedBooks),
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    modifier = Modifier.padding(
+                                                        horizontal = 12.dp,
+                                                        vertical = 8.dp
+                                                    )
+                                                )
+                                            }
+
+                                            items(
+                                                items = grouping.ungrouped,
+                                                key = { document -> document.id },
+                                                contentType = { "document" }
+                                            ) { document ->
+                                                ReaderDocumentRow(
+                                                    document = document,
+                                                    showDivider = true,
+                                                    selectedDocumentsState = selectedDocumentsState,
+                                                    trackedDocumentIds = trackedDocumentIds,
+                                                    covers = covers,
+                                                    onDocumentClick = onDocumentClick,
+                                                    onDocumentLongClick = onDocumentLongClick,
+                                                    onAddToFavoritesClicked = onAddToFavoritesClicked,
+                                                    onMarkAsReadClicked = onMarkAsReadClicked,
+                                                    onAddToBookList = onAddToBookList,
+                                                    onRemoveFromBookList = onRemoveFromBookList,
+                                                    onToggleAutoTracking = onToggleAutoTracking,
+                                                    onShare = onShare,
+                                                    onDeleteDocument = onDeleteDocument
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            when (documentsState) {
+                                is DocumentsState.Loading -> {
+                                    item(key = "loading", contentType = "loading") {
+                                        Box(
+                                            modifier = Modifier.fillParentMaxSize(),
+                                            contentAlignment = Alignment.Center
+                                        ) { CircularProgressIndicator() }
+                                    }
+                                }
+
+                                is DocumentsState.Loaded -> {
+                                    if (documentsState.documents.isEmpty()) {
+                                        item(key = "no_documents", contentType = "empty") {
+                                            NoDocumentView(
+                                                filter = filter,
+                                                onScanForDocs = onScanForDocs,
+                                                modifier = Modifier.fillParentMaxSize()
+                                            )
+                                        }
+                                    } else {
+                                        itemsIndexed(
+                                            items = documentsState.documents,
+                                            key = { _, item -> item.id },
+                                            contentType = { _, _ -> "document" },
+                                            itemContent = { index, document ->
+                                                ReaderDocumentRow(
+                                                    document = document,
+                                                    showDivider = index != documentsState.documents.lastIndex,
+                                                    selectedDocumentsState = selectedDocumentsState,
+                                                    trackedDocumentIds = trackedDocumentIds,
+                                                    covers = covers,
+                                                    onDocumentClick = onDocumentClick,
+                                                    onDocumentLongClick = onDocumentLongClick,
+                                                    onAddToFavoritesClicked = onAddToFavoritesClicked,
+                                                    onMarkAsReadClicked = onMarkAsReadClicked,
+                                                    onAddToBookList = onAddToBookList,
+                                                    onRemoveFromBookList = onRemoveFromBookList,
+                                                    onToggleAutoTracking = onToggleAutoTracking,
+                                                    onShare = onShare,
+                                                    onDeleteDocument = onDeleteDocument
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -442,6 +508,73 @@ private fun ScreenContent(
         onToggleAutoTracking = onToggleAutoTracking,
         onDeleteDocument = onDeleteDocument,
         onShare = onShare
+    )
+}
+
+@Composable
+private fun ReaderDocumentRow(
+    document: LLDocument,
+    showDivider: Boolean,
+    selectedDocumentsState: State<Set<String>>,
+    trackedDocumentIds: Set<String>,
+    covers: Map<String, String?>,
+    onDocumentClick: (LLDocument) -> Unit,
+    onDocumentLongClick: (LLDocument) -> Unit,
+    onAddToFavoritesClicked: (LLDocument) -> Unit,
+    onMarkAsReadClicked: (LLDocument) -> Unit,
+    onAddToBookList: (LLDocument) -> Unit,
+    onRemoveFromBookList: (String) -> Unit,
+    onToggleAutoTracking: (LLDocument) -> Unit,
+    onShare: (LLDocument) -> Unit,
+    onDeleteDocument: (LLDocument) -> Unit,
+) {
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant
+    val selected by remember(document.id, selectedDocumentsState) {
+        derivedStateOf { document.id in selectedDocumentsState.value }
+    }
+
+    ReaderListItem(
+        document = document,
+        documentInBookList = document.id in trackedDocumentIds,
+        cover = covers[document.cover],
+        modifier = Modifier
+            .then(
+                if (showDivider) {
+                    Modifier.drawBehind {
+                        val strokeWidth = 1.dp.toPx()
+                        val y = size.height - strokeWidth / 2f
+                        drawLine(
+                            color = dividerColor,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = strokeWidth
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            )
+            .padding(1.dp)
+            .then(
+                if (selected) {
+                    Modifier.border(
+                        width = 2.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(4.dp)
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        onClick = { onDocumentClick(document) },
+        onLongClick = { onDocumentLongClick(document) },
+        onAddToFavoritesClicked = { onAddToFavoritesClicked(document) },
+        onMarkAsReadClicked = { onMarkAsReadClicked(document) },
+        onAddToBookList = { onAddToBookList(document) },
+        onRemoveFromBookList = { onRemoveFromBookList(document.id) },
+        onToggleAutoTracking = { onToggleAutoTracking(document) },
+        onShare = { onShare(document) },
+        onDeleteDocument = { onDeleteDocument(document) }
     )
 }
 
@@ -525,6 +658,8 @@ private fun ReaderListContentPreview() {
         ScreenContent(
             modifier = Modifier.padding(paddingValues),
             documentsState = DocumentsState.Loaded(documents),
+            groupedDocumentsState = GroupedDocumentsState.Loading,
+            groupBySeries = false,
             selectedDocumentsState = selectedDocumentsState,
             searchResults = emptyList(),
             trackedDocumentIds = setOf("doc-1"),

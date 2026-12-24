@@ -50,6 +50,9 @@ object LLString {
     val seriesVolumeNumber = R.string.series_volume_number
     val noBooksAvailable = R.string.no_books_available
     val apply = R.string.apply
+    val seriesCompletedItems = R.string.series_completed_items
+    val expandSeriesGroup = R.string.expand_series_group
+    val collapseSeriesGroup = R.string.collapse_series_group
     val yes = R.string.yes
     val no = R.string.no
     val deleteEntryWarning = R.string.delete_entry_warning
