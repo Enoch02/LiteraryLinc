@@ -211,6 +211,8 @@ object LLString {
     val fastestBookCompleted = R.string.fastest_book_completed
     val currentlyReading = R.string.currently_reading
     val completedThisYear = R.string.completed_this_year
+    val completionHistory = R.string.completion_history
+    val completionYearCount = R.string.completion_year_count
     val roughEstimate = R.string.rough_estimate
     val avgRating = R.string.average_rating
     val editReadingGoalDesc = R.string.edit_reading_goal_desc

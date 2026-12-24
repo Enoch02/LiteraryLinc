@@ -31,6 +31,7 @@ class StatsViewModel @Inject constructor(
     var fastestCompletedBook by mutableStateOf("")
     var booksReadThisYear by mutableIntStateOf(0)
     var averageRating by mutableIntStateOf(0)
+    var completedBooksByYear by mutableStateOf<Map<Int, Int>>(emptyMap())
 
     var currentReadingStreak = readingProgressManager.getReadingStreak()
     var longestReadingStreak = readingProgressManager.getLongestReadingStreak()
@@ -52,6 +53,7 @@ class StatsViewModel @Inject constructor(
                 computeFastestCompletedBook(books)
                 booksReadThisYear = computeBooksReadThisYear(books)
                 averageRating = computeAverageRating(books)
+                completedBooksByYear = completedBooksByYear(books)
             }
         }
     }

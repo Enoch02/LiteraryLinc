@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -58,13 +61,24 @@ fun StatsScreen(
     val formattedStreakMessage = if (currentStreak == 0) {
         stringResource(LLString.startReadingToBuildStreak)
     } else {
-        val streakDays = pluralStringResource(com.enoch02.resources.R.plurals.streak_days, currentStreak, currentStreak)
-        stringResource(LLString.readingStreak, if (currentStreak > 7) "🔥$streakDays" else streakDays)
+        val streakDays = pluralStringResource(
+            com.enoch02.resources.R.plurals.streak_days,
+            currentStreak,
+            currentStreak
+        )
+        stringResource(
+            LLString.readingStreak,
+            if (currentStreak > 7) "🔥$streakDays" else streakDays
+        )
     }
     val formattedLongestStreakMessage = if (longestStreak == 0) {
         stringResource(LLString.none)
     } else {
-        pluralStringResource(com.enoch02.resources.R.plurals.streak_days, longestStreak, longestStreak)
+        pluralStringResource(
+            com.enoch02.resources.R.plurals.streak_days,
+            longestStreak,
+            longestStreak
+        )
     }
 
     val readingGoal by viewModel.readingGoal.collectAsState(0)
@@ -115,98 +129,137 @@ fun StatsScreen(
                     .padding(paddingValues)
                     .padding(8.dp),
                 content = {
-            StreakView(streakMessage = formattedStreakMessage)
+                    StreakView(streakMessage = formattedStreakMessage)
 
-            Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp))
 
-            ReadingProgressView(
-                modifier = Modifier,
-                progress = readingProgress,
-                goal = readingGoal
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(LLString.roughEstimate),
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
-
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier
-                    .padding(bottom = 4.dp)
-            ) {
-                item {
-                    QuickStatCard(
-                        title = stringResource(LLString.totalBooksRead),
-                        value = viewModel.totalCount.withCommas(),
-                        icon = Icons.AutoMirrored.Rounded.MenuBook
+                    ReadingProgressView(
+                        modifier = Modifier,
+                        progress = readingProgress,
+                        goal = readingGoal
                     )
-                }
 
-                item {
-                    QuickStatCard(
-                        title = stringResource(LLString.pagesRead),
-                        value = viewModel.pagesReadCount.withCommas(),
-                        icon = Icons.AutoMirrored.Rounded.MenuBook
-                    )
-                }
+                    Spacer(Modifier.height(4.dp))
 
-                item {
-                    QuickStatCard(
-                        title = stringResource(LLString.totalHours),
-                        value = viewModel.totalHoursRead.withCommas(),
-                        icon = Icons.Rounded.AccessTime
-                    )
-                }
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(LLString.roughEstimate),
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
 
-                item {
-                    QuickStatCard(
-                        title = stringResource(LLString.fastestBookCompleted),
-                        value = viewModel.fastestCompletedBook,
-                        icon = Icons.Rounded.Timelapse
-                    )
-                }
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier
+                            .padding(bottom = 4.dp)
+                    ) {
+                        if (viewModel.completedBooksByYear.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Column(modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(8.dp)) {
+                                    Text(
+                                        text = stringResource(LLString.completionHistory),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    val maxCount =
+                                        viewModel.completedBooksByYear.values.maxOrNull() ?: 1
+                                    viewModel.completedBooksByYear.forEach { (year, count) ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 8.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = year.toString(),
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            LinearProgressIndicator(
+                                                progress = { count.toFloat() / maxCount },
+                                                modifier = Modifier.weight(2f)
+                                            )
+                                            Text(
+                                                text = stringResource(
+                                                    LLString.completionYearCount,
+                                                    count
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
-                item {
-                    QuickStatCard(
-                        title = stringResource(LLString.reading),
-                        value = stringResource(
-                            LLString.currentlyReading,
-                            viewModel.currentlyReadingCount
-                        ),
-                        icon = Icons.AutoMirrored.Rounded.ReadMore
-                    )
-                }
+                        item {
+                            QuickStatCard(
+                                title = stringResource(LLString.totalBooksRead),
+                                value = viewModel.totalCount.withCommas(),
+                                icon = Icons.AutoMirrored.Rounded.MenuBook
+                            )
+                        }
 
-                item {
-                    QuickStatCard(
-                        title = stringResource(LLString.longestStreak),
-                        value = formattedLongestStreakMessage,
-                        icon = Icons.Rounded.CalendarMonth
-                    )
-                }
+                        item {
+                            QuickStatCard(
+                                title = stringResource(LLString.pagesRead),
+                                value = viewModel.pagesReadCount.withCommas(),
+                                icon = Icons.AutoMirrored.Rounded.MenuBook
+                            )
+                        }
 
-                item {
-                    QuickStatCard(
-                        title = stringResource(LLString.completedThisYear),
-                        value = viewModel.booksReadThisYear.withCommas(),
-                        icon = Icons.Rounded.Check
-                    )
-                }
+                        item {
+                            QuickStatCard(
+                                title = stringResource(LLString.totalHours),
+                                value = viewModel.totalHoursRead.withCommas(),
+                                icon = Icons.Rounded.AccessTime
+                            )
+                        }
 
-                item {
-                    QuickStatCard(
-                        title = stringResource(LLString.avgRating),
-                        value = viewModel.averageRating.toString(),
-                        icon = Icons.Rounded.StarRate
-                    )
-                }
-            }
+                        item {
+                            QuickStatCard(
+                                title = stringResource(LLString.fastestBookCompleted),
+                                value = viewModel.fastestCompletedBook,
+                                icon = Icons.Rounded.Timelapse
+                            )
+                        }
+
+                        item {
+                            QuickStatCard(
+                                title = stringResource(LLString.reading),
+                                value = stringResource(
+                                    LLString.currentlyReading,
+                                    viewModel.currentlyReadingCount
+                                ),
+                                icon = Icons.AutoMirrored.Rounded.ReadMore
+                            )
+                        }
+
+                        item {
+                            QuickStatCard(
+                                title = stringResource(LLString.longestStreak),
+                                value = formattedLongestStreakMessage,
+                                icon = Icons.Rounded.CalendarMonth
+                            )
+                        }
+
+                        item {
+                            QuickStatCard(
+                                title = stringResource(LLString.completedThisYear),
+                                value = viewModel.booksReadThisYear.withCommas(),
+                                icon = Icons.Rounded.Check
+                            )
+                        }
+
+                        item {
+                            QuickStatCard(
+                                title = stringResource(LLString.avgRating),
+                                value = viewModel.averageRating.toString(),
+                                icon = Icons.Rounded.StarRate
+                            )
+                        }
+                    }
                 }
             )
         }

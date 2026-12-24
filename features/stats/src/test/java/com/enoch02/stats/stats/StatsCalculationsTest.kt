@@ -42,11 +42,36 @@ class StatsCalculationsTest {
     fun fastestCompletedBookSkipsIncompleteAndInvalidBooks() {
         val day = TimeUnit.DAYS.toMillis(1)
         val books = listOf(
-            book(title = "Incomplete", start = 0L, end = day, status = Book.Companion.BookStatus.READING.strName),
-            book(title = "Missing dates", start = null, end = null, status = Book.Companion.BookStatus.COMPLETED.strName),
-            book(title = "Invalid dates", start = 2 * day, end = day, status = Book.Companion.BookStatus.COMPLETED.strName),
-            book(title = "Three days", start = 0L, end = 3 * day, status = Book.Companion.BookStatus.COMPLETED.strName),
-            book(title = "One day", start = 0L, end = day, status = Book.Companion.BookStatus.COMPLETED.strName)
+            book(
+                title = "Incomplete",
+                start = 0L,
+                end = day,
+                status = Book.Companion.BookStatus.READING.strName
+            ),
+            book(
+                title = "Missing dates",
+                start = null,
+                end = null,
+                status = Book.Companion.BookStatus.COMPLETED.strName
+            ),
+            book(
+                title = "Invalid dates",
+                start = 2 * day,
+                end = day,
+                status = Book.Companion.BookStatus.COMPLETED.strName
+            ),
+            book(
+                title = "Three days",
+                start = 0L,
+                end = 3 * day,
+                status = Book.Companion.BookStatus.COMPLETED.strName
+            ),
+            book(
+                title = "One day",
+                start = 0L,
+                end = day,
+                status = Book.Companion.BookStatus.COMPLETED.strName
+            )
         )
 
         assertEquals("One day", findFastestCompletedBookTitle(books))
