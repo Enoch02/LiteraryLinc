@@ -19,6 +19,7 @@ import com.enoch02.database.model.toSeriesProgressItem
 import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.resources.extensions.uniqueAdd
 import com.enoch02.resources.extensions.uniqueAddAll
+import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,7 @@ class BookListViewModel @Inject constructor(
     private val documentDao: DocumentDao,
     bookCoverRepository: BookCoverRepository,
     private val settingsRepository: SettingsRepository,
+    private val libraryDeletionRepository: LibraryDeletionRepository,
 ) : ViewModel() {
     private val books = bookDao.getBooks()
     private val covers = bookCoverRepository.latestCoverPath
@@ -218,7 +220,9 @@ class BookListViewModel @Inject constructor(
     }
 
     fun deleteBook(id: Int) {
-        viewModelScope.launch(Dispatchers.IO) { bookDao.deleteBook(id) }
+        viewModelScope.launch(Dispatchers.IO) {
+            libraryDeletionRepository.deleteBook(id)
+        }
     }
 
     fun isBookSelected(id: Int): Boolean = _selectedBooks.contains(id)
@@ -233,12 +237,11 @@ class BookListViewModel @Inject constructor(
 
     fun deleteSelectedBooks() {
         viewModelScope.launch(Dispatchers.IO) {
-            val iterator = _selectedBooks.iterator()
+            val selectedIds = _selectedBooks.toList()
+            if (selectedIds.isEmpty()) return@launch
 
-            while (iterator.hasNext()) {
-                deleteBook(iterator.next())
-                iterator.remove()
-            }
+            libraryDeletionRepository.deleteBooks(selectedIds)
+            _selectedBooks.removeAll(selectedIds.toSet())
         }
     }
 

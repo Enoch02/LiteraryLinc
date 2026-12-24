@@ -10,6 +10,7 @@ import com.enoch02.database.model.groupSeriesItems
 import com.enoch02.database.model.normalizeSeriesName
 import com.enoch02.database.model.toSeriesMetadata
 import com.enoch02.database.model.toSeriesProgressItem
+import com.enoch02.resources.library.LibraryDeletionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +21,8 @@ import javax.inject.Inject
 @HiltViewModel
 class SeriesDetailViewModel @Inject constructor(
     private val bookDao: BookDao,
-    bookCoverRepository: BookCoverRepository
+    bookCoverRepository: BookCoverRepository,
+    private val libraryDeletionRepository: LibraryDeletionRepository
 ) : ViewModel() {
     val covers = bookCoverRepository.latestCoverPath
 
@@ -40,7 +42,7 @@ class SeriesDetailViewModel @Inject constructor(
 
     fun deleteBook(id: Int) {
         viewModelScope.launch(Dispatchers.IO) {
-            bookDao.deleteBook(id)
+            libraryDeletionRepository.deleteBook(id)
         }
     }
 }
