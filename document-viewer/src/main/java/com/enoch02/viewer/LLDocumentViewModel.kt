@@ -25,7 +25,7 @@ import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book.Companion.BookStatus
 import com.enoch02.database.model.LLDocument
-import com.enoch02.database.model.chaptersVisible
+import com.enoch02.database.model.chaptersTrackable
 import com.enoch02.database.util.currentDateEpochMillis
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.model.Item
@@ -590,7 +590,7 @@ class LLDocumentViewModel @Inject constructor(
 
         book?.let { theBook ->
             val pageUpdatesApply = theBook.pagesRead <= document.currentPage
-            val chapterUpdate = if (theBook.chaptersVisible() && chapterStartPages.isNotEmpty()) {
+            val chapterUpdate = if (theBook.chaptersTrackable() && chapterStartPages.isNotEmpty()) {
                 ChapterProgress.merge(
                     existingChaptersRead = theBook.chaptersRead,
                     existingTotalChapters = theBook.totalChapters,

@@ -41,11 +41,16 @@ fun chaptersVisible(type: String): Boolean = when (bookTypeOf(type)) {
     BookType.NOVEL, BookType.NON_FICTION -> false
 }
 
+fun chaptersTrackable(type: String): Boolean =
+    chaptersVisible(type) || bookTypeOf(type) == BookType.NON_FICTION
+
 fun Book.pagesVisible(): Boolean = pagesVisible(type)
 
 fun Book.volumesVisible(): Boolean = volumesVisible(type)
 
 fun Book.chaptersVisible(): Boolean = chaptersVisible(type)
+
+fun Book.chaptersTrackable(): Boolean = chaptersTrackable(type)
 
 fun primaryProgressFor(
     type: String,

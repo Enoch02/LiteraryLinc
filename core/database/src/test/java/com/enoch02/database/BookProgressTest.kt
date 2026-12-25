@@ -3,6 +3,7 @@ package com.enoch02.database
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.Book.Companion.BookType
 import com.enoch02.database.model.ProgressMetric
+import com.enoch02.database.model.chaptersTrackable
 import com.enoch02.database.model.chaptersVisible
 import com.enoch02.database.model.pagesVisible
 import com.enoch02.database.model.primaryProgress
@@ -48,6 +49,15 @@ class BookProgressTest {
             assertFalse(volumesVisible(type.strName))
             assertFalse(chaptersVisible(type.strName))
         }
+    }
+
+    @Test
+    fun nonFictionChaptersAreTrackableWithoutChangingVisibility() {
+        listOf(BookType.MANGA, BookType.COMIC, BookType.LN, BookType.ANY, BookType.NON_FICTION).forEach { type ->
+            assertTrue(chaptersTrackable(type.strName))
+        }
+        assertFalse(chaptersVisible(BookType.NON_FICTION.strName))
+        assertFalse(chaptersTrackable(BookType.NOVEL.strName))
     }
 
     @Test
