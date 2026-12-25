@@ -32,8 +32,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.enoch02.booklist.R
 import com.enoch02.database.model.Book
-import com.enoch02.database.model.SeriesGroup
-import com.enoch02.database.model.SeriesGrouping
+import com.enoch02.series.SeriesGroup
+import com.enoch02.series.SeriesGrouping
 import com.enoch02.resources.LLString
 import com.enoch02.resources.composables.SelectionOverlay
 

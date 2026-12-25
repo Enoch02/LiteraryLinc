@@ -12,12 +12,12 @@ import com.enoch02.database.model.Book.Companion.BookStatus
 import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.ReaderFilter
 import com.enoch02.database.model.ReaderSorting
-import com.enoch02.database.model.SeriesGrouping
+import com.enoch02.series.SeriesGrouping
 import com.enoch02.database.model.deleteDocument
 import com.enoch02.database.model.existsAsFile
-import com.enoch02.database.model.groupSeriesItems
-import com.enoch02.database.model.toSeriesMetadata
-import com.enoch02.database.model.toSeriesProgressItem
+import com.enoch02.series.groupSeriesItems
+import com.enoch02.series.toSeriesMetadata
+import com.enoch02.series.toSeriesProgressItem
 import com.enoch02.database.util.currentDateEpochMillis
 import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.resources.library.LibraryDeletionRepository

@@ -50,7 +50,7 @@ import com.enoch02.booklist.components.BooklistBottomSheet
 import com.enoch02.booklist.components.GroupedBookListView
 import com.enoch02.booklist.components.SeriesSuggestionDialog
 import com.enoch02.database.model.Book
-import com.enoch02.database.model.SeriesGrouping
+import com.enoch02.series.SeriesGrouping
 import com.enoch02.database.model.Sorting
 import com.enoch02.database.model.StatusFilter
 import com.enoch02.resources.composables.ListSelectionTopRow

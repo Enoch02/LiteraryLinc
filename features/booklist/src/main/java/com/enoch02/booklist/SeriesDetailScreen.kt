@@ -32,8 +32,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.enoch02.booklist.components.BookListItem
 import com.enoch02.database.model.Book
-import com.enoch02.database.model.SeriesGroup
-import com.enoch02.database.model.SeriesProgress
+import com.enoch02.series.SeriesGroup
+import com.enoch02.series.SeriesProgress
 import com.enoch02.resources.LLString
 
 @Composable

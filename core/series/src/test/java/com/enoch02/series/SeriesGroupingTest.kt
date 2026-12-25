@@ -1,14 +1,7 @@
-package com.enoch02.database
+package com.enoch02.series
 
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.Book.Companion.BookType
-import com.enoch02.database.model.SeriesItemMetadata
-import com.enoch02.database.model.SeriesProgressItem
-import com.enoch02.database.model.calculateSeriesProgress
-import com.enoch02.database.model.groupSeriesItems
-import com.enoch02.database.model.normalizeSeriesName
-import com.enoch02.database.model.suggestSeriesGroups
-import com.enoch02.database.model.toSeriesProgressItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

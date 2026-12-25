@@ -1,5 +1,9 @@
-package com.enoch02.database.model
+package com.enoch02.series
 
+import com.enoch02.database.model.Book
+import com.enoch02.database.model.DOCUMENT_TYPE_IMAGE_FOLDER
+import com.enoch02.database.model.LLDocument
+import com.enoch02.database.model.primaryProgress
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Locale

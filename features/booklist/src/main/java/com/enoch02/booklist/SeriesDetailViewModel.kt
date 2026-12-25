@@ -5,11 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.model.Book
-import com.enoch02.database.model.SeriesGroup
-import com.enoch02.database.model.groupSeriesItems
-import com.enoch02.database.model.normalizeSeriesName
-import com.enoch02.database.model.toSeriesMetadata
-import com.enoch02.database.model.toSeriesProgressItem
+import com.enoch02.series.SeriesGroup
+import com.enoch02.series.groupSeriesItems
+import com.enoch02.series.normalizeSeriesName
+import com.enoch02.series.toSeriesMetadata
+import com.enoch02.series.toSeriesProgressItem
 import com.enoch02.resources.library.LibraryDeletionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
