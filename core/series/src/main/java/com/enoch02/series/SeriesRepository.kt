@@ -21,12 +21,24 @@ class SeriesRepository @Inject constructor(
     private val bookDao: BookDao,
     private val documentDao: DocumentDao
 ) {
+    /** Groups [books] by series using [policy]. */
+    fun groupBooks(
+        books: List<Book>,
+        policy: SeriesGroupingPolicy
+    ): SeriesGrouping<Book> = SeriesGrouper.groupBooks(books, policy)
+
+    /** Groups [documents] by series using [policy]. */
+    fun groupDocuments(
+        documents: List<LLDocument>,
+        policy: SeriesGroupingPolicy
+    ): SeriesGrouping<LLDocument> = SeriesGrouper.groupDocuments(documents, policy)
+
     /** Maps [books] to grouped series using [policy]. */
     fun observeGroupedBooks(
         books: Flow<List<Book>>,
         policy: SeriesGroupingPolicy
     ): Flow<SeriesGrouping<Book>> = books.map { items ->
-        SeriesGrouper.groupBooks(items, policy)
+        groupBooks(items, policy)
     }
 
     /** Maps [documents] to grouped series using [policy]. */
@@ -34,7 +46,7 @@ class SeriesRepository @Inject constructor(
         documents: Flow<List<LLDocument>>,
         policy: SeriesGroupingPolicy
     ): Flow<SeriesGrouping<LLDocument>> = documents.map { items ->
-        SeriesGrouper.groupDocuments(items, policy)
+        groupDocuments(items, policy)
     }
 
     /**

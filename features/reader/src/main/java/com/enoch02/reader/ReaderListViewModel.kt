@@ -12,15 +12,14 @@ import com.enoch02.database.model.Book.Companion.BookStatus
 import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.ReaderFilter
 import com.enoch02.database.model.ReaderSorting
-import com.enoch02.series.SeriesGrouping
 import com.enoch02.database.model.deleteDocument
 import com.enoch02.database.model.existsAsFile
-import com.enoch02.series.groupSeriesItems
-import com.enoch02.series.toSeriesMetadata
-import com.enoch02.series.toSeriesProgressItem
 import com.enoch02.database.util.currentDateEpochMillis
 import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.resources.library.LibraryDeletionRepository
+import com.enoch02.series.SeriesGrouping
+import com.enoch02.series.SeriesGroupingPolicy
+import com.enoch02.series.SeriesRepository
 import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +52,7 @@ class ReaderListViewModel @Inject constructor(
     private val documentDao: DocumentDao,
     private val bookDao: BookDao,
     private val settingsRepository: SettingsRepository,
+    private val seriesRepository: SeriesRepository,
     bookCoverRepository: BookCoverRepository,
     private val libraryDeletionRepository: LibraryDeletionRepository
 ) :
@@ -135,11 +135,9 @@ class ReaderListViewModel @Inject constructor(
                 DocumentsState.Loading -> GroupedDocumentsState.Loading
 
                 is DocumentsState.Loaded -> GroupedDocumentsState.Loaded(
-                    groupSeriesItems(
-                        items = state.documents,
-                        metadata = { it.toSeriesMetadata() },
-                        progress = { it.toSeriesProgressItem() },
-                        includeFallbackSuggestions = true
+                    seriesRepository.groupDocuments(
+                        documents = state.documents,
+                        policy = SeriesGroupingPolicy.AUTO_FALLBACK
                     )
                 )
             }
