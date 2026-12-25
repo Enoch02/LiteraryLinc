@@ -60,6 +60,8 @@ fun FileScanScreen(navController: NavController, viewModel: FileScanViewModel = 
         .collectAsState(initial = false)
     val selectedFrequency by viewModel.getPreference(key = SettingsRepository.IntPreferenceType.AUTO_FILE_SCAN_FREQ)
         .collectAsState(initial = 0)
+    val convertCbrToCbz by viewModel.getPreference(key = SettingsRepository.BooleanPreferenceType.CONVERT_CBR_TO_CBZ)
+        .collectAsState(initial = false)
 
     val context = LocalContext.current
     val totalDocuments by viewModel.totalDocuments.collectAsState(initial = 0)
@@ -132,6 +134,7 @@ fun FileScanScreen(navController: NavController, viewModel: FileScanViewModel = 
                 scanStatus = scanStatus,
                 autoStartScans = autoStartScans,
                 selectedFrequency = selectedFrequency,
+                convertCbrToCbz = convertCbrToCbz,
                 totalDocuments = totalDocuments,
                 documentDirectory = viewModel.documentDirectory,
                 scanDirectories = viewModel.scanDirectories,
@@ -151,6 +154,12 @@ fun FileScanScreen(navController: NavController, viewModel: FileScanViewModel = 
                         frequency
                     )
                     viewModel.togglePeriodicScans(frequency)
+                },
+                onConvertCbrToCbzToggled = { state ->
+                    viewModel.switchPreference(
+                        key = SettingsRepository.BooleanPreferenceType.CONVERT_CBR_TO_CBZ,
+                        newValue = state
+                    )
                 },
                 onStartScan = {
                     viewModel.loadDocuments(context, isScanningFiles, isScanningCovers)
@@ -180,11 +189,13 @@ private fun ScreenContent(
     scanStatus: ScanStatus?,
     autoStartScans: Boolean,
     selectedFrequency: Int,
+    convertCbrToCbz: Boolean,
     totalDocuments: Int,
     documentDirectory: Uri?,
     scanDirectories: List<ScanDirectory>,
     onAutoStartScansToggled: (state: Boolean) -> Unit,
     onScanFrequencyChanged: (frequency: Int) -> Unit,
+    onConvertCbrToCbzToggled: (state: Boolean) -> Unit,
     onStartScan: () -> Unit,
     onRescanCovers: () -> Unit,
     onSelectAppDirectory: () -> Unit,
@@ -238,6 +249,15 @@ private fun ScreenContent(
                                     }
                                 )
                             }
+
+                            SwitchSettingItem(
+                                label = stringResource(LLString.convertCbrToCbz),
+                                description = stringResource(LLString.convertCbrToCbzDesc),
+                                checked = convertCbrToCbz,
+                                onCheckChanged = {
+                                    onConvertCbrToCbzToggled(it)
+                                }
+                            )
 
                             ListItem(
                                 content = {
@@ -447,11 +467,13 @@ private fun FileScanContentPreview() {
             scanStatus = ScanStatus(label = "Scanning documents", progress = 40),
             autoStartScans = true,
             selectedFrequency = 24,
+            convertCbrToCbz = true,
             totalDocuments = 12,
             documentDirectory = null,
             scanDirectories = emptyList(),
             onAutoStartScansToggled = {},
             onScanFrequencyChanged = {},
+            onConvertCbrToCbzToggled = {},
             onStartScan = {},
             onRescanCovers = {},
             onSelectAppDirectory = {},

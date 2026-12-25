@@ -141,6 +141,8 @@
     <string name="total_documents">"Total documents: "</string>
     <string name="total_documents_desc">Amount of documents present in the readerlist</string>
     <string name="autostart_scans_desc">Periodically scan for new documents</string>
+    <string name="convert_cbr_to_cbz">Convert CBR to CBZ</string>
+    <string name="convert_cbr_to_cbz_desc">Convert .cbr files to .cbz during file scans</string>
     <string name="remove_other_directories_desc">Remove the directories the app scans for documents</string>
     <string name="volume_paging">Volume paging</string>
     <string name="volume_paging_desc">Enable using the volume button to change pages in the document viewer</string>

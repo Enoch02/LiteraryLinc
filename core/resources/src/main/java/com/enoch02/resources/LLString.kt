@@ -157,6 +157,8 @@ object LLString {
     val totalDocuments = R.string.total_documents
     val totalDocumentsDesc = R.string.total_documents_desc
     val autoStartScansDesc = R.string.autostart_scans_desc
+    val convertCbrToCbz = R.string.convert_cbr_to_cbz
+    val convertCbrToCbzDesc = R.string.convert_cbr_to_cbz_desc
     val removeOtherDirsDesc = R.string.remove_other_directories_desc
     val volumePaging = R.string.volume_paging
     val volumePagingDesc = R.string.volume_paging_desc
