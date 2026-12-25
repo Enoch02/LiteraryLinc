@@ -1,5 +1,6 @@
 plugins {
     id("literarylinc.android.library")
+    id("literarylinc.android.hilt")
 }
 
 android {
@@ -8,5 +9,6 @@ android {
 
 dependencies {
     api(project(":core:database"))
+    implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
 }
