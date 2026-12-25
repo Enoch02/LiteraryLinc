@@ -55,8 +55,7 @@ internal data class DetectedDocumentFormat(
 private val genericMimeTypes = setOf(
     "application/octet-stream",
     "application/zip",
-    "application/x-zip-compressed",
-    "application/x-rar-compressed"
+    "application/x-zip-compressed"
 )
 
 private val cbrMimeTypes = setOf(

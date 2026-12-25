@@ -54,7 +54,9 @@ class GetDocumentsTest {
     fun unsupportedExtensionsAreRejectedForGenericAndRarMimeTypes() {
         assertFalse(isSupportedDocument("application/zip", "archive.zip"))
         assertFalse(isSupportedDocument("application/x-rar-compressed", "archive.rar"))
-        assertTrue(isSupportedDocument("application/x-rar-compressed", "comic.CBZ"))
+        assertFalse(isSupportedDocument("application/x-rar-compressed", "comic.CBZ"))
+        assertFalse(isSupportedDocument("application/x-rar-compressed", "book.pdf"))
+        assertTrue(isCbrConversionCandidate("application/x-rar-compressed", "comic.cbr"))
     }
 
     @Test

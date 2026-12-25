@@ -7,6 +7,16 @@ plugins {
 
 android {
     namespace = "com.enoch02.resources"
+
+    testOptions {
+        unitTests.all {
+            // slf4j-android logs through android.util.Log, which is unavailable in local JVM tests.
+            it.systemProperty(
+                "slf4j.provider",
+                "org.slf4j.helpers.NOP_FallbackServiceProvider"
+            )
+        }
+    }
 }
 
 dependencies {
