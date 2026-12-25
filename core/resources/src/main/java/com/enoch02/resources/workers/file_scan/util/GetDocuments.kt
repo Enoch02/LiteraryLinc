@@ -105,9 +105,6 @@ internal fun detectDocumentFormat(mimeType: String?, fileName: String?): Detecte
 internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean =
     detectDocumentFormat(mimeType, fileName) != null
 
-private fun DocumentFile.isSupportedDocument(): Boolean =
-    isSupportedDocument(type, name)
-
 internal fun childFolderPath(parentPath: String, childName: String?): String {
     val parent = parentPath.trim().trim('/')
     val child = childName?.trim()?.trim('/').orEmpty()
@@ -127,7 +124,8 @@ internal fun isAutoTrackable(mimeType: String?, fileName: String?): Boolean =
 
 private data class PendingDocument(
     val documentFile: DocumentFile,
-    val sourceFolder: String
+    val sourceFolder: String,
+    val format: DocumentFormat
 )
 
 /**
@@ -175,14 +173,15 @@ suspend fun addDocumentsToDb(
     var lastReportedProgress = 0
 
     coroutineScope {
-        for (pending in pendingDocuments) {
+        for ((documentFile, sourceFolder, format) in pendingDocuments) {
             launch(Dispatchers.IO) {
                 currentCoroutineContext().ensureActive()
                 semaphore.withPermit {
                     addDocumentToDb(
                         context = context,
-                        documentFile = pending.documentFile,
-                        sourceFolder = pending.sourceFolder,
+                        documentFile = documentFile,
+                        sourceFolder = sourceFolder,
+                        format = format,
                         dao = dao
                     )
                 }
@@ -213,11 +212,15 @@ private suspend fun collectDocuments(
         .filterNot { df -> scanned.contains(df.uri) && df.exists() }
 
     for (file in files) {
-        if (file.isFile && file.isSupportedDocument()) {
-            destination += PendingDocument(
-                documentFile = file,
-                sourceFolder = sourceFolder
-            )
+        if (file.isFile) {
+            val detectedFormat = detectDocumentFormat(file.type, file.name)
+            if (detectedFormat != null) {
+                destination += PendingDocument(
+                    documentFile = file,
+                    sourceFolder = sourceFolder,
+                    format = detectedFormat.format
+                )
+            }
         } else if (file.isDirectory) {
             collectDocuments(
                 documentFile = file,
@@ -233,12 +236,13 @@ private suspend fun addDocumentToDb(
     context: Context,
     documentFile: DocumentFile,
     sourceFolder: String,
+    format: DocumentFormat,
     dao: DocumentDao
 ) {
     val fileUri = documentFile.uri
     val fileName = documentFile.name
     val nameWithoutExtension = documentNameWithoutExtension(fileName)
-    val metadata = getDocumentMetadata(context, fileUri)
+    val metadata = getDocumentMetadata(context, fileUri, format)
     val documentName = metadata?.title?.takeIf { it.isNotBlank() } ?: nameWithoutExtension
 
     val documentId = documentFile.getDocumentFileMd5(context.contentResolver)
@@ -247,7 +251,7 @@ private suspend fun addDocumentToDb(
         return
     }
 
-    val comicSeries = if (isCbzDocument(documentFile.type, documentFile.name)) {
+    val comicSeries = if (format == DocumentFormat.CBZ) {
         readComicSeriesMetadata(context, fileUri)
     } else {
         null
@@ -266,11 +270,8 @@ private suspend fun addDocumentToDb(
             currentPage = 0,
             sizeInMb = metadata?.sizeInMb ?: 0.0,
             lastRead = null,
-            type = fileName
-                ?.substringAfterLast('.', missingDelimiterValue = "")
-                ?.uppercase()
-                .orEmpty(),
-            autoTrackable = isAutoTrackable(documentFile.type, documentFile.name)
+            type = format.name,
+            autoTrackable = format.autoTrackable
         )
     )
 }
@@ -288,11 +289,16 @@ data class DocumentMetadata(
  *
  * @param context The context for accessing the content resolver.
  * @param uri The Uri of the document file.
+ * @param format The detected document format.
  * @return [DocumentMetadata] if data is available or null
  */
-private fun getDocumentMetadata(context: Context, uri: Uri): DocumentMetadata? {
+private fun getDocumentMetadata(
+    context: Context,
+    uri: Uri,
+    format: DocumentFormat
+): DocumentMetadata? {
     var cursor: Cursor? = null
-    val mimeType = context.contentResolver.getType(uri).toString()
+    val mimeType = format.mimeTypes.first()
     var fileSize = 0L
     fun roundToTwoDecimalPlaces(number: Double): Double {
         return (number * 100).roundToInt() / 100.0

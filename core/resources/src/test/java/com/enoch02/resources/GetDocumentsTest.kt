@@ -99,6 +99,16 @@ class GetDocumentsTest {
     }
 
     @Test
+    fun mimeOnlyMatchesResolveCanonicalStorageType() {
+        assertEquals("CBZ", detectDocumentFormat("application/x-cbz", "comic.bin")?.format?.name)
+        assertEquals("PDF", detectDocumentFormat("application/octet-stream", "book.PDF")?.format?.name)
+        assertEquals(
+            "EPUB",
+            detectDocumentFormat("application/epub+zip", "download")?.format?.name
+        )
+    }
+
+    @Test
     fun allSupportedFormatsAreAutoTrackable() {
         assertTrue(isAutoTrackable("application/vnd.comicbook+zip", "comic.cbz"))
         assertTrue(isAutoTrackable("application/x-cbz", "comic.bin"))
