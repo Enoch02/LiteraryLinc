@@ -123,7 +123,7 @@ class SeriesGroupingTest {
     }
 
     @Test
-    fun suggestsFolderGroupForComicFormatsOnly() {
+    fun suggestsFolderGroupForSupportedFormats() {
         val items = listOf(
             item("1", "001", sourceFolder = "Comics/Saga", itemType = "CBZ"),
             item("2", "002", sourceFolder = "Comics/Saga", itemType = "CBZ"),
@@ -135,7 +135,10 @@ class SeriesGroupingTest {
 
         assertEquals(1, suggestions.size)
         assertEquals("Saga", suggestions.single().name)
-        assertEquals(setOf("1", "2"), suggestions.single().items.map { it.item.id }.toSet())
+        assertEquals(
+            setOf("1", "2", "3", "4"),
+            suggestions.single().items.map { it.item.id }.toSet()
+        )
     }
 
     @Test
@@ -145,6 +148,34 @@ class SeriesGroupingTest {
         )
 
         assertTrue(suggestSeriesGroups(items, TestItem::metadata).isEmpty())
+    }
+
+    @Test
+    fun rootFolderItemsAreNotSuggestedAsSeries() {
+        val items = listOf(
+            item("1", "random_comic", sourceFolder = "Books", itemType = "CBZ"),
+            item("2", "book1", sourceFolder = "Books", itemType = "PDF"),
+            item("3", "book2", sourceFolder = "Books", itemType = "PDF"),
+            item("4", "book3", sourceFolder = "Books", itemType = "EPUB")
+        )
+
+        assertTrue(suggestSeriesGroups(items, TestItem::metadata).isEmpty())
+    }
+
+    @Test
+    fun suggestsFolderSeriesOnlyForItemsInSubfolders() {
+        val items = listOf(
+            item("1", "book1", sourceFolder = "Books", itemType = "PDF"),
+            item("2", "book2", sourceFolder = "Books", itemType = "PDF"),
+            item("3", "Saga 1", sourceFolder = "Books/Saga", itemType = "PDF"),
+            item("4", "Saga 2", sourceFolder = "Books/Saga", itemType = "PDF")
+        )
+
+        val suggestions = suggestSeriesGroups(items, TestItem::metadata)
+
+        assertEquals(1, suggestions.size)
+        assertEquals("Saga", suggestions.single().name)
+        assertEquals(setOf("3", "4"), suggestions.single().items.map { it.item.id }.toSet())
     }
 
     @Test

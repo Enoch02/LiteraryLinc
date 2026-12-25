@@ -61,13 +61,12 @@ private val titleVolumePatterns = listOf(
 
 private val folderGroupableTypes = setOf(
     "cbz",
-    "cbr",
-    "cb7",
-    "cbt",
+    "pdf",
     "comic",
     "manga",
     "light novel",
-    "ln"
+    "ln",
+    "epub"
 )
 
 fun normalizeSeriesName(name: String): String {
@@ -212,10 +211,16 @@ fun <T> suggestSeriesGroups(
         if (itemMetadata.seriesName.isNotBlank()) return@forEachIndexed
         if (!isFolderGroupableType(itemMetadata.itemType)) return@forEachIndexed
 
-        val folder = itemMetadata.sourceFolder.trim().trim('/')
-        if (folder.isEmpty()) return@forEachIndexed
+        val folderSegments = itemMetadata.sourceFolder
+            .trim()
+            .trim('/')
+            .split('/')
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+        // Files directly inside the selected root folder are not a series folder.
+        if (folderSegments.size < 2) return@forEachIndexed
 
-        val folderName = folder.substringAfterLast('/').trim()
+        val folderName = folderSegments.last()
         val normalizedName = normalizeSeriesName(folderName)
         if (normalizedName.isEmpty()) return@forEachIndexed
 
@@ -273,7 +278,7 @@ fun Book.toSeriesProgressItem(): SeriesProgressItem {
         read = progress.read,
         total = progress.total,
         isCompleted = status == Book.Companion.BookStatus.COMPLETED.strName ||
-            progress.isComplete
+                progress.isComplete
     )
 }
 
