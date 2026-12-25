@@ -109,6 +109,14 @@ class GetDocumentsTest {
     }
 
     @Test
+    fun imageFolderFormatIsNeverDetectedFromFiles() {
+        assertEquals("IMAGE_FOLDER", DocumentFormat.IMAGE_FOLDER.name)
+        assertNull(detectDocumentFormat(null, "download"))
+        assertNull(detectDocumentFormat("application/octet-stream", "folder"))
+        assertFalse(isSupportedDocument(null, "folder"))
+    }
+
+    @Test
     fun allSupportedFormatsAreAutoTrackable() {
         assertTrue(isAutoTrackable("application/vnd.comicbook+zip", "comic.cbz"))
         assertTrue(isAutoTrackable("application/x-cbz", "comic.bin"))

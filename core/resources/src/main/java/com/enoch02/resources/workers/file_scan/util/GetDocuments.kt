@@ -9,7 +9,9 @@ import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import com.artifex.mupdf.fitz.SeekableInputStream
 import com.enoch02.database.dao.DocumentDao
+import com.enoch02.database.model.DOCUMENT_TYPE_IMAGE_FOLDER
 import com.enoch02.database.model.LLDocument
+import com.enoch02.resources.documents.isFolderImageName
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.MuPDFCore
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +38,8 @@ internal enum class DocumentFormat(
 ) {
     PDF("pdf", setOf("application/pdf")),
     EPUB("epub", setOf("application/epub+zip")),
-    CBZ("cbz", setOf("application/x-cbz", "application/vnd.comicbook+zip"))
+    CBZ("cbz", setOf("application/x-cbz", "application/vnd.comicbook+zip")),
+    IMAGE_FOLDER("", emptySet())
 }
 
 internal enum class DetectionSource {
@@ -62,7 +65,9 @@ private val formatByMimeType: Map<String, DocumentFormat> =
     }.toMap()
 
 private val formatByExtension: Map<String, DocumentFormat> =
-    DocumentFormat.entries.associateBy { it.extension }
+    DocumentFormat.entries
+        .filter { it.extension.isNotEmpty() }
+        .associateBy { it.extension }
 
 internal fun documentNameWithoutExtension(fileName: String?): String {
     val name = fileName?.trim().orEmpty()
@@ -125,7 +130,8 @@ internal fun isAutoTrackable(mimeType: String?, fileName: String?): Boolean =
 private data class PendingDocument(
     val documentFile: DocumentFile,
     val sourceFolder: String,
-    val format: DocumentFormat
+    val format: DocumentFormat,
+    val folderImages: List<DocumentFile> = emptyList()
 )
 
 /**
@@ -173,7 +179,7 @@ suspend fun addDocumentsToDb(
     var lastReportedProgress = 0
 
     coroutineScope {
-        for ((documentFile, sourceFolder, format) in pendingDocuments) {
+        for ((documentFile, sourceFolder, format, folderImages) in pendingDocuments) {
             launch(Dispatchers.IO) {
                 currentCoroutineContext().ensureActive()
                 semaphore.withPermit {
@@ -182,6 +188,7 @@ suspend fun addDocumentsToDb(
                         documentFile = documentFile,
                         sourceFolder = sourceFolder,
                         format = format,
+                        folderImages = folderImages,
                         dao = dao
                     )
                 }
@@ -207,12 +214,29 @@ private suspend fun collectDocuments(
 ) {
     currentCoroutineContext().ensureActive()
 
-    val files = documentFile
-        .listFiles()
-        .filterNot { df -> scanned.contains(df.uri) && df.exists() }
+    val files = documentFile.listFiles()
+    val directFiles = files.filter { it.isFile }
+    val directImages = directFiles.filter { isFolderImageName(it.name) }
+    val hasDirectSupportedDocument = directFiles.any {
+        detectDocumentFormat(it.type, it.name) != null
+    }
+
+    if (
+        directImages.isNotEmpty() &&
+        !hasDirectSupportedDocument &&
+        !(scanned.contains(documentFile.uri) && documentFile.exists())
+    ) {
+        destination += PendingDocument(
+            documentFile = documentFile,
+            sourceFolder = sourceFolder,
+            format = DocumentFormat.IMAGE_FOLDER,
+            folderImages = directImages
+        )
+    }
 
     for (file in files) {
         if (file.isFile) {
+            if (scanned.contains(file.uri) && file.exists()) continue
             val detectedFormat = detectDocumentFormat(file.type, file.name)
             if (detectedFormat != null) {
                 destination += PendingDocument(
@@ -237,8 +261,19 @@ private suspend fun addDocumentToDb(
     documentFile: DocumentFile,
     sourceFolder: String,
     format: DocumentFormat,
+    folderImages: List<DocumentFile>,
     dao: DocumentDao
 ) {
+    if (format == DocumentFormat.IMAGE_FOLDER) {
+        addImageFolderToDb(
+            documentFile = documentFile,
+            sourceFolder = sourceFolder,
+            folderImages = folderImages,
+            dao = dao
+        )
+        return
+    }
+
     val fileUri = documentFile.uri
     val fileName = documentFile.name
     val nameWithoutExtension = documentNameWithoutExtension(fileName)
@@ -274,6 +309,50 @@ private suspend fun addDocumentToDb(
             autoTrackable = format.autoTrackable
         )
     )
+}
+
+private suspend fun addImageFolderToDb(
+    documentFile: DocumentFile,
+    sourceFolder: String,
+    folderImages: List<DocumentFile>,
+    dao: DocumentDao
+) {
+    val documentId = getDirectoryDocumentMd5(documentFile.uri)
+    if (documentId == null) {
+        Log.e(TAG, "Skipping unreadable image folder: ${documentFile.name}")
+        return
+    }
+
+    val folderName = documentFile.name?.trim().orEmpty().ifEmpty { "Unknown" }
+    val sizeInMb = folderImages
+        .sumOf { it.length().coerceAtLeast(0L) }
+        .toDouble() / (1024 * 1024)
+
+    dao.insertDocument(
+        LLDocument(
+            id = documentId,
+            contentUri = documentFile.uri,
+            name = folderName,
+            sourceFolder = sourceFolder,
+            pages = folderImages.size,
+            currentPage = 0,
+            sizeInMb = (sizeInMb * 100).roundToInt() / 100.0,
+            lastRead = null,
+            type = DOCUMENT_TYPE_IMAGE_FOLDER,
+            autoTrackable = true
+        )
+    )
+}
+
+private fun getDirectoryDocumentMd5(uri: Uri): String? {
+    return try {
+        val md = MessageDigest.getInstance("MD5")
+        md.update(uri.toString().toByteArray(Charsets.UTF_8))
+        md.digest().joinToString("") { "%02x".format(it) }
+    } catch (e: Exception) {
+        Log.e(TAG, "Could not generate MD5 for directory $uri: ${e.message}")
+        null
+    }
 }
 
 data class DocumentMetadata(
