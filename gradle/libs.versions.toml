@@ -31,6 +31,7 @@ runner = "1.7.0"
 rules = "1.7.0"
 runtimeLivedata = "1.13.1"
 slf4jAndroid = "1.7.36"
+junrar = "8.1.2"
 materialAndroid = "1.13.1"
 mupdfFitz = "1.26.12"
 documentfile = "1.1.0"
@@ -91,6 +92,7 @@ core = { module = "com.composables:core", version.ref = "core" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "daggerVersion" }
 hilt-android-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hiltAndroidCompiler" }
 junit = { module = "junit:junit", version.ref = "junit" }
+junrar = { module = "com.github.junrar:junrar", version.ref = "junrar" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutinesAndroid" }
 kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerializationCore" }
 material = { module = "com.google.android.material:material", version.ref = "material" }

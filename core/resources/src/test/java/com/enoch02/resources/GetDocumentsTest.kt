@@ -8,6 +8,7 @@ import com.enoch02.resources.workers.file_scan.util.detectDocumentFormat
 import com.enoch02.resources.workers.file_scan.util.documentNameWithoutExtension
 import com.enoch02.resources.workers.file_scan.util.isAutoTrackable
 import com.enoch02.resources.workers.file_scan.util.isCbzDocument
+import com.enoch02.resources.workers.file_scan.util.isCbrConversionCandidate
 import com.enoch02.resources.workers.file_scan.util.isSupportedDocument
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +17,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GetDocumentsTest {
+    @Test
+    fun cbrConversionCandidatesUseExtensionAndCbrMimeAliases() {
+        assertTrue(isCbrConversionCandidate(null, "comic.cbr"))
+        assertTrue(isCbrConversionCandidate("application/octet-stream", "comic.CBR"))
+        assertTrue(isCbrConversionCandidate("application/x-rar-compressed", "comic.cbr"))
+        assertTrue(isCbrConversionCandidate("application/x-cbr", "comic.bin"))
+        assertTrue(isCbrConversionCandidate("application/vnd.comicbook-rar", null))
+    }
+
+    @Test
+    fun cbrConversionDetectionRejectsConflictingMimeAndBareRar() {
+        assertFalse(isCbrConversionCandidate("text/plain", "comic.cbr"))
+        assertFalse(isCbrConversionCandidate("application/pdf", "comic.cbr"))
+        assertFalse(isCbrConversionCandidate("application/x-rar-compressed", "archive.rar"))
+        assertFalse(isCbrConversionCandidate(null, "comic.cbz"))
+    }
+
     @Test
     fun supportedMimeTypesAreAccepted() {
         assertTrue(isSupportedDocument("application/pdf", "book.bin"))

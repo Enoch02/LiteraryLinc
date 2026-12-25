@@ -15,6 +15,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.commons.compress)
+    implementation(libs.junrar)
+    implementation(libs.slf4j.android)
     implementation(project(":core:database"))
     implementation(project(":core:coverfile"))
     implementation(libs.androidx.documentfile)

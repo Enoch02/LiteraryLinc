@@ -59,6 +59,17 @@ private val genericMimeTypes = setOf(
     "application/x-rar-compressed"
 )
 
+private val cbrMimeTypes = setOf(
+    "application/x-cbr",
+    "application/vnd.comicbook-rar"
+)
+
+private val rarMimeTypes = setOf(
+    "application/x-rar-compressed",
+    "application/vnd.rar",
+    "application/x-rar"
+)
+
 private val formatByMimeType: Map<String, DocumentFormat> =
     DocumentFormat.entries.flatMap { format ->
         format.mimeTypes.map { mimeType -> mimeType to format }
@@ -109,6 +120,13 @@ internal fun detectDocumentFormat(mimeType: String?, fileName: String?): Detecte
 
 internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean =
     detectDocumentFormat(mimeType, fileName) != null
+
+internal fun isCbrConversionCandidate(mimeType: String?, fileName: String?): Boolean {
+    val normalizedMime = normalizedMimeType(mimeType)
+    if (normalizedMime in cbrMimeTypes) return true
+    if (normalizedExtension(fileName) != "cbr") return false
+    return normalizedMime == null || normalizedMime in genericMimeTypes || normalizedMime in rarMimeTypes
+}
 
 internal fun childFolderPath(parentPath: String, childName: String?): String {
     val parent = parentPath.trim().trim('/')
