@@ -19,7 +19,6 @@ import org.apache.commons.compress.archivers.zip.ZipFile
 import java.io.File
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
-import java.util.Locale
 
 private const val TAG = "GenerateThumbnail"
 
@@ -224,21 +223,8 @@ private fun getFileExtension(context: Context, uri: Uri): String {
     )
 }
 
-internal fun resolveFileExtension(displayName: String?, mimeType: String?): String {
-    val fromName = displayName
-        ?.trim()
-        ?.substringAfterLast('.', "")
-        ?.lowercase(Locale.ROOT)
-        .orEmpty()
-    if (fromName.isNotEmpty()) return fromName
-
-    return when (mimeType?.lowercase(Locale.ROOT)) {
-        "application/pdf" -> "pdf"
-        "application/epub+zip" -> "epub"
-        "application/x-cbz", "application/vnd.comicbook+zip" -> "cbz"
-        else -> ""
-    }
-}
+internal fun resolveFileExtension(displayName: String?, mimeType: String?): String =
+    detectDocumentFormat(mimeType = mimeType, fileName = displayName)?.format?.extension.orEmpty()
 
 private fun queryDisplayName(context: Context, uri: Uri): String? {
     return try {

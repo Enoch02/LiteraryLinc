@@ -98,13 +98,18 @@ class CbzCoverReaderTest {
     }
 
     @Test
-    fun resolvesExtensionFromDisplayNameThenMimeType() {
+    fun resolvesExtensionWithSharedFormatDetectionRules() {
         assertEquals("cbz", resolveFileExtension("Chapter 153.CBZ", null))
         assertEquals("cbz", resolveFileExtension(null, "application/vnd.comicbook+zip"))
         assertEquals("cbz", resolveFileExtension("download", "application/x-cbz"))
+        assertEquals("cbz", resolveFileExtension("download", " Application/Vnd.ComicBook+Zip ; name=x"))
         assertEquals("epub", resolveFileExtension(null, "application/epub+zip"))
         assertEquals("pdf", resolveFileExtension("scan", "application/pdf"))
+        assertEquals("pdf", resolveFileExtension("book.PDF", "application/zip"))
+        assertEquals("pdf", resolveFileExtension("comic.cbz", "application/pdf"))
+        assertEquals("", resolveFileExtension("book.pdf", "text/plain"))
         assertEquals("", resolveFileExtension(null, "text/plain"))
+        assertEquals("", resolveFileExtension("archive.zip", "application/zip"))
         assertEquals("", resolveFileExtension("no-extension", "application/octet-stream"))
     }
 }
