@@ -4,6 +4,7 @@ import com.enoch02.database.model.Book
 import com.enoch02.database.model.DOCUMENT_TYPE_IMAGE_FOLDER
 import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.primaryProgress
+import java.text.Normalizer
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Locale
@@ -55,6 +56,9 @@ data class SeriesSuggestion<T>(
 )
 
 private val whitespacePattern = Regex("\\s+")
+private val combiningMarksPattern = Regex("\\p{M}+")
+private val apostrophePattern = Regex("['’]")
+private val nonAlphanumericPattern = Regex("[^\\p{L}\\p{N}]+")
 
 private val titleVolumePatterns = listOf(
     Regex("""^(.*?)[\s_\-]*#\s*(\d+)\s*$"""),
@@ -76,9 +80,24 @@ private val folderGroupableTypes = setOf(
     imageFolderType
 )
 
-fun normalizeSeriesName(name: String): String {
-    return name.trim().replace(whitespacePattern, " ").lowercase(Locale.ROOT)
+/**
+ * Builds the comparison key used to group series names.
+ *
+ * Case, whitespace, punctuation, and diacritics are ignored so variants such as
+ * "The Sandman: Preludes" and "The Sandman - Preludes" share one series key.
+ */
+fun canonicalSeriesKey(name: String): String {
+    val decomposed = Normalizer.normalize(name, Normalizer.Form.NFKD)
+    val withoutDiacritics = decomposed.replace(combiningMarksPattern, "")
+    val withoutApostrophes = withoutDiacritics.replace(apostrophePattern, "")
+
+    return withoutApostrophes
+        .lowercase(Locale.ROOT)
+        .replace(nonAlphanumericPattern, " ")
+        .trim()
 }
+
+fun normalizeSeriesName(name: String): String = canonicalSeriesKey(name)
 
 private fun displaySeriesName(name: String): String {
     return name.trim().replace(whitespacePattern, " ")

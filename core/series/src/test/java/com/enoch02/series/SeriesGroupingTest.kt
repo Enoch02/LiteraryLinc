@@ -12,7 +12,38 @@ class SeriesGroupingTest {
     @Test
     fun normalizesSeriesNames() {
         assertEquals("saga deluxe", normalizeSeriesName("  Saga   DELUXE  "))
+        assertEquals("slam dunk", normalizeSeriesName("  Slam-Dunk!!  "))
+        assertEquals("cafe society", normalizeSeriesName("Café Society"))
+        assertEquals("the sandman preludes and nocturnes", normalizeSeriesName("The Sandman: Preludes and Nocturnes"))
         assertEquals("", normalizeSeriesName("   "))
+    }
+
+    @Test
+    fun groupsSimilarExplicitSeriesNames() {
+        val items = listOf(
+            item("1", "Sandman 1", seriesName = "The Sandman: Preludes and Nocturnes", seriesVolume = 1),
+            item("2", "Sandman 2", seriesName = "the sandman - preludes and nocturnes", seriesVolume = 2)
+        )
+
+        val group = groupSeriesItems(items, TestItem::metadata, TestItem::progress).groups.single()
+
+        assertEquals("the sandman preludes and nocturnes", group.normalizedName)
+        assertEquals(listOf("1", "2"), group.items.map { it.id })
+    }
+
+    @Test
+    fun keepsSimilarButDistinctExplicitSeriesSeparate() {
+        val items = listOf(
+            item("1", "Slam Dunk 1", seriesName = "Slam Dunk", seriesVolume = 1),
+            item("2", "Slam Dunk Deluxe 1", seriesName = "Slam Dunk Deluxe", seriesVolume = 1)
+        )
+
+        val result = groupSeriesItems(items, TestItem::metadata, TestItem::progress)
+
+        assertEquals(
+            setOf("Slam Dunk", "Slam Dunk Deluxe"),
+            result.groups.map { it.name }.toSet()
+        )
     }
 
     @Test
