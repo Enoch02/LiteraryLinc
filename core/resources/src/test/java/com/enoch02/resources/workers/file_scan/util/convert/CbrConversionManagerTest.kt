@@ -25,6 +25,14 @@ class CbrConversionManagerTest {
     }
 
     @Test
+    fun usesTemporaryNamesThatAreNotCbzFiles() {
+        val tempName = temporaryCbzName("comic.cbz")
+
+        assertEquals("comic.cbr-convert.tmp", tempName)
+        assertFalse(tempName.endsWith(".cbz", ignoreCase = true))
+    }
+
+    @Test
     fun rejectsNonCbrAndInvalidSourceNames() {
         assertNull(targetCbzName(null))
         assertNull(targetCbzName(""))

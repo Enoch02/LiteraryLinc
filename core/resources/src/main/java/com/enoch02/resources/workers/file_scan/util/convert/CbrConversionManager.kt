@@ -20,6 +20,7 @@ private const val COPY_BUFFER_BYTES = 64 * 1024
 private const val TEMP_SOURCE_PREFIX = "cbr-convert-"
 private const val TEMP_SOURCE_SUFFIX = ".cbr"
 private const val CBZ_MIME_TYPE = "application/vnd.comicbook+zip"
+private const val TEMP_MIME_TYPE = "application/octet-stream"
 private const val FAILURE_DELIMITER = '|'
 private const val TAG = "CbrConversion"
 
@@ -82,6 +83,9 @@ internal fun targetCbzName(sourceName: String?): String? {
 
     return "$baseName.cbz"
 }
+
+internal fun temporaryCbzName(targetName: String): String =
+    "${targetName.removeSuffix(".cbz")}.cbr-convert.tmp"
 
 internal fun hasNameCollision(existingNames: Iterable<String?>, targetName: String): Boolean =
     existingNames.any { existing -> existing?.equals(targetName, ignoreCase = true) == true }
@@ -249,7 +253,7 @@ internal class CbrConversionManager(
             checkActive()
 
             val tempDocument = try {
-                folder.createFile(CBZ_MIME_TYPE, "$targetName.tmp")
+                folder.createFile(TEMP_MIME_TYPE, temporaryCbzName(targetName))
             } catch (error: Exception) {
                 error.rethrowIfCancellation()
                 return failed(classifyCbrStorageFailure(error))
