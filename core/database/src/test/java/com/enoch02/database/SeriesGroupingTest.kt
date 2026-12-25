@@ -163,6 +163,51 @@ class SeriesGroupingTest {
     }
 
     @Test
+    fun suggestsSeriesForImageFoldersInNestedSubfolders() {
+        val items = listOf(
+            item(
+                "1",
+                "Absolute Wonder Woman 001",
+                sourceFolder = "LiteraryLinc/Absolute Wonder Woman/Absolute Wonder Woman 001",
+                itemType = "IMAGE_FOLDER"
+            ),
+            item(
+                "2",
+                "Absolute Wonder Woman 002",
+                sourceFolder = "LiteraryLinc/Absolute Wonder Woman/Absolute Wonder Woman 002",
+                itemType = "IMAGE_FOLDER"
+            )
+        )
+
+        val suggestion = suggestSeriesGroups(items, TestItem::metadata).single()
+
+        assertEquals("Absolute Wonder Woman", suggestion.name)
+        assertEquals(setOf("1", "2"), suggestion.items.map { it.item.id }.toSet())
+    }
+
+    @Test
+    fun imageFoldersInRootFolderAreNotSuggestedAsSeries() {
+        val items = listOf(
+            item("1", "Issue 1", sourceFolder = "LiteraryLinc/Issue 1", itemType = "IMAGE_FOLDER"),
+            item("2", "Issue 2", sourceFolder = "LiteraryLinc/Issue 2", itemType = "IMAGE_FOLDER")
+        )
+
+        assertTrue(suggestSeriesGroups(items, TestItem::metadata).isEmpty())
+    }
+
+    @Test
+    fun imageFolderTypeIsCaseInsensitiveForGrouping() {
+        val items = listOf(
+            item("1", "Issue 1", sourceFolder = "Root/Saga/Issue 1", itemType = "image_folder"),
+            item("2", "Issue 2", sourceFolder = "Root/Saga/Issue 2", itemType = "Image_Folder")
+        )
+
+        val suggestion = suggestSeriesGroups(items, TestItem::metadata).single()
+
+        assertEquals("Saga", suggestion.name)
+    }
+
+    @Test
     fun suggestsFolderSeriesOnlyForItemsInSubfolders() {
         val items = listOf(
             item("1", "book1", sourceFolder = "Books", itemType = "PDF"),

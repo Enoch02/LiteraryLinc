@@ -59,6 +59,8 @@ private val titleVolumePatterns = listOf(
     Regex("""^(.*?)[\s_\-]+v\s*(\d+)\s*$""", RegexOption.IGNORE_CASE)
 )
 
+private val imageFolderType = normalizeSeriesName(DOCUMENT_TYPE_IMAGE_FOLDER)
+
 private val folderGroupableTypes = setOf(
     "cbz",
     "pdf",
@@ -67,7 +69,7 @@ private val folderGroupableTypes = setOf(
     "light novel",
     "ln",
     "epub",
-    DOCUMENT_TYPE_IMAGE_FOLDER
+    imageFolderType
 )
 
 fun normalizeSeriesName(name: String): String {
@@ -212,16 +214,7 @@ fun <T> suggestSeriesGroups(
         if (itemMetadata.seriesName.isNotBlank()) return@forEachIndexed
         if (!isFolderGroupableType(itemMetadata.itemType)) return@forEachIndexed
 
-        val folderSegments = itemMetadata.sourceFolder
-            .trim()
-            .trim('/')
-            .split('/')
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-        // Files directly inside the selected root folder are not a series folder.
-        if (folderSegments.size < 2) return@forEachIndexed
-
-        val folderName = folderSegments.last()
+        val folderName = seriesFolderName(itemMetadata) ?: return@forEachIndexed
         val normalizedName = normalizeSeriesName(folderName)
         if (normalizedName.isEmpty()) return@forEachIndexed
 
@@ -259,6 +252,28 @@ private data class SuggestionCandidate<T>(
 
 private fun isFolderGroupableType(type: String): Boolean =
     normalizeSeriesName(type) in folderGroupableTypes
+
+private fun seriesFolderName(metadata: SeriesItemMetadata): String? {
+    val folderSegments = metadata.sourceFolder
+        .trim()
+        .trim('/')
+        .split('/')
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+
+    val isImageFolder = normalizeSeriesName(metadata.itemType) == imageFolderType
+    // Image-folder documents store their own folder as the last segment, so the
+    // series folder is the parent. Files use their containing folder directly.
+    val minimumSegments = if (isImageFolder) 3 else 2
+    // Items in the selected root folder are not inside a series folder.
+    if (folderSegments.size < minimumSegments) return null
+
+    return if (isImageFolder) {
+        folderSegments[folderSegments.size - 2]
+    } else {
+        folderSegments.last()
+    }
+}
 
 private fun <T> seriesItemComparator(): Comparator<Pair<T, SeriesItemMetadata>> =
     compareBy<Pair<T, SeriesItemMetadata>> { it.second.seriesVolume ?: Int.MAX_VALUE }
