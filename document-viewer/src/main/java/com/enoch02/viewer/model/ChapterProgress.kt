@@ -8,7 +8,7 @@ data class ChapterProgressUpdate(
 )
 
 object ChapterProgress {
-    private val archiveExtensions = setOf("cbz", "cbr", "cb7", "cbt", "image_folder")
+    private val archiveExtensions = setOf("cbz", "image_folder")
 
     fun isArchiveType(documentType: String?): Boolean {
         val normalized = documentType

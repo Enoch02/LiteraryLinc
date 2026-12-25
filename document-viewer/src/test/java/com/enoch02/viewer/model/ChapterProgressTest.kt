@@ -13,9 +13,9 @@ class ChapterProgressTest {
     fun `archive extensions are recognized regardless of case or leading dot`() {
         assertTrue(ChapterProgress.isArchiveType("CBZ"))
         assertTrue(ChapterProgress.isArchiveType("cbz"))
-        assertTrue(ChapterProgress.isArchiveType(".CBR"))
-        assertTrue(ChapterProgress.isArchiveType(" cb7 "))
-        assertTrue(ChapterProgress.isArchiveType("CBT"))
+        assertFalse(ChapterProgress.isArchiveType(".CBR"))
+        assertFalse(ChapterProgress.isArchiveType(" cb7 "))
+        assertFalse(ChapterProgress.isArchiveType("CBT"))
         assertTrue(ChapterProgress.isArchiveType("IMAGE_FOLDER"))
         assertTrue(ChapterProgress.isArchiveType("image_folder"))
         assertFalse(ChapterProgress.isArchiveType("PDF"))
