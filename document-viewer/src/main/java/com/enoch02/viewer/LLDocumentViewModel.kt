@@ -32,6 +32,7 @@ import com.enoch02.resources.mupdf.model.LinkItem
 import com.enoch02.resources.mupdf.model.SearchResult
 import com.enoch02.settings.ReadingProgressManager
 import com.enoch02.settings.SettingsRepository
+import com.enoch02.viewer.model.ChapterProgress
 import com.enoch02.viewer.model.ContentState
 import com.enoch02.viewer.model.DocumentProgress
 import com.enoch02.viewer.model.PageImageExport
@@ -66,6 +67,7 @@ private const val PAGE_TILE_SIZE = 512
 private data class OutlineLoadResult(
     val hasOutline: Boolean,
     val items: List<Item>,
+    val topLevelItems: List<Item>,
 )
 
 private data class LoadedDocumentContent(
@@ -73,6 +75,7 @@ private data class LoadedDocumentContent(
     val currentPage: Int,
     val outline: List<Item>,
     val hasOutline: Boolean,
+    val chapterStartPages: List<Int>,
     val documentInfo: DocumentInfo,
 )
 
@@ -137,6 +140,7 @@ class LLDocumentViewModel @Inject constructor(
 
     private var documentPageCount = 0
     private var documentId: String? = null
+    private var chapterStartPages: List<Int> = emptyList()
 
     private val pageLock = Any()
     private val loadedPages = mutableMapOf<Int, Page>()
@@ -156,6 +160,7 @@ class LLDocumentViewModel @Inject constructor(
     suspend fun initDocument(context: Context, uri: Uri, mimeType: String?, id: String?) {
         docKey = uri.toString()
         documentId = id
+        chapterStartPages = emptyList()
         deviceWidth = context.resources.displayMetrics.widthPixels
         linksJob?.cancel()
         linksJob = null
@@ -268,6 +273,7 @@ class LLDocumentViewModel @Inject constructor(
             closeDocumentOnError()
             withContext(Dispatchers.Main.immediate) {
                 pageCount = 0
+                chapterStartPages = emptyList()
                 linksJob?.cancel()
                 linksJob = null
                 linksLoaded = false
@@ -301,12 +307,19 @@ class LLDocumentViewModel @Inject constructor(
             val pageCount = openedDocument.countPages()
             val initialPage = resolveInitialPage(pageCount)
             val outlineResult = readOutline(openedDocument)
+            val documentType = documentId?.let { documentDao.getDocument(it)?.type }
+            val chapterStartPages = ChapterProgress.chapterStartsForDocument(
+                documentType = documentType,
+                topLevelItems = outlineResult.topLevelItems,
+                pageCount = pageCount,
+            )
             val info = readDocumentInfo(openedDocument)
             LoadedDocumentContent(
                 pageCount = pageCount,
                 currentPage = initialPage,
                 outline = outlineResult.items,
                 hasOutline = outlineResult.hasOutline,
+                chapterStartPages = chapterStartPages,
                 documentInfo = info,
             )
         }
@@ -316,6 +329,7 @@ class LLDocumentViewModel @Inject constructor(
             pageCount = loaded.pageCount
             currentPage = loaded.currentPage
             hasOutline = loaded.hasOutline
+            chapterStartPages = loaded.chapterStartPages
             flatOutline.clear()
             flatOutline.addAll(loaded.outline)
             _documentInfo.value = loaded.documentInfo
@@ -336,12 +350,13 @@ class LLDocumentViewModel @Inject constructor(
             try {
                 val outline = document.loadOutline() ?: throw Exception()
                 val items = mutableListOf<Item>()
-                flattenOutlineNodes(document, outline, "", items)
+                val topLevelItems = mutableListOf<Item>()
+                flattenOutlineNodes(document, outline, "", items, topLevelItems)
                 items.sortBy { it.page }
-                OutlineLoadResult(true, items)
+                OutlineLoadResult(true, items, topLevelItems)
             } catch (e: Exception) {
                 Log.e(TAG, "loadOutline: $docTitle has no outline")
-                OutlineLoadResult(false, emptyList())
+                OutlineLoadResult(false, emptyList(), emptyList())
             }
         }
     }
@@ -351,13 +366,21 @@ class LLDocumentViewModel @Inject constructor(
         list: Array<Outline>,
         indent: String,
         items: MutableList<Item>,
+        topLevelItems: MutableList<Item>,
     ) {
         for (node in list) {
             if (node.title != null) {
                 val page = document.pageNumberFromLocation(document.resolveLink(node))
-                items.add(Item(indent + node.title, page, node.uri))
+                val item = Item(indent + node.title, page, node.uri)
+                items.add(item)
+
+                if (indent.isEmpty()) {
+                    topLevelItems.add(item)
+                }
             }
-            if (node.down != null) flattenOutlineNodes(document, node.down, "$indent    ", items)
+            if (node.down != null) {
+                flattenOutlineNodes(document, node.down, "$indent    ", items, topLevelItems)
+            }
         }
     }
 
