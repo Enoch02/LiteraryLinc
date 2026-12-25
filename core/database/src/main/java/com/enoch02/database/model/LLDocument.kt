@@ -34,19 +34,34 @@ data class LLDocument(
     val autoTrackable: Boolean = true,
 )
 
+const val DOCUMENT_TYPE_IMAGE_FOLDER = "IMAGE_FOLDER"
+
+fun LLDocument.isImageFolderDocument(): Boolean =
+    type.equals(DOCUMENT_TYPE_IMAGE_FOLDER, ignoreCase = true)
+
+private fun LLDocument.toDocumentFile(context: Context): DocumentFile? {
+    val uri = contentUri ?: return null
+    return if (isImageFolderDocument()) {
+        DocumentFile.fromTreeUri(context, uri)
+    } else {
+        DocumentFile.fromSingleUri(context, uri)
+    }
+}
+
 fun LLDocument.existsAsFile(context: Context): Boolean {
     try {
-        val documentFile =
-            contentUri?.let { DocumentFile.fromSingleUri(context, it) } ?: return false
+        val documentFile = toDocumentFile(context) ?: return false
 
-        return documentFile.exists() && documentFile.isFile
+        return documentFile.exists() && if (isImageFolderDocument()) {
+            documentFile.isDirectory
+        } else {
+            documentFile.isFile
+        }
     } catch (_: Exception) {
         return false
     }
 }
 
 fun LLDocument.deleteDocument(context: Context): Boolean {
-    val documentFile = this.contentUri?.let { DocumentFile.fromSingleUri(context, it) }
-
-    return documentFile?.delete() == true
+    return toDocumentFile(context)?.delete() == true
 }
