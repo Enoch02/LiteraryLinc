@@ -82,7 +82,7 @@ class BookListViewModel @Inject constructor(
         status: StatusFilter
     ): Flow<SeriesGrouping<Book>> = seriesRepository.observeGroupedBooks(
         books = getBooks(filter, sorting, status),
-        policy = SeriesGroupingPolicy.EXACT_ONLY
+        policy = SeriesGroupingPolicy.AUTO_FALLBACK
     )
 
     fun getGroupingSuggestions(

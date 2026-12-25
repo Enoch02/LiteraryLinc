@@ -33,20 +33,27 @@ object SeriesGrouper {
     /**
      * Builds grouping suggestions for [books] that have no explicit series.
      *
-     * Linked [documents] supply the source folder for each book when one is available.
+     * Linked [documents] supply the source folder and item type for each book when available.
      */
     fun suggestBooks(
         books: List<Book>,
         documents: List<LLDocument>
     ): List<SeriesSuggestion<Book>> {
-        val folderByDocumentId = documents.associate { it.id to it.sourceFolder }
+        val documentById = documents.associateBy { it.id }
         val ungroupedBooks = ungroupedBooks(books)
 
         return suggestSeriesGroups(ungroupedBooks) { book ->
-            val sourceFolder = book.documentMd5
-                ?.let(folderByDocumentId::get)
-                .orEmpty()
-            BookSeriesAdapter.metadata(book, sourceFolder = sourceFolder)
+            val linkedDocument = book.documentMd5?.let(documentById::get)
+            val metadata = BookSeriesAdapter.metadata(
+                book,
+                sourceFolder = linkedDocument?.sourceFolder.orEmpty()
+            )
+
+            if (linkedDocument == null || linkedDocument.type.isBlank()) {
+                metadata
+            } else {
+                metadata.copy(itemType = linkedDocument.type)
+            }
         }
     }
 

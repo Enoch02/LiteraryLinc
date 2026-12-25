@@ -39,6 +39,21 @@ class SeriesGrouperTest {
     }
 
     @Test
+    fun autoFallbackPolicyGroupsSimilarIssueTitles() {
+        val books = listOf(
+            Book(id = 1, title = "Absolute Wonder Woman 001"),
+            Book(id = 2, title = "Absolute Wonder Woman 002")
+        )
+
+        val grouping = SeriesGrouper.groupBooks(books, SeriesGroupingPolicy.AUTO_FALLBACK)
+
+        assertEquals(1, grouping.groups.size)
+        assertEquals("Absolute Wonder Woman", grouping.groups.single().name)
+        assertEquals(listOf(1, 2), grouping.groups.single().items.map { it.id })
+        assertTrue(grouping.ungrouped.isEmpty())
+    }
+
+    @Test
     fun documentsUseAutoFallbackByDefault() {
         val documents = listOf(
             document("1", "002", sourceFolder = "Comics/Saga"),
@@ -66,6 +81,43 @@ class SeriesGrouperTest {
         val suggestion = SeriesGrouper.suggestBooks(books, documents).single()
 
         assertEquals("Saga", suggestion.name)
+        assertEquals(listOf(1, 2), suggestion.items.map { it.item.id })
+    }
+
+    @Test
+    fun bookSuggestionsUseLinkedImageFolderMetadata() {
+        val books = listOf(
+            Book(
+                id = 1,
+                title = "Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)",
+                type = "Any",
+                documentMd5 = "doc-1"
+            ),
+            Book(
+                id = 2,
+                title = "Absolute Wonder Woman 002 (2025) (Digital) (Pyrate-DCP)",
+                type = "Any",
+                documentMd5 = "doc-2"
+            )
+        )
+        val documents = listOf(
+            document(
+                id = "doc-1",
+                name = "Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)",
+                sourceFolder = "LiteraryLinc/Absolute Wonder Woman/Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)",
+                type = "IMAGE_FOLDER"
+            ),
+            document(
+                id = "doc-2",
+                name = "Absolute Wonder Woman 002 (2025) (Digital) (Pyrate-DCP)",
+                sourceFolder = "LiteraryLinc/Absolute Wonder Woman/Absolute Wonder Woman 002 (2025) (Digital) (Pyrate-DCP)",
+                type = "IMAGE_FOLDER"
+            )
+        )
+
+        val suggestion = SeriesGrouper.suggestBooks(books, documents).single()
+
+        assertEquals("Absolute Wonder Woman", suggestion.name)
         assertEquals(listOf(1, 2), suggestion.items.map { it.item.id })
     }
 

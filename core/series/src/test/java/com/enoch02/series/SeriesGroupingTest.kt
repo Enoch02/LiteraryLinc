@@ -248,6 +248,45 @@ class SeriesGroupingTest {
     }
 
     @Test
+    fun suggestsSeriesFromBareIssueNumbers() {
+        val items = listOf(
+            item("1", "Absolute Wonder Woman 001"),
+            item("2", "Absolute Wonder Woman 002")
+        )
+
+        val suggestion = suggestSeriesGroups(items, TestItem::metadata).single()
+
+        assertEquals("absolute wonder woman", suggestion.normalizedName)
+        assertEquals("Absolute Wonder Woman", suggestion.name)
+        assertEquals(listOf("1", "2"), suggestion.items.map { it.item.id })
+        assertEquals(listOf(1, 2), suggestion.items.map { it.seriesVolume })
+    }
+
+    @Test
+    fun suggestsSeriesFromBareIssueNumbersWithReleaseTags() {
+        val items = listOf(
+            item("1", "Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)"),
+            item("2", "Absolute Wonder Woman 002 (2025) (Digital) (Pyrate-DCP)")
+        )
+
+        val suggestion = suggestSeriesGroups(items, TestItem::metadata).single()
+
+        assertEquals("absolute wonder woman", suggestion.normalizedName)
+        assertEquals("Absolute Wonder Woman", suggestion.name)
+        assertEquals(listOf(1, 2), suggestion.items.map { it.seriesVolume })
+    }
+
+    @Test
+    fun doesNotTreatFourDigitYearAsBareIssueNumber() {
+        val items = listOf(
+            item("1", "The Sandman 2024"),
+            item("2", "The Sandman 2025")
+        )
+
+        assertTrue(suggestSeriesGroups(items, TestItem::metadata).isEmpty())
+    }
+
+    @Test
     fun mergesTitleAndFolderSuggestionsWithSameNormalizedName() {
         val items = listOf(
             item("1", "Saga Vol. 1", sourceFolder = "Comics/Saga", itemType = "CBZ"),
@@ -257,6 +296,19 @@ class SeriesGroupingTest {
         val suggestion = suggestSeriesGroups(items, TestItem::metadata).single()
 
         assertEquals("saga", suggestion.normalizedName)
+        assertEquals(setOf("1", "2"), suggestion.items.map { it.item.id }.toSet())
+    }
+
+    @Test
+    fun mergesTitleAndFolderSuggestionsWithSimilarNames() {
+        val items = listOf(
+            item("1", "Slam-Dunk Vol. 1", sourceFolder = "Comics/Slam Dunk", itemType = "CBZ"),
+            item("2", "002", sourceFolder = "Comics/Slam Dunk", itemType = "CBZ")
+        )
+
+        val suggestion = suggestSeriesGroups(items, TestItem::metadata).single()
+
+        assertEquals("slam dunk", suggestion.normalizedName)
         assertEquals(setOf("1", "2"), suggestion.items.map { it.item.id }.toSet())
     }
 

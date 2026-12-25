@@ -67,6 +67,9 @@ private val titleVolumePatterns = listOf(
     Regex("""^(.*?)[\s_\-]+v\s*(\d+)\s*$""", RegexOption.IGNORE_CASE)
 )
 
+private val issueNumberPattern = Regex("""^(.*?)[\s_\-]+(\d{1,3})\s*$""")
+private val trailingReleaseTagsPattern = Regex("""(?:\s*[(\[][^)\]]*[\)\]])+\s*$""")
+
 private val imageFolderType = normalizeSeriesName(DOCUMENT_TYPE_IMAGE_FOLDER)
 
 private val folderGroupableTypes = setOf(
@@ -103,10 +106,24 @@ private fun displaySeriesName(name: String): String {
     return name.trim().replace(whitespacePattern, " ")
 }
 
-private fun extractSeriesFromTitle(title: String): Pair<String, Int>? {
+private fun extractSeriesFromTitle(
+    title: String,
+    allowBareIssueNumber: Boolean = true
+): Pair<String, Int>? {
     val trimmed = title.trim()
-    for (pattern in titleVolumePatterns) {
-        val match = pattern.matchEntire(trimmed) ?: continue
+    extractWithPatterns(trimmed, titleVolumePatterns)?.let { return it }
+    if (!allowBareIssueNumber) return null
+
+    val withoutReleaseTags = trimmed.replace(trailingReleaseTagsPattern, "").trim()
+    return extractWithPatterns(withoutReleaseTags, listOf(issueNumberPattern))
+}
+
+private fun extractWithPatterns(
+    title: String,
+    patterns: List<Regex>
+): Pair<String, Int>? {
+    for (pattern in patterns) {
+        val match = pattern.matchEntire(title) ?: continue
         val series = match.groupValues[1].trim()
         val volume = match.groupValues[2].toIntOrNull() ?: continue
         if (series.isNotBlank() && volume >= 0) {
@@ -215,7 +232,12 @@ fun <T> suggestSeriesGroups(
         val itemMetadata = metadata(item)
         if (itemMetadata.seriesName.isNotBlank()) return@forEachIndexed
 
-        val parsed = extractSeriesFromTitle(itemMetadata.title) ?: return@forEachIndexed
+        val allowBareIssueNumber =
+            normalizeSeriesName(itemMetadata.itemType) != imageFolderType
+        val parsed = extractSeriesFromTitle(
+            title = itemMetadata.title,
+            allowBareIssueNumber = allowBareIssueNumber
+        ) ?: return@forEachIndexed
         val normalizedName = normalizeSeriesName(parsed.first)
         if (normalizedName.isEmpty()) return@forEachIndexed
 
