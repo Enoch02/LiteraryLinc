@@ -7,6 +7,7 @@ import android.net.Uri
 import android.util.Log
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.core.graphics.scale
 
 private const val TAG = "ImageFolderRenderer"
 private const val MAX_BITMAP_SAMPLE_SIZE = 64
@@ -70,6 +71,11 @@ class ImageFolderPageRenderer(
         return fitWidthPageSize(source.width, source.height, fitWidth, scale)
     }
 
+    fun getSourceSize(): PagePixelSize? = synchronized(lock) {
+        val source = loadSourceSizeLocked() ?: return null
+        PagePixelSize(source.width, source.height)
+    }
+
     fun renderPage(scale: Int = 1): Bitmap? = synchronized(lock) {
         require(scale > 0) { "scale must be positive" }
         val source = loadSourceSizeLocked() ?: return null
@@ -89,9 +95,10 @@ class ImageFolderPageRenderer(
 
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         try {
-            contentResolver.openInputStream(imageUri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, options)
-            } ?: return null
+            val stream = contentResolver.openInputStream(imageUri) ?: return null
+            stream.use { input ->
+                BitmapFactory.decodeStream(input, null, options)
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Could not read image bounds for $imageUri", e)
             return null
@@ -133,7 +140,8 @@ class ImageFolderPageRenderer(
         if (decoded.width == target.width && decoded.height == target.height) return decoded
 
         return try {
-            val scaled = Bitmap.createScaledBitmap(decoded, target.width, target.height, true)
+            val scaled = decoded.scale(target.width, target.height)
+
             if (scaled !== decoded) decoded.recycle()
             scaled
         } catch (e: OutOfMemoryError) {

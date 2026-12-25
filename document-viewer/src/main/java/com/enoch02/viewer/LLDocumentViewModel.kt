@@ -26,7 +26,9 @@ import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book.Companion.BookStatus
 import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.chaptersTrackable
+import com.enoch02.database.model.isImageFolderDocument
 import com.enoch02.database.util.currentDateEpochMillis
+import com.enoch02.resources.documents.listImageFolderImageUris
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.model.Item
 import com.enoch02.resources.mupdf.model.LinkItem
@@ -37,6 +39,7 @@ import com.enoch02.viewer.model.ChapterProgress
 import com.enoch02.viewer.model.ContentState
 import com.enoch02.viewer.model.DocumentProgress
 import com.enoch02.viewer.model.PageImageExport
+import com.enoch02.viewer.rendering.ImageFolderPageRenderer
 import com.enoch02.viewer.rendering.MuPdfPageTileRenderer
 import com.enoch02.viewer.rendering.PagePixelSize
 import com.enoch02.viewer.rendering.PageTile
@@ -147,6 +150,9 @@ class LLDocumentViewModel @Inject constructor(
     private val loadedPages = mutableMapOf<Int, Page>()
     private val cachedPageBounds = ConcurrentHashMap<Int, Pair<Int, Int>>()
     private val pageTileRenderers = mutableMapOf<Int, MuPdfPageTileRenderer>()
+    private val imageFolderRenderers = mutableMapOf<Int, ImageFolderPageRenderer>()
+    private var imageFolderPages: List<Uri> = emptyList()
+    private var contentResolver: ContentResolver? = null
     private val pageTileCache = PageTileBitmapCache()
     private val updateJobMutex = Mutex()
     private var linksLoaded = false
@@ -161,6 +167,7 @@ class LLDocumentViewModel @Inject constructor(
     suspend fun initDocument(context: Context, uri: Uri, mimeType: String?, id: String?) {
         docKey = uri.toString()
         documentId = id
+        contentResolver = context.contentResolver
         chapterStartPages = emptyList()
         deviceWidth = context.resources.displayMetrics.widthPixels
         linksJob?.cancel()
@@ -175,6 +182,12 @@ class LLDocumentViewModel @Inject constructor(
             ).first()
             withContext(Dispatchers.Main.immediate) {
                 showBarsInit = showBars
+            }
+
+            val storedDocument = id?.let { documentDao.getDocument(it) }
+            if (storedDocument?.isImageFolderDocument() == true) {
+                loadImageFolder(context, uri, storedDocument)
+                return@withContext
             }
 
             var cursor: Cursor? = null
@@ -204,6 +217,64 @@ class LLDocumentViewModel @Inject constructor(
                 openDocument(context, uri, size, mimeType)
             }
         }
+    }
+
+    private suspend fun loadImageFolder(
+        context: Context,
+        uri: Uri,
+        folderDocument: LLDocument,
+    ) {
+        val pages = withContext(Dispatchers.IO) {
+            listImageFolderImageUris(context, uri)
+        }
+        if (pages.isEmpty()) {
+            Log.e(TAG, "Image folder has no readable images: $uri")
+            withContext(Dispatchers.Main.immediate) {
+                closeDocumentOnError()
+                documentPageCount = 0
+                pageCount = 0
+                chapterStartPages = emptyList()
+                contentState = ContentState.DOCUMENT_CANT_BE_OPENED
+            }
+            return
+        }
+
+        val initialPage = resolveInitialPage(pages.size)
+        val chapterStarts = ChapterProgress.chapterStartsForDocument(
+            documentType = folderDocument.type,
+            topLevelItems = emptyList(),
+            pageCount = pages.size,
+        )
+        val info = DocumentInfo(
+            title = folderDocument.name,
+            author = folderDocument.author,
+        )
+
+        withContext(Dispatchers.Main.immediate) {
+            synchronized(pageLock) {
+                releasePageTileResourcesLocked()
+                document?.destroy()
+                document = null
+                imageFolderPages = pages
+            }
+            docTitle = folderDocument.name
+            documentPageCount = pages.size
+            pageCount = pages.size
+            currentPage = initialPage
+            hasOutline = false
+            chapterStartPages = chapterStarts
+            flatOutline.clear()
+            _documentInfo.value = info
+            cachedDocumentTitle = folderDocument.name
+            linksJob?.cancel()
+            linksJob = null
+            linksLoaded = false
+            linksLoading = false
+            documentLinks = emptyList()
+            contentState = ContentState.NOT_LOADING
+        }
+
+        hasBookBeenCompleted()
     }
 
     private suspend fun openDocument(context: Context, uri: Uri, size: Long, mimetype: String) {
@@ -421,6 +492,9 @@ class LLDocumentViewModel @Inject constructor(
         val coroutineContext = currentCoroutineContext()
 
         synchronized(pageLock) {
+            if (imageFolderPages.isNotEmpty()) {
+                return@synchronized renderImageFolderTilesLocked(index, scale)
+            }
             val page = getOrLoadPageLocked(index) ?: return@synchronized null
             val renderer = pageTileRenderers.getOrPut(index) {
                 MuPdfPageTileRenderer(page, deviceWidth)
@@ -457,6 +531,37 @@ class LLDocumentViewModel @Inject constructor(
         }
     }
 
+    private fun renderImageFolderTilesLocked(
+        index: Int,
+        scale: Int,
+    ): PageTileFrame? {
+        val pageUri = imageFolderPages.getOrNull(index) ?: return null
+        val resolver = contentResolver ?: return null
+        val renderer = imageFolderRenderers.getOrPut(index) {
+            ImageFolderPageRenderer(resolver, pageUri, deviceWidth)
+        }
+        val basePageSize = renderer.getPixelSize(1) ?: return null
+        cachedPageBounds[index] = Pair(basePageSize.width, basePageSize.height)
+
+        val key = PageTileKey(
+            documentKey = docKey,
+            pageIndex = index,
+            fitWidth = deviceWidth,
+            scale = scale,
+            left = 0,
+            top = 0,
+        )
+        val bitmap = pageTileCache.get(key)
+            ?: renderer.renderPage(scale)?.also { pageTileCache.put(key, it) }
+            ?: return null
+        val tile = PageTile(left = 0, top = 0, width = bitmap.width, height = bitmap.height)
+        return PageTileFrame(
+            pageSize = basePageSize,
+            scale = scale,
+            tiles = listOf(RenderedPageTile(tile, bitmap)),
+        )
+    }
+
     suspend fun exportPageAsImage(
         index: Int,
         uri: Uri,
@@ -479,6 +584,8 @@ class LLDocumentViewModel @Inject constructor(
     }
 
     private fun renderPageBitmapLocked(index: Int): Bitmap? {
+        if (imageFolderPages.isNotEmpty()) return renderImageFolderPageBitmapLocked(index)
+
         val page = getOrLoadPageLocked(index) ?: return null
         val bounds = page.bounds
         val targetSize = PageImageExport.targetPixelSize(
@@ -491,6 +598,21 @@ class LLDocumentViewModel @Inject constructor(
             page,
             AndroidDrawDevice.fitPage(page, targetSize.width, targetSize.height),
         )
+    }
+
+    private fun renderImageFolderPageBitmapLocked(index: Int): Bitmap? {
+        val pageUri = imageFolderPages.getOrNull(index) ?: return null
+        val resolver = contentResolver ?: return null
+        val renderer = imageFolderRenderers.getOrPut(index) {
+            ImageFolderPageRenderer(resolver, pageUri, deviceWidth)
+        }
+        val sourceSize = renderer.getSourceSize() ?: return null
+        val targetSize = PageImageExport.targetPixelSize(
+            width = sourceSize.width.toFloat(),
+            height = sourceSize.height.toFloat(),
+            maxDimension = PageImageExport.DEFAULT_MAX_DIMENSION,
+        ) ?: return null
+        return renderer.renderToFit(targetSize)
     }
 
     private fun getOrLoadPageLocked(index: Int): Page? {
@@ -655,6 +777,10 @@ class LLDocumentViewModel @Inject constructor(
      * @param noResultAction what to do when no query match is found
      * */
     fun startSearch(noResultAction: () -> Unit) {
+        if (imageFolderPages.isNotEmpty()) {
+            noResultAction()
+            return
+        }
         val query = searchQuery
         val totalPages = pageCount
         searchResults = emptyList()
@@ -726,6 +852,10 @@ class LLDocumentViewModel @Inject constructor(
     }
 
     private fun loadDocumentLinks() {
+        if (imageFolderPages.isNotEmpty()) {
+            linksLoaded = true
+            return
+        }
         if (linksLoading || linksLoaded) return
 
         val totalPages = pageCount
@@ -864,6 +994,8 @@ class LLDocumentViewModel @Inject constructor(
     private fun releasePageTileResourcesLocked() {
         pageTileRenderers.values.forEach { runCatching { it.close() } }
         pageTileRenderers.clear()
+        imageFolderRenderers.clear()
+        imageFolderPages = emptyList()
         pageTileCache.clear()
         loadedPages.clear()
         cachedPageBounds.clear()

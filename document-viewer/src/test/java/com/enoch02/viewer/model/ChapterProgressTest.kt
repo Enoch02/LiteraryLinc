@@ -16,6 +16,8 @@ class ChapterProgressTest {
         assertTrue(ChapterProgress.isArchiveType(".CBR"))
         assertTrue(ChapterProgress.isArchiveType(" cb7 "))
         assertTrue(ChapterProgress.isArchiveType("CBT"))
+        assertTrue(ChapterProgress.isArchiveType("IMAGE_FOLDER"))
+        assertTrue(ChapterProgress.isArchiveType("image_folder"))
         assertFalse(ChapterProgress.isArchiveType("PDF"))
         assertFalse(ChapterProgress.isArchiveType("EPUB"))
         assertFalse(ChapterProgress.isArchiveType(null))

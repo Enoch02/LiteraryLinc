@@ -33,7 +33,7 @@ internal fun <T> sortByNameNaturally(
     nameOf(first).orEmpty().trim().naturalCompare(nameOf(second).orEmpty().trim())
 }
 
-fun listImageFolderFiles(context: Context, directoryUri: Uri): List<DocumentFile> {
+internal fun listImageFolderFiles(context: Context, directoryUri: Uri): List<DocumentFile> {
     return try {
         val directory = DocumentFile.fromTreeUri(context, directoryUri) ?: return emptyList()
         if (!directory.exists() || !directory.isDirectory) return emptyList()
@@ -47,3 +47,6 @@ fun listImageFolderFiles(context: Context, directoryUri: Uri): List<DocumentFile
         emptyList()
     }
 }
+
+fun listImageFolderImageUris(context: Context, directoryUri: Uri): List<Uri> =
+    listImageFolderFiles(context, directoryUri).map { it.uri }

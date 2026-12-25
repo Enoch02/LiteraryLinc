@@ -66,7 +66,8 @@ private val folderGroupableTypes = setOf(
     "manga",
     "light novel",
     "ln",
-    "epub"
+    "epub",
+    DOCUMENT_TYPE_IMAGE_FOLDER
 )
 
 fun normalizeSeriesName(name: String): String {
