@@ -16,8 +16,8 @@ android {
 
     defaultConfig {
         applicationId = "com.enoch02.literarylinc"
-        versionCode = 14
-        versionName = "0.0.14"
+        versionCode = 15
+        versionName = "0.0.15"
 
         vectorDrawables {
             useSupportLibrary = true
