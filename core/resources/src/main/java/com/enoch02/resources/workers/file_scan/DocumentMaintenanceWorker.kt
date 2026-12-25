@@ -66,7 +66,11 @@ class DocumentMaintenanceWorker @AssistedInject constructor(
 
             documents.forEachIndexed { index, document ->
                 var updatedDocument = document
-                if (document.type.equals("CBZ", ignoreCase = true) && document.seriesName.isBlank()) {
+                if (document.type.equals(
+                        "CBZ",
+                        ignoreCase = true
+                    ) && document.seriesName.isBlank()
+                ) {
                     val comicSeries = document.contentUri?.let {
                         readComicSeriesMetadata(applicationContext, it)
                     }
@@ -80,7 +84,10 @@ class DocumentMaintenanceWorker @AssistedInject constructor(
                 }
 
                 if (!coversSnapshot.containsKey(document.cover)) {
-                    val bitmap = updatedDocument.contentUri?.generateThumbnail(applicationContext)
+                    val bitmap = updatedDocument.contentUri?.generateThumbnail(
+                        context = applicationContext,
+                        documentType = updatedDocument.type
+                    )
 
                     if (bitmap != null) {
                         try {
