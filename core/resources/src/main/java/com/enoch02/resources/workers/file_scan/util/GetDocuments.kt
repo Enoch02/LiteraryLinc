@@ -14,6 +14,9 @@ import com.enoch02.database.model.LLDocument
 import com.enoch02.resources.documents.isFolderImageName
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.MuPDFCore
+import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionFailure
+import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionManager
+import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -151,23 +154,38 @@ private data class PendingDocument(
     val folderImages: List<DocumentFile> = emptyList()
 )
 
+private data class PendingCbr(
+    val documentFile: DocumentFile,
+    val parentFolder: DocumentFile,
+    val sourceFolder: String
+)
+
+internal data class CbrConversionSummary(
+    val convertedCount: Int = 0,
+    val failedCount: Int = 0,
+    val failures: List<CbrConversionFailure> = emptyList()
+)
+
 /**
  * Get files from the specified directories and add them to the database.
  *
  * @param context The context for accessing the content resolver.
  * @param directoryUris The Uris of the directories to scan.
+ * @param convertCbrToCbz Whether discovered CBR files should be converted to CBZ.
  * @param onProgress Called with completion percentages from 0 to 100.
  */
-suspend fun addDocumentsToDb(
+internal suspend fun addDocumentsToDb(
     context: Context,
     directoryUris: List<Uri>,
     scanned: List<Uri?>,
     dao: DocumentDao,
+    convertCbrToCbz: Boolean = false,
     onProgress: suspend (Int) -> Unit = {}
-) {
+): CbrConversionSummary {
     currentCoroutineContext().ensureActive()
 
     val pendingDocuments = mutableListOf<PendingDocument>()
+    val cbrCandidates = mutableListOf<PendingCbr>()
     directoryUris.forEach { directoryUri ->
         val documentFile = DocumentFile.fromTreeUri(context, directoryUri)
         if (documentFile == null || !documentFile.isDirectory) {
@@ -179,21 +197,76 @@ suspend fun addDocumentsToDb(
             documentFile = documentFile,
             scanned = scanned,
             sourceFolder = childFolderPath("", documentFile.name),
+            convertCbrToCbz = convertCbrToCbz,
+            cbrCandidates = cbrCandidates,
             destination = pendingDocuments
         )
     }
 
-    val total = pendingDocuments.size
-    if (total == 0) {
-        return
+    if (pendingDocuments.isEmpty() && cbrCandidates.isEmpty()) {
+        return CbrConversionSummary()
+    }
+
+    val totalUnits = pendingDocuments.size + cbrCandidates.size * 2
+    var completedUnits = 0
+    var lastReportedProgress = 0
+
+    suspend fun reportConversionProgress() {
+        val progress = ((completedUnits.toDouble() / totalUnits) * 100).toInt()
+        if (progress > lastReportedProgress) {
+            lastReportedProgress = progress
+            onProgress(progress)
+        }
     }
 
     onProgress(0)
 
+    val conversionManager = CbrConversionManager(context)
+    val failures = mutableListOf<CbrConversionFailure>()
+    var convertedCount = 0
+    var failedCount = 0
+    val coroutineContext = currentCoroutineContext()
+    val checkActive = { coroutineContext.ensureActive() }
+
+    for (candidate in cbrCandidates) {
+        currentCoroutineContext().ensureActive()
+        when (
+            val outcome = conversionManager.convert(
+                sourceFile = candidate.documentFile,
+                parentFolder = candidate.parentFolder,
+                checkActive = checkActive
+            )
+        ) {
+            is CbrConversionOutcome.Converted -> {
+                convertedCount++
+                completedUnits++
+                pendingDocuments += PendingDocument(
+                    documentFile = outcome.targetFile,
+                    sourceFolder = candidate.sourceFolder,
+                    format = DocumentFormat.CBZ
+                )
+                reportConversionProgress()
+            }
+
+            is CbrConversionOutcome.Failed -> {
+                failedCount++
+                failures += outcome.failures
+                completedUnits += 2
+                reportConversionProgress()
+            }
+        }
+    }
+
+    if (pendingDocuments.isEmpty()) {
+        return CbrConversionSummary(
+            convertedCount = convertedCount,
+            failedCount = failedCount,
+            failures = failures
+        )
+    }
+
     val semaphore = Semaphore(permits = 10)
     val progressMutex = Mutex()
-    var completed = 0
-    var lastReportedProgress = 0
 
     coroutineScope {
         for ((documentFile, sourceFolder, format, folderImages) in pendingDocuments) {
@@ -211,8 +284,8 @@ suspend fun addDocumentsToDb(
                 }
 
                 progressMutex.withLock {
-                    completed++
-                    val progress = ((completed.toDouble() / total) * 100).toInt()
+                    completedUnits++
+                    val progress = ((completedUnits.toDouble() / totalUnits) * 100).toInt()
                     if (progress > lastReportedProgress) {
                         lastReportedProgress = progress
                         onProgress(progress)
@@ -221,12 +294,20 @@ suspend fun addDocumentsToDb(
             }
         }
     }
+
+    return CbrConversionSummary(
+        convertedCount = convertedCount,
+        failedCount = failedCount,
+        failures = failures
+    )
 }
 
 private suspend fun collectDocuments(
     documentFile: DocumentFile,
     scanned: List<Uri?>,
     sourceFolder: String,
+    convertCbrToCbz: Boolean,
+    cbrCandidates: MutableList<PendingCbr>,
     destination: MutableList<PendingDocument>
 ) {
     currentCoroutineContext().ensureActive()
@@ -253,6 +334,14 @@ private suspend fun collectDocuments(
 
     for (file in files) {
         if (file.isFile) {
+            if (convertCbrToCbz && isCbrConversionCandidate(file.type, file.name)) {
+                cbrCandidates += PendingCbr(
+                    documentFile = file,
+                    parentFolder = documentFile,
+                    sourceFolder = sourceFolder
+                )
+                continue
+            }
             if (scanned.contains(file.uri) && file.exists()) continue
             val detectedFormat = detectDocumentFormat(file.type, file.name)
             if (detectedFormat != null) {
@@ -267,6 +356,8 @@ private suspend fun collectDocuments(
                 documentFile = file,
                 scanned = scanned,
                 sourceFolder = childFolderPath(sourceFolder, file.name),
+                convertCbrToCbz = convertCbrToCbz,
+                cbrCandidates = cbrCandidates,
                 destination = destination
             )
         }

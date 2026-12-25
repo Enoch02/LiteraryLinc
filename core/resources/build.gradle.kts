@@ -29,6 +29,7 @@ dependencies {
     implementation(libs.slf4j.android)
     implementation(project(":core:database"))
     implementation(project(":core:coverfile"))
+    implementation(project(":core:settings"))
     implementation(libs.androidx.documentfile)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
