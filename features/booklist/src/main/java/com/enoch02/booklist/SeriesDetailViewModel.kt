@@ -21,8 +21,8 @@ class SeriesDetailViewModel @Inject constructor(
 ) : ViewModel() {
     val covers = bookCoverRepository.latestCoverPath
 
-    fun getSeriesGroup(normalizedName: String): Flow<SeriesGroup<Book>?> =
-        seriesRepository.observeBookSeriesDetail(normalizedName)
+    fun getSeriesGroup(seriesKey: String): Flow<SeriesGroup<Book>?> =
+        seriesRepository.observeBookSeriesDetail(seriesKey)
 
     fun deleteBook(id: Int) {
         viewModelScope.launch(Dispatchers.IO) {
