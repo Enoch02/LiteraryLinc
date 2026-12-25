@@ -91,7 +91,8 @@ fun DocumentView(
     uri: Uri,
     mimeType: String?,
     documentId: String?,
-    closeViewAction: () -> Unit
+    closeViewAction: () -> Unit,
+    onBarsVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -150,6 +151,11 @@ fun DocumentView(
                 var showBars by rememberSaveable {
                     mutableStateOf(viewModel.showBarsInit)
                 }
+
+                LaunchedEffect(showBars) {
+                    onBarsVisibilityChanged(showBars)
+                }
+
                 val pageCount = viewModel.pageCount
                 val pagerState = rememberPagerState(
                     pageCount = { pageCount },
@@ -204,7 +210,7 @@ fun DocumentView(
                 ) {
                     Box(
                         modifier = Modifier
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(Color.Black)
                             .fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {

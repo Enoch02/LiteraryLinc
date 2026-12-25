@@ -162,6 +162,7 @@ class LLDocumentViewModel @Inject constructor(
     private var deviceWidth = 0
 
     val dynamicColor = getPreference(key = SettingsRepository.BooleanPreferenceType.DYNAMIC_COLOR)
+    val alwaysDark = getPreference(key = SettingsRepository.BooleanPreferenceType.DARK_MODE)
     var showBarsInit = false
 
     suspend fun initDocument(context: Context, uri: Uri, mimeType: String?, id: String?) {
