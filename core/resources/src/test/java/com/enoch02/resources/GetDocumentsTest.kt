@@ -1,12 +1,17 @@
 package com.enoch02.resources
 
+import com.enoch02.resources.workers.file_scan.util.DetectedDocumentFormat
+import com.enoch02.resources.workers.file_scan.util.DetectionSource
+import com.enoch02.resources.workers.file_scan.util.DocumentFormat
 import com.enoch02.resources.workers.file_scan.util.childFolderPath
+import com.enoch02.resources.workers.file_scan.util.detectDocumentFormat
 import com.enoch02.resources.workers.file_scan.util.documentNameWithoutExtension
 import com.enoch02.resources.workers.file_scan.util.isAutoTrackable
 import com.enoch02.resources.workers.file_scan.util.isCbzDocument
 import com.enoch02.resources.workers.file_scan.util.isSupportedDocument
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,7 +28,74 @@ class GetDocumentsTest {
     fun supportedExtensionsAreAcceptedWhenMimeTypeIsGeneric() {
         assertTrue(isSupportedDocument("application/octet-stream", "book.pdf"))
         assertTrue(isSupportedDocument("application/zip", "novel.epub"))
+        assertTrue(isSupportedDocument("application/x-zip-compressed", "novel.EPUB"))
         assertTrue(isSupportedDocument("application/zip", "comic.CBZ"))
+    }
+
+    @Test
+    fun unsupportedExtensionsAreRejectedForGenericAndRarMimeTypes() {
+        assertFalse(isSupportedDocument("application/zip", "archive.zip"))
+        assertFalse(isSupportedDocument("application/x-rar-compressed", "archive.rar"))
+        assertTrue(isSupportedDocument("application/x-rar-compressed", "comic.CBZ"))
+    }
+
+    @Test
+    fun mimeTypesAreNormalizedAndAliasesAreAccepted() {
+        assertTrue(isSupportedDocument(" Application/PDF ; charset=binary ", null))
+        assertTrue(isSupportedDocument("\tapplication/epub+zip\n", "download"))
+        assertTrue(isCbzDocument("Application/X-CBZ", "download"))
+        assertTrue(isCbzDocument("Application/Vnd.ComicBook+Zip ; name=comic", "comic.bin"))
+    }
+
+    @Test
+    fun mimeOnlyMatchesResolveWithoutFileExtensions() {
+        assertEquals(
+            DetectedDocumentFormat(DocumentFormat.PDF, DetectionSource.MIME_TYPE),
+            detectDocumentFormat("application/pdf", null)
+        )
+        assertEquals(
+            DetectedDocumentFormat(DocumentFormat.EPUB, DetectionSource.MIME_TYPE),
+            detectDocumentFormat("application/epub+zip", "download")
+        )
+        assertEquals(
+            DetectedDocumentFormat(DocumentFormat.CBZ, DetectionSource.MIME_TYPE),
+            detectDocumentFormat("application/x-cbz", "comic.bin")
+        )
+        assertTrue(isSupportedDocument("application/pdf", "download"))
+    }
+
+    @Test
+    fun specificMimeTypeIsAuthoritativeOverConflictingExtension() {
+        assertEquals(
+            DetectedDocumentFormat(DocumentFormat.PDF, DetectionSource.MIME_TYPE),
+            detectDocumentFormat("application/pdf", "comic.cbz")
+        )
+        assertEquals(
+            DetectedDocumentFormat(DocumentFormat.EPUB, DetectionSource.MIME_TYPE),
+            detectDocumentFormat("application/epub+zip", "book.cbz")
+        )
+        assertFalse(isCbzDocument("application/pdf", "comic.cbz"))
+        assertFalse(isCbzDocument("application/epub+zip", "comic.cbz"))
+    }
+
+    @Test
+    fun specificUnsupportedMimeTypeDoesNotFallBackToExtension() {
+        assertFalse(isSupportedDocument("text/plain", "book.pdf"))
+        assertFalse(isCbzDocument("image/png", "comic.cbz"))
+        assertNull(detectDocumentFormat("text/plain", "book.pdf"))
+    }
+
+    @Test
+    fun extensionFallbackRecordsFileExtensionSource() {
+        assertEquals(
+            DetectedDocumentFormat(DocumentFormat.CBZ, DetectionSource.FILE_EXTENSION),
+            detectDocumentFormat("application/zip", "comic.CBZ")
+        )
+        assertEquals(
+            DetectedDocumentFormat(DocumentFormat.PDF, DetectionSource.FILE_EXTENSION),
+            detectDocumentFormat(null, "book.Pdf")
+        )
+        assertNull(detectDocumentFormat(null, null))
     }
 
     @Test

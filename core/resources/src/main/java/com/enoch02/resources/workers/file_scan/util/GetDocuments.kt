@@ -23,19 +23,46 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val TAG = "GetDocuments"
 
-private val allowedTypes = setOf(
-    "application/pdf",
-    "application/epub+zip",
-    "application/x-cbz",
-    "application/vnd.comicbook+zip"
+internal enum class DocumentFormat(
+    val extension: String,
+    val mimeTypes: Set<String>,
+    val autoTrackable: Boolean = true
+) {
+    PDF("pdf", setOf("application/pdf")),
+    EPUB("epub", setOf("application/epub+zip")),
+    CBZ("cbz", setOf("application/x-cbz", "application/vnd.comicbook+zip"))
+}
+
+internal enum class DetectionSource {
+    MIME_TYPE,
+    FILE_EXTENSION
+}
+
+internal data class DetectedDocumentFormat(
+    val format: DocumentFormat,
+    val source: DetectionSource
 )
 
-private val allowedExtensions = setOf("pdf", "epub", "cbz")
+private val genericMimeTypes = setOf(
+    "application/octet-stream",
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/x-rar-compressed"
+)
+
+private val formatByMimeType: Map<String, DocumentFormat> =
+    DocumentFormat.entries.flatMap { format ->
+        format.mimeTypes.map { mimeType -> mimeType to format }
+    }.toMap()
+
+private val formatByExtension: Map<String, DocumentFormat> =
+    DocumentFormat.entries.associateBy { it.extension }
 
 internal fun documentNameWithoutExtension(fileName: String?): String {
     val name = fileName?.trim().orEmpty()
@@ -45,16 +72,38 @@ internal fun documentNameWithoutExtension(fileName: String?): String {
     return nameWithoutExtension.trim().ifEmpty { "Unknown" }
 }
 
-private fun normalizedExtension(fileName: String?): String =
-    fileName
-        ?.substringAfterLast('.', missingDelimiterValue = "")
-        ?.lowercase()
-        ?: ""
+private fun normalizedMimeType(mimeType: String?): String? =
+    mimeType
+        ?.substringBefore(';')
+        ?.trim()
+        ?.lowercase(Locale.ROOT)
+        ?.takeIf { it.isNotEmpty() }
 
-internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean {
-    val extension = normalizedExtension(fileName)
-    return mimeType in allowedTypes || extension in allowedExtensions
+private fun normalizedExtension(fileName: String?): String {
+    val name = fileName?.trim().orEmpty()
+    if (name.isEmpty()) return ""
+    return name.substringAfterLast('.', missingDelimiterValue = "")
+        .trim()
+        .lowercase(Locale.ROOT)
 }
+
+internal fun detectDocumentFormat(mimeType: String?, fileName: String?): DetectedDocumentFormat? {
+    val normalizedMime = normalizedMimeType(mimeType)
+    if (normalizedMime != null) {
+        val mimeFormat = formatByMimeType[normalizedMime]
+        if (mimeFormat != null) {
+            return DetectedDocumentFormat(format = mimeFormat, source = DetectionSource.MIME_TYPE)
+        }
+        if (normalizedMime !in genericMimeTypes) return null
+    }
+
+    val extension = normalizedExtension(fileName)
+    val format = formatByExtension[extension] ?: return null
+    return DetectedDocumentFormat(format = format, source = DetectionSource.FILE_EXTENSION)
+}
+
+internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean =
+    detectDocumentFormat(mimeType, fileName) != null
 
 private fun DocumentFile.isSupportedDocument(): Boolean =
     isSupportedDocument(type, name)
@@ -70,15 +119,11 @@ internal fun childFolderPath(parentPath: String, childName: String?): String {
     }
 }
 
-private val cbzMimeTypes = setOf("application/x-cbz", "application/vnd.comicbook+zip")
+internal fun isCbzDocument(mimeType: String?, fileName: String?): Boolean =
+    detectDocumentFormat(mimeType, fileName)?.format == DocumentFormat.CBZ
 
-internal fun isCbzDocument(mimeType: String?, fileName: String?): Boolean {
-    return mimeType in cbzMimeTypes || normalizedExtension(fileName) == "cbz"
-}
-
-internal fun isAutoTrackable(mimeType: String?, fileName: String?): Boolean {
-    return isSupportedDocument(mimeType, fileName)
-}
+internal fun isAutoTrackable(mimeType: String?, fileName: String?): Boolean =
+    detectDocumentFormat(mimeType, fileName)?.format?.autoTrackable == true
 
 private data class PendingDocument(
     val documentFile: DocumentFile,
@@ -263,6 +308,7 @@ private fun getDocumentMetadata(context: Context, uri: Uri): DocumentMetadata? {
                     Cursor.FIELD_TYPE_INTEGER,
                     Cursor.FIELD_TYPE_FLOAT,
                     Cursor.FIELD_TYPE_STRING -> cursor.getString(idx)?.toLongOrNull() ?: 0L
+
                     else -> 0L
                 }
             }
