@@ -4,7 +4,6 @@ import android.content.ContentResolver
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
-import android.os.Build
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
@@ -13,97 +12,222 @@ import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.LLDocument
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.MuPDFCore
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import java.io.InputStream
 import java.security.MessageDigest
-import java.time.Instant
-import java.util.Calendar
-import java.util.Date
-import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val TAG = "GetDocuments"
-val allowedTypes = arrayOf(
+
+private val allowedTypes = setOf(
     "application/pdf",
     "application/epub+zip",
     "application/x-cbz",
-    "application/vnd.comicbook+zip",
-   // might allow support (or not)
-    /*"application/vnd.ms-xpsdocument",
-    "application/oxps",
-    "application/x-fictionbook",
-    "application/x-mobipocket-ebook",*/
+    "application/vnd.comicbook+zip"
+)
+
+private val allowedExtensions = setOf("pdf", "epub", "cbz")
+
+internal fun documentNameWithoutExtension(fileName: String?): String {
+    val name = fileName?.trim().orEmpty()
+    if (name.isEmpty() || name == ".") return "Unknown"
+
+    val nameWithoutExtension = name.substringBeforeLast('.', missingDelimiterValue = name)
+    return nameWithoutExtension.trim().ifEmpty { "Unknown" }
+}
+
+private fun normalizedExtension(fileName: String?): String =
+    fileName
+        ?.substringAfterLast('.', missingDelimiterValue = "")
+        ?.lowercase()
+        ?: ""
+
+internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean {
+    val extension = normalizedExtension(fileName)
+    return mimeType in allowedTypes || extension in allowedExtensions
+}
+
+private fun DocumentFile.isSupportedDocument(): Boolean =
+    isSupportedDocument(type, name)
+
+internal fun childFolderPath(parentPath: String, childName: String?): String {
+    val parent = parentPath.trim().trim('/')
+    val child = childName?.trim()?.trim('/').orEmpty()
+
+    return when {
+        parent.isEmpty() -> child
+        child.isEmpty() -> parent
+        else -> "$parent/$child"
+    }
+}
+
+private val cbzMimeTypes = setOf("application/x-cbz", "application/vnd.comicbook+zip")
+
+internal fun isCbzDocument(mimeType: String?, fileName: String?): Boolean {
+    return mimeType in cbzMimeTypes || normalizedExtension(fileName) == "cbz"
+}
+
+internal fun isAutoTrackable(mimeType: String?, fileName: String?): Boolean {
+    return isSupportedDocument(mimeType, fileName)
+}
+
+private data class PendingDocument(
+    val documentFile: DocumentFile,
+    val sourceFolder: String
 )
 
 /**
- * Get files from specified app directory
+ * Get files from the specified directories and add them to the database.
  *
  * @param context The context for accessing the content resolver.
- * @param directoryUri The Uri of the directory to scan.
- * @return a list of [LLDocument]
+ * @param directoryUris The Uris of the directories to scan.
+ * @param onProgress Called with completion percentages from 0 to 100.
  */
 suspend fun addDocumentsToDb(
     context: Context,
-    directoryUri: Uri,
+    directoryUris: List<Uri>,
     scanned: List<Uri?>,
-    dao: DocumentDao
+    dao: DocumentDao,
+    onProgress: suspend (Int) -> Unit = {}
 ) {
-    val documentFile = DocumentFile.fromTreeUri(context, directoryUri)
-    if (documentFile == null || !documentFile.isDirectory) {
-        Log.e("DocumentFile", "Invalid directory URI or not a directory.")
+    currentCoroutineContext().ensureActive()
+
+    val pendingDocuments = mutableListOf<PendingDocument>()
+    directoryUris.forEach { directoryUri ->
+        val documentFile = DocumentFile.fromTreeUri(context, directoryUri)
+        if (documentFile == null || !documentFile.isDirectory) {
+            Log.e("DocumentFile", "Invalid directory URI or not a directory.")
+            return@forEach
+        }
+
+        collectDocuments(
+            documentFile = documentFile,
+            scanned = scanned,
+            sourceFolder = childFolderPath("", documentFile.name),
+            destination = pendingDocuments
+        )
+    }
+
+    val total = pendingDocuments.size
+    if (total == 0) {
         return
     }
+
+    onProgress(0)
+
+    val semaphore = Semaphore(permits = 10)
+    val progressMutex = Mutex()
+    var completed = 0
+    var lastReportedProgress = 0
+
+    coroutineScope {
+        for (pending in pendingDocuments) {
+            launch(Dispatchers.IO) {
+                currentCoroutineContext().ensureActive()
+                semaphore.withPermit {
+                    addDocumentToDb(
+                        context = context,
+                        documentFile = pending.documentFile,
+                        sourceFolder = pending.sourceFolder,
+                        dao = dao
+                    )
+                }
+
+                progressMutex.withLock {
+                    completed++
+                    val progress = ((completed.toDouble() / total) * 100).toInt()
+                    if (progress > lastReportedProgress) {
+                        lastReportedProgress = progress
+                        onProgress(progress)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private suspend fun collectDocuments(
+    documentFile: DocumentFile,
+    scanned: List<Uri?>,
+    sourceFolder: String,
+    destination: MutableList<PendingDocument>
+) {
+    currentCoroutineContext().ensureActive()
 
     val files = documentFile
         .listFiles()
         .filterNot { df -> scanned.contains(df.uri) && df.exists() }
 
-    if (files.isEmpty()) {
-        return
-    }
-    val jobs = mutableListOf<Deferred<Unit>>()
-    val limitedDispatcher = Executors.newFixedThreadPool(10).asCoroutineDispatcher()
-    val scope = CoroutineScope(limitedDispatcher)
-
     for (file in files) {
-        if (file.isFile && allowedTypes.contains(file.type)) {
-            val job = scope.async {
-                val fileUri = file.uri
-                val fileName = file.name ?: "Unknown"
-                val nameWithoutExtension = fileName.substringBeforeLast(".")
-                val metadata = getDocumentMetadata(context, fileUri)
-                val documentName =
-                    if (metadata?.title.isNullOrEmpty()) nameWithoutExtension else metadata?.title
-
-                dao.insertDocument(
-                    LLDocument(
-                        id = file.getDocumentFileMd5(context.contentResolver).toString(),
-                        contentUri = fileUri,
-                        name = documentName.toString(),
-                        author = metadata?.author ?: "",
-                        pages = metadata?.pages ?: 0,
-                        currentPage = 0,
-                        sizeInMb = metadata?.sizeInMb ?: 0.0,
-                        lastRead = getCurrentDate(),
-                        type = fileName.substringAfterLast(".").uppercase(),
-                        autoTrackable = file.type != "application/vnd.comicbook+zip"
-                    )
-                )
-            }
-
-            jobs.add(job)
+        if (file.isFile && file.isSupportedDocument()) {
+            destination += PendingDocument(
+                documentFile = file,
+                sourceFolder = sourceFolder
+            )
         } else if (file.isDirectory) {
-            // Recursive call for subdirectories
-            addDocumentsToDb(context, file.uri, scanned, dao)
+            collectDocuments(
+                documentFile = file,
+                scanned = scanned,
+                sourceFolder = childFolderPath(sourceFolder, file.name),
+                destination = destination
+            )
         }
     }
+}
 
-    jobs.awaitAll()
+private suspend fun addDocumentToDb(
+    context: Context,
+    documentFile: DocumentFile,
+    sourceFolder: String,
+    dao: DocumentDao
+) {
+    val fileUri = documentFile.uri
+    val fileName = documentFile.name
+    val nameWithoutExtension = documentNameWithoutExtension(fileName)
+    val metadata = getDocumentMetadata(context, fileUri)
+    val documentName = metadata?.title?.takeIf { it.isNotBlank() } ?: nameWithoutExtension
+
+    val documentId = documentFile.getDocumentFileMd5(context.contentResolver)
+    if (documentId == null) {
+        Log.e(TAG, "Skipping unreadable document: $fileName")
+        return
+    }
+
+    val comicSeries = if (isCbzDocument(documentFile.type, documentFile.name)) {
+        readComicSeriesMetadata(context, fileUri)
+    } else {
+        null
+    }
+
+    dao.insertDocument(
+        LLDocument(
+            id = documentId,
+            contentUri = fileUri,
+            name = documentName,
+            author = metadata?.author ?: "",
+            seriesName = comicSeries?.seriesName.orEmpty(),
+            seriesVolume = comicSeries?.seriesVolume,
+            sourceFolder = sourceFolder,
+            pages = metadata?.pages ?: 0,
+            currentPage = 0,
+            sizeInMb = metadata?.sizeInMb ?: 0.0,
+            lastRead = null,
+            type = fileName
+                ?.substringAfterLast('.', missingDelimiterValue = "")
+                ?.uppercase()
+                .orEmpty(),
+            autoTrackable = isAutoTrackable(documentFile.type, documentFile.name)
+        )
+    )
 }
 
 data class DocumentMetadata(
@@ -134,27 +258,42 @@ private fun getDocumentMetadata(context: Context, uri: Uri): DocumentMetadata? {
 
         if (cursor != null && cursor.moveToFirst()) {
             val idx = cursor.getColumnIndex(OpenableColumns.SIZE)
-            if (idx >= 0 && cursor.getType(idx) == Cursor.FIELD_TYPE_INTEGER) {
-                fileSize = cursor.getLong(idx)
+            if (idx >= 0) {
+                fileSize = when (cursor.getType(idx)) {
+                    Cursor.FIELD_TYPE_INTEGER,
+                    Cursor.FIELD_TYPE_FLOAT,
+                    Cursor.FIELD_TYPE_STRING -> cursor.getString(idx)?.toLongOrNull() ?: 0L
+                    else -> 0L
+                }
             }
         }
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         // Ignore any exception and depend on default values for title
         // and size unless one was decoded
     } finally {
         cursor?.close()
     }
 
-    val core = openStream(
-        ContentInputStream(
-            context.contentResolver,
-            uri,
-            fileSize
-        ), mimeType
-    )
+    val contentStream = try {
+        ContentInputStream(context.contentResolver, uri, fileSize)
+    } catch (e: Exception) {
+        Log.e(TAG, "Could not open document stream: ${e.message}")
+        null
+    } ?: return null
+
+    val core = openStream(contentStream, mimeType)
     val fileSizeInMb = if (fileSize > 0L) fileSize.toDouble() / (1024 * 1024) else 0.0
 
-    if (core != null) {
+    if (core == null) {
+        try {
+            contentStream.close()
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not close document stream: ${e.message}")
+        }
+        return null
+    }
+
+    try {
         return DocumentMetadata(
             author = core.author,
             title = core.title,
@@ -162,9 +301,17 @@ private fun getDocumentMetadata(context: Context, uri: Uri): DocumentMetadata? {
             pages = core.countPages(),
             currentPage = max(core.currentPage, 0)
         )
+    } catch (e: Exception) {
+        Log.e(TAG, "Error reading document metadata: $e")
+        return null
+    } finally {
+        core.onDestroy()
+        try {
+            contentStream.close()
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not close document stream: ${e.message}")
+        }
     }
-
-    return null
 }
 
 private fun openStream(stm: SeekableInputStream, magic: String): MuPDFCore? {
@@ -186,38 +333,23 @@ private fun openStream(stm: SeekableInputStream, magic: String): MuPDFCore? {
  * @return A [String] of the MD5 or null if no MD5 can be obtained.
  */
 fun DocumentFile.getDocumentFileMd5(contentResolver: ContentResolver): String? {
-    try {
-        // Create an MD5 digest instance
+    return try {
         val md = MessageDigest.getInstance("MD5")
+        val inputStream: InputStream = contentResolver.openInputStream(this.uri) ?: return null
 
-        // Use ContentResolver to open an InputStream for the DocumentFile
-        val inputStream: InputStream? = contentResolver.openInputStream(this.uri)
+        inputStream.use { stream ->
+            val buffer = ByteArray(1024)
+            var bytesRead: Int
 
-        inputStream.use { fis ->
-            if (fis != null) {
-                val buffer = ByteArray(1024)
-                var bytesRead: Int
-
-                // Read the file in chunks and update the digest
-                while (fis.read(buffer).also { bytesRead = it } != -1) {
-                    md.update(buffer, 0, bytesRead)
-                }
+            while (stream.read(buffer).also { bytesRead = it } != -1) {
+                md.update(buffer, 0, bytesRead)
             }
         }
 
-        // Convert the digest to a hex string
-        val digest = md.digest()
-        return digest.joinToString("") { "%02x".format(it) }
+        md.digest().joinToString("") { "%02x".format(it) }
     } catch (e: Exception) {
-        e.printStackTrace()
+        Log.e(TAG, "Could not generate MD5 for ${this.name}: ${e.message}")
+        null
     }
-    return null
 }
 
-private fun getCurrentDate(): Date {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        Date.from(Instant.now())
-    } else {
-        Calendar.getInstance().time
-    }
-}

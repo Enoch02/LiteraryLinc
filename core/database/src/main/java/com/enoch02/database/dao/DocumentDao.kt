@@ -26,6 +26,12 @@ interface DocumentDao {
     @Query(value = "SELECT * FROM documents")
     suspend fun getDocumentsNonFlow(): List<LLDocument>
 
+    @Query(value = "SELECT cover FROM documents")
+    suspend fun getCoverNames(): List<String>
+
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM documents WHERE cover = :name LIMIT 1)")
+    suspend fun isCoverReferenced(name: String): Boolean
+
     @Update
     suspend fun updateDocument(document: LLDocument)
 

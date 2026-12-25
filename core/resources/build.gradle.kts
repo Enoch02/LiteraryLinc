@@ -10,13 +10,15 @@ android {
 }
 
 dependencies {
-    api("com.artifex.mupdf:fitz:1.26.2")
+    api(libs.mupdf.fitz)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.commons.compress)
     implementation(project(":core:database"))
     implementation(project(":core:coverfile"))
     implementation(libs.androidx.documentfile)
+    testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 

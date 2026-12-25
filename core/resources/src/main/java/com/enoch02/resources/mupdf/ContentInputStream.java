@@ -80,13 +80,16 @@ public class ContentInputStream implements SeekableInputStream {
 	}
 
 	public void reopenStream() throws IOException {
-		if (is != null)
-		{
+		close();
+		is = cr.openInputStream(uri);
+		p = 0;
+	}
+
+	public void close() throws IOException {
+		if (is != null) {
 			is.close();
 			is = null;
 		}
-		is = cr.openInputStream(uri);
-		p = 0;
 	}
 
 }

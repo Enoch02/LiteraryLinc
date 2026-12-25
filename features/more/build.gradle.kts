@@ -31,4 +31,8 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.slf4j.android)
     implementation(libs.androidx.work.runtime.ktx)
+
+    implementation(libs.aboutlibraries.core)
+    implementation(libs.aboutlibraries.compose.core)
+    implementation(libs.aboutlibraries.compose.m3)
 }

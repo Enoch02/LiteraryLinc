@@ -18,7 +18,6 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,17 +31,16 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.dp
 import com.enoch02.database.model.LLDocument
 import com.enoch02.resources.LLString
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReaderSearchBottomSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
-    onSearch: (String) -> Flow<List<LLDocument>>,
+    onQueryChange: (String) -> Unit,
+    searchResults: List<LLDocument>,
     covers: Map<String, String?>,
-    isDocumentInBookList: (id: String) -> Flow<Boolean>,
+    trackedDocumentIds: Set<String>,
     onItemClick: (document: LLDocument) -> Unit,
     onAddToFavoritesClicked: (document: LLDocument) -> Unit,
     onMarkAsReadClicked: (document: LLDocument) -> Unit,
@@ -54,13 +52,6 @@ fun ReaderSearchBottomSheet(
 ) {
     if (visible) {
         var query by remember { mutableStateOf("") }
-        var searchResults: Flow<List<LLDocument>> by remember { mutableStateOf(emptyFlow()) }
-        val items by searchResults.collectAsState(emptyList())
-        // workaround to get search result items to update when a button on item
-        // is toggled
-        val triggerSearch = {
-            searchResults = onSearch(query)
-        }
 
         ModalBottomSheet(
             onDismissRequest = onDismiss,
@@ -79,11 +70,9 @@ fun ReaderSearchBottomSheet(
                             query = query,
                             onQueryChange = {
                                 query = it
-                                searchResults = onSearch(query)
+                                onQueryChange(it)
                             },
-                            onSearch = {
-                                searchResults = onSearch(it)
-                            },
+                            onSearch = onQueryChange,
                             expanded = true,
                             onExpandedChange = { },
                             modifier = Modifier,
@@ -102,6 +91,7 @@ fun ReaderSearchBottomSheet(
                                             onDismiss()
                                         } else {
                                             query = ""
+                                            onQueryChange("")
                                         }
                                     },
                                     content = {
@@ -119,41 +109,23 @@ fun ReaderSearchBottomSheet(
                 ) {
                     Card(modifier = Modifier.padding(4.dp)) {
                         LazyColumn {
-                            items(items) { document ->
-                                val inBookList by isDocumentInBookList(document.id).collectAsState(
-                                    false
-                                )
-
+                            items(
+                                items = searchResults,
+                                key = { document -> document.id },
+                                contentType = { "search_result" },
+                            ) { document ->
                                 ReaderListItem(
                                     document = document,
-                                    documentInBookList = inBookList,
+                                    documentInBookList = document.id in trackedDocumentIds,
                                     cover = covers[document.cover],
                                     onClick = { onItemClick(document) },
                                     onLongClick = { },
-                                    onAddToFavoritesClicked = {
-                                        onAddToFavoritesClicked(document)
-                                        triggerSearch()
-                                    },
-                                    onMarkAsReadClicked = {
-                                        onMarkAsReadClicked(document)
-                                        triggerSearch()
-                                    },
-                                    onAddToBookList = {
-                                        onAddToBookList(document)
-                                        triggerSearch()
-                                    },
-                                    onRemoveFromBookList = {
-                                        onRemoveFromBookList(document.id)
-                                        triggerSearch()
-                                    },
-                                    onToggleAutoTracking = {
-                                        onToggleAutoTracking(document)
-                                        triggerSearch()
-                                    },
-                                    onDeleteDocument = {
-                                        onDeleteDocument(document)
-                                        triggerSearch()
-                                    },
+                                    onAddToFavoritesClicked = { onAddToFavoritesClicked(document) },
+                                    onMarkAsReadClicked = { onMarkAsReadClicked(document) },
+                                    onAddToBookList = { onAddToBookList(document) },
+                                    onRemoveFromBookList = { onRemoveFromBookList(document.id) },
+                                    onToggleAutoTracking = { onToggleAutoTracking(document) },
+                                    onDeleteDocument = { onDeleteDocument(document) },
                                     onShare = { onShare(document) }
                                 )
                             }

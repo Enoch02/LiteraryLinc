@@ -13,6 +13,7 @@ dependencies {
     implementation(project(":core:coverfile"))
     implementation(project(":core:database"))
     implementation(project(":core:resources"))
+    implementation(project(":core:settings"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

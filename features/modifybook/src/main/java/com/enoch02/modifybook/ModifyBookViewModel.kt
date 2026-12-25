@@ -2,11 +2,12 @@ package com.enoch02.modifybook
 
 import android.net.Uri
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.model.Book
+import com.enoch02.resources.library.LibraryDeletionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -14,12 +15,13 @@ import javax.inject.Inject
 @HiltViewModel
 class ModifyBookViewModel @Inject constructor(
     private val bookDao: BookDao,
-    private val bookCoverRepository: BookCoverRepository
+    private val bookCoverRepository: BookCoverRepository,
+    private val libraryDeletionRepository: LibraryDeletionRepository
 ) : ViewModel() {
     private val covers = bookCoverRepository.latestCoverPath
 
     suspend fun getBook(id: Int): Book {
-        return withContext(viewModelScope.coroutineContext) {
+        return withContext(Dispatchers.IO) {
             bookDao.getBookById(id)
         }
     }
@@ -42,7 +44,11 @@ class ModifyBookViewModel @Inject constructor(
         notes: String,
         status: String,
         volumesRead: String,
-        totalVolumes: String
+        totalVolumes: String,
+        seriesName: String = "",
+        seriesVolume: String = "",
+        chaptersRead: String = "0",
+        totalChapters: String = "0"
     ): Result<Unit> {
         try {
             val fileName = coverImageUri?.let { bookCoverRepository.copyCover(it) }
@@ -62,7 +68,11 @@ class ModifyBookViewModel @Inject constructor(
                 notes = notes,
                 status = status,
                 volumesRead = volumesRead,
-                totalVolumes = totalVolumes
+                totalVolumes = totalVolumes,
+                seriesName = seriesName,
+                seriesVolume = seriesVolume,
+                chaptersRead = chaptersRead,
+                totalChapters = totalChapters
             )
 
             bookDao.insertBook(newBook)
@@ -92,7 +102,11 @@ class ModifyBookViewModel @Inject constructor(
         status: String,
         volumesRead: String,
         totalVolumes: String,
-        documentMd5: String?
+        documentMd5: String?,
+        seriesName: String = "",
+        seriesVolume: String = "",
+        chaptersRead: String = "0",
+        totalChapters: String = "0"
     ): Result<Unit> {
         try {
             val fileName = coverImageUri?.let { bookCoverRepository.copyCover(it) }
@@ -114,10 +128,17 @@ class ModifyBookViewModel @Inject constructor(
                 status = status,
                 volumesRead = volumesRead,
                 totalVolumes = totalVolumes,
-                documentMd5 = documentMd5
+                documentMd5 = documentMd5,
+                seriesName = seriesName,
+                seriesVolume = seriesVolume,
+                chaptersRead = chaptersRead,
+                totalChapters = totalChapters
             )
 
             bookDao.updateBook(book)
+            if (!coverImageName.isNullOrBlank() && coverImageName != book.coverImageName) {
+                libraryDeletionRepository.deleteCoverIfUnused(coverImageName)
+            }
         } catch (e: Exception) {
             return Result.failure(e)
         }

@@ -1,6 +1,5 @@
 package com.enoch02.modifybook
 
-import android.icu.util.Calendar
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -42,40 +40,47 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.enoch02.addbook.R
 import com.enoch02.components.BackArrowButton
 import com.enoch02.components.FormDatePicker
 import com.enoch02.components.FormIntField
+import com.enoch02.components.GenreField
 import com.enoch02.components.FormSlider
 import com.enoch02.components.FormSpinner
 import com.enoch02.components.FormTextField
 import com.enoch02.components.ImagePicker
 import com.enoch02.components.IncrementalFormIntField
 import com.enoch02.components.ProgressForm
+import com.enoch02.components.progressValueOrZero
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.Book.Companion.BookStatus
+import com.enoch02.database.model.chaptersVisible
+import com.enoch02.database.model.pagesVisible
+import com.enoch02.database.model.volumesVisible
+import com.enoch02.database.util.currentDateEpochMillis
+import com.enoch02.database.util.normalizeDateToUtcStartOfDay
 import com.enoch02.resources.LLString
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddBookScreen(
     navController: NavController,
     modifier: Modifier,
     viewModel: ModifyBookViewModel = hiltViewModel()
 ) {
-    val calendar = Calendar.getInstance()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
     var bookTitle by rememberSaveable { mutableStateOf("") }
     var author by rememberSaveable { mutableStateOf("") }
+    var seriesName by rememberSaveable { mutableStateOf("") }
+    var seriesVolume by rememberSaveable { mutableStateOf("") }
     var pagesRead by rememberSaveable { mutableStateOf("0") }
     var pageCount by rememberSaveable { mutableStateOf("0") }
-    val dateStarted = rememberDatePickerState(initialSelectedDateMillis = calendar.timeInMillis)
+    val dateStarted = rememberDatePickerState(initialSelectedDateMillis = currentDateEpochMillis())
     val dateCompleted = rememberDatePickerState(initialSelectedDateMillis = null)
     var timesReread by rememberSaveable { mutableStateOf("0") }
     var personalRating by rememberSaveable { mutableStateOf("0") }
@@ -87,6 +92,8 @@ fun AddBookScreen(
     var status by rememberSaveable { mutableStateOf(BookStatus.PLANNING.strName) }
     var volumesRead by rememberSaveable { mutableStateOf("0") }
     var totalVolumes by rememberSaveable { mutableStateOf("0") }
+    var chaptersRead by rememberSaveable { mutableStateOf("0") }
+    var totalChapters by rememberSaveable { mutableStateOf("0") }
 
     Scaffold(
         modifier = modifier,
@@ -110,10 +117,10 @@ fun AddBookScreen(
                         viewModel.addBook(
                             title = bookTitle,
                             author = author,
-                            pagesRead = pagesRead,
-                            pageCount = pageCount,
-                            dateStarted = dateStarted.selectedDateMillis,
-                            dateCompleted = dateCompleted.selectedDateMillis,
+                            pagesRead = progressValueOrZero(pagesRead, pagesVisible(type)),
+                            pageCount = progressValueOrZero(pageCount, pagesVisible(type)),
+                            dateStarted = dateStarted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
+                            dateCompleted = dateCompleted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
                             timesReread = timesReread,
                             personalRating = personalRating,
                             isbn = isbn,
@@ -122,8 +129,12 @@ fun AddBookScreen(
                             coverImageUri = coverImageUri,
                             notes = bookNotes,
                             status = status,
-                            volumesRead = volumesRead,
-                            totalVolumes = totalVolumes
+                            volumesRead = progressValueOrZero(volumesRead, volumesVisible(type)),
+                            totalVolumes = progressValueOrZero(totalVolumes, volumesVisible(type)),
+                            seriesName = seriesName,
+                            seriesVolume = seriesVolume,
+                            chaptersRead = progressValueOrZero(chaptersRead, chaptersVisible(type)),
+                            totalChapters = progressValueOrZero(totalChapters, chaptersVisible(type))
                         ).onSuccess {
                             navController.popBackStack()
                         }.onFailure { e ->
@@ -186,6 +197,24 @@ fun AddBookScreen(
                     }
 
                     item {
+                        FormTextField(
+                            label = stringResource(LLString.seriesName),
+                            value = seriesName,
+                            onValueChange = { seriesName = it },
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    item {
+                        FormIntField(
+                            label = stringResource(LLString.seriesVolume),
+                            value = seriesVolume,
+                            onValueChange = { seriesVolume = it },
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    item {
                         FormSpinner(
                             label = stringResource(LLString.bookType),
                             options = Book.Companion.BookType.entries.map { it.strName },
@@ -226,10 +255,19 @@ fun AddBookScreen(
 
                     item {
                         ProgressForm(
+                            bookType = type,
                             pagesRead = pagesRead,
                             onPagesReadChange = { pagesRead = it },
                             pageCount = pageCount,
-                            onPageCountChange = { pageCount = it }
+                            onPageCountChange = { pageCount = it },
+                            volumesRead = volumesRead,
+                            onVolumesReadChange = { volumesRead = it },
+                            totalVolumes = totalVolumes,
+                            onTotalVolumesChange = { totalVolumes = it },
+                            chaptersRead = chaptersRead,
+                            onChaptersReadChange = { chaptersRead = it },
+                            totalChapters = totalChapters,
+                            onTotalChaptersChange = { totalChapters = it }
                         )
                     }
 
@@ -264,8 +302,7 @@ fun AddBookScreen(
                     }
 
                     item {
-                        FormTextField(
-                            label = stringResource(LLString.genre),
+                        GenreField(
                             value = genre,
                             onValueChange = { genre = it },
                             modifier = Modifier.padding(vertical = 8.dp)

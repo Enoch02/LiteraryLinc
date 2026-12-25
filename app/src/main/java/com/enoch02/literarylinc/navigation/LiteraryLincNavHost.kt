@@ -8,19 +8,14 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navigation
 import androidx.navigation.toRoute
 import com.enoch02.bookdetail.BookDetailScreen
+import com.enoch02.booklist.SeriesDetailScreen
+import com.enoch02.literarylinc.R
 import com.enoch02.literarylinc.ui.LiteraryLincApp
 import com.enoch02.modifybook.AddBookScreen
 import com.enoch02.modifybook.EditBookScreen
-import com.enoch02.more.MoreScreen
-import com.enoch02.more.about.AboutScreen
-import com.enoch02.literarylinc.ui.licenses.LicensesScreen
-import com.enoch02.more.backup_restore.BackupRestoreScreen
-import com.enoch02.more.file_scan.FileScanScreen
-import com.enoch02.more.navigation.MoreScreenDestination
-import com.enoch02.more.settings.SettingsScreen
+import com.enoch02.more.navigation.moreGraph
 
 @Composable
 fun LiteraryLincNavHost(navController: NavHostController = rememberNavController()) {
@@ -61,32 +56,25 @@ fun LiteraryLincNavHost(navController: NavHostController = rememberNavController
                 )
             }
 
-            // nested destinations from MoreScreen
-            navigation<MoreScreenDestination.Graph>(startDestination = MoreScreenDestination.More) {
-                composable<MoreScreenDestination.More> {
-                    MoreScreen(navController = navController, modifier = Modifier)
-                }
-
-                composable<MoreScreenDestination.Settings> {
-                    SettingsScreen(navController = navController)
-                }
-
-                composable<MoreScreenDestination.BackupRestore> {
-                    BackupRestoreScreen(navController = navController)
-                }
-
-                composable<MoreScreenDestination.About> {
-                    AboutScreen(navController = navController)
-                }
-
-                composable<MoreScreenDestination.FileScan> {
-                    FileScanScreen(navController = navController)
-                }
-
-                composable<MoreScreenDestination.Licenses> {
-                    LicensesScreen(navController = navController)
-                }
+            composable<Screen.SeriesDetail> { entry ->
+                val route = entry.toRoute<Screen.SeriesDetail>()
+                SeriesDetailScreen(
+                    seriesName = route.seriesName,
+                    onBack = { navController.popBackStack() },
+                    onBookClick = { id ->
+                        navController.navigate(Screen.BookDetail(id = id))
+                    },
+                    onBookEdit = { id ->
+                        navController.navigate(Screen.EditBook(id = id))
+                    }
+                )
             }
+
+            // nested destinations from MoreScreen
+            moreGraph(
+                navController = navController,
+                licensesRes = R.raw.aboutlibraries
+            )
         }
     )
 }

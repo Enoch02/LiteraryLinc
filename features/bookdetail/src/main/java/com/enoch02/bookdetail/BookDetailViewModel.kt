@@ -9,6 +9,7 @@ import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
+import com.enoch02.resources.library.LibraryDeletionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -21,7 +22,8 @@ import javax.inject.Inject
 class BookDetailViewModel @Inject constructor(
     private val bookDao: BookDao,
     documentDao: DocumentDao,
-    bookCoverRepository: BookCoverRepository
+    bookCoverRepository: BookCoverRepository,
+    private val libraryDeletionRepository: LibraryDeletionRepository
 ) : ViewModel() {
     private val covers = bookCoverRepository.latestCoverPath
     val documents = documentDao.getDocuments()
@@ -41,7 +43,9 @@ class BookDetailViewModel @Inject constructor(
 
     fun getCovers() = covers
 
-    fun deleteBook(id: Int) = viewModelScope.launch(Dispatchers.IO) { bookDao.deleteBook(id) }
+    fun deleteBook(id: Int) = viewModelScope.launch(Dispatchers.IO) {
+        libraryDeletionRepository.deleteBook(id)
+    }
 
     fun unlinkDocumentFromBook(book: Book) {
         viewModelScope.launch(Dispatchers.IO) {

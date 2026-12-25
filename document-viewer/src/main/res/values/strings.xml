@@ -20,4 +20,7 @@
     <string name="no">No</string>
     <string name="yes">Yes</string>
     <string name="rate_book_question">Rate this book?</string>
+    <string name="export_page">Export page as image</string>
+    <string name="export_page_success">Page exported as image</string>
+    <string name="export_page_failed">Could not export page</string>
 </resources>

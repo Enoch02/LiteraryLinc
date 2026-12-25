@@ -1,67 +1,52 @@
 package com.enoch02.database.util
 
-import android.icu.text.SimpleDateFormat
-import android.os.Build
-import android.util.Log
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
-private const val TAG = "TimeFormatters"
+private const val DATE_PATTERN = "dd MMM yyyy"
+private val UTC_TIME_ZONE: TimeZone = TimeZone.getTimeZone("UTC")
 
-fun formatEpochAsString(date: Long?): String {
-    return when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && date != null -> {
-            val formatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
-            val dateObj = LocalDateTime.ofInstant(
-                Instant.ofEpochMilli(date),
-                ZoneId.systemDefault()
-            )
-            formatter.format(dateObj)
-        }
-
-        Build.VERSION.SDK_INT <= Build.VERSION_CODES.O && date != null -> {
-            val formatter = SimpleDateFormat("dd MMM yyyy", Locale.ROOT)
-            formatter.format(Date(date))
-        }
-
-        else -> {
-            ""
-        }
+private fun utcDateFormatter(): SimpleDateFormat {
+    return SimpleDateFormat(DATE_PATTERN, Locale.getDefault()).apply {
+        timeZone = UTC_TIME_ZONE
+        isLenient = false
     }
 }
 
+// Book start/completion dates are date-only values. Material3's date picker
+// represents them as UTC midnight, so normalize every date-only timestamp to
+// the same form to avoid time-of-day and timezone shifts in display and checks.
+fun normalizeDateToUtcStartOfDay(date: Long): Long {
+    val calendar = Calendar.getInstance(UTC_TIME_ZONE).apply {
+        timeInMillis = date
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    return calendar.timeInMillis
+}
+
+fun currentDateEpochMillis(now: Long = System.currentTimeMillis()): Long {
+    return normalizeDateToUtcStartOfDay(now)
+}
+
+fun formatEpochAsString(date: Long?): String {
+    return date?.let { utcDateFormatter().format(Date(it)) } ?: ""
+}
+
 fun getEpochFromString(dateString: String): Long? {
-    try {
-        when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> {
-                val formatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
-                val localDate = LocalDate.parse(dateString, formatter)
-                // Convert LocalDate to LocalDateTime by setting time to start of day
-                val localDateTime = localDate.atStartOfDay()
-                val instant = localDateTime.atZone(ZoneId.systemDefault()).toInstant()
-
-                return instant.toEpochMilli()
-            }
-
-            Build.VERSION.SDK_INT <= Build.VERSION_CODES.O -> {
-                val formatter = SimpleDateFormat("dd MMM yyyy", Locale.ROOT)
-                val date = formatter.parse(dateString)
-
-                return date?.time
-            }
-
-            else -> {
-                return null
-            }
-        }
-
-    } catch (e: Exception) {
-        Log.e(TAG, "getEpochFromString: ${e.message}")
+    if (dateString.isBlank()) {
         return null
+    }
+
+    return try {
+        val date = utcDateFormatter().parse(dateString) ?: return null
+        normalizeDateToUtcStartOfDay(date.time)
+    } catch (_: Exception) {
+        null
     }
 }

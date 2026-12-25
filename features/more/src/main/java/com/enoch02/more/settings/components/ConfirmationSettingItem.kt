@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.enoch02.resources.LLString
 
 @Composable
@@ -22,12 +21,13 @@ fun ConfirmationSettingItem(
     description: String = "",
     onClick: () -> Unit,
     alertTitle: String = "Warning",
-    alertMsg: String
+    alertMsg: String,
+    enabled: Boolean = true
 ) {
     var showConfirmationDialog by remember { mutableStateOf(false) }
 
     ListItem(
-        headlineContent = {
+        content = {
             Text(text = label)
         },
         supportingContent = {
@@ -35,13 +35,12 @@ fun ConfirmationSettingItem(
                 Text(text = description)
             }
         },
-        modifier = Modifier.clickable {
+        modifier = Modifier.clickable(enabled = enabled) {
             showConfirmationDialog = true
-        },
-        tonalElevation = 10.dp
+        }
     )
 
-    if (showConfirmationDialog) {
+    if (enabled && showConfirmationDialog) {
         AlertDialog(
             onDismissRequest = { showConfirmationDialog = false },
             title = { Text(alertTitle) },

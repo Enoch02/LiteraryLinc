@@ -1,11 +1,12 @@
 package com.enoch02.viewer.components
 
 import android.content.Intent
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.FileUriExposedException
 import android.view.KeyEvent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -40,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +58,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -80,13 +79,11 @@ import com.enoch02.resources.mupdf.model.SearchResult
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.LLDocumentViewModel
 import com.enoch02.viewer.model.ContentState
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
+import com.enoch02.viewer.model.PageImageExport
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
-import me.saket.telephoto.zoomable.coil.ZoomableAsyncImage
-import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
+import me.saket.telephoto.zoomable.zoomable
 
 @Composable
 fun DocumentView(
@@ -98,9 +95,31 @@ fun DocumentView(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val exportPageSuccess = stringResource(R.string.export_page_success)
+    val exportPageFailed = stringResource(R.string.export_page_failed)
     val volumePaging by viewModel.getPreference(SettingsRepository.BooleanPreferenceType.VOLUME_BTN_PAGING)
         .collectAsState(initial = false)
     var showDocumentInfo by remember { mutableStateOf(false) }
+    var exportPageIndex by remember { mutableStateOf(0) }
+    val exportPageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(PageImageExport.PNG_MIME_TYPE),
+        onResult = { uri ->
+            if (uri != null) {
+                coroutineScope.launch {
+                    val exported = viewModel.exportPageAsImage(
+                        index = exportPageIndex,
+                        uri = uri,
+                        contentResolver = context.contentResolver,
+                    )
+                    Toast.makeText(
+                        context,
+                        if (exported) exportPageSuccess else exportPageFailed,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    )
 
     LaunchedEffect(Unit) {
         viewModel.initDocument(
@@ -131,7 +150,7 @@ fun DocumentView(
                 var showBars by rememberSaveable {
                     mutableStateOf(viewModel.showBarsInit)
                 }
-                val pageCount = viewModel.pages.size
+                val pageCount = viewModel.pageCount
                 val pagerState = rememberPagerState(
                     pageCount = { pageCount },
                     initialPage = viewModel.currentPage
@@ -142,7 +161,7 @@ fun DocumentView(
 
                 LaunchedEffect(pagerState) {
                     // Collect the current page index whenever it changes
-                    snapshotFlow { pagerState.currentPage }.collectLatest { currentPage ->
+                    snapshotFlow { pagerState.currentPage }.collect { currentPage ->
                         viewModel.currentPage = currentPage
                         viewModel.updateDocumentData()
                     }
@@ -152,14 +171,14 @@ fun DocumentView(
                     VolumeButtonDetector(
                         onVolumeUp = {
                             coroutineScope.launch {
-                                if (viewModel.currentPage < pageCount) {
+                                if (viewModel.currentPage < pageCount - 1) {
                                     pagerState.animateScrollToPage(viewModel.currentPage + 1)
                                 }
                             }
                         },
                         onVolumeDown = {
                             coroutineScope.launch {
-                                if (viewModel.currentPage > 1) {
+                                if (viewModel.currentPage > 0) {
                                     pagerState.animateScrollToPage(viewModel.currentPage - 1)
                                 }
                             }
@@ -189,59 +208,44 @@ fun DocumentView(
                             .fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        val zoomState = rememberZoomableState(
-                            zoomSpec = ZoomSpec(maxZoomFactor = 3f)
-                        )
-                        val imageZoomState = rememberZoomableImageState(zoomState)
-
                         HorizontalPager(
                             state = pagerState,
                             beyondViewportPageCount = 1,
                             pageSpacing = 8.dp
                         ) { index ->
+                            val zoomState = rememberZoomableState(
+                                zoomSpec = ZoomSpec(maxZoomFactor = 3f)
+                            )
                             var pageContainerSize by remember {
-                                mutableStateOf(
-                                    IntSize.Zero
-                                )
+                                mutableStateOf(IntSize.Zero)
                             }
-                            val pageZoom by remember {
-                                derivedStateOf { scaleZoom(zoomState.zoomFraction ?: 0f) }
-                            }
-                            var pageBitmap by remember {
-                                mutableStateOf<Bitmap?>(null)
-                            }
-
-                            LaunchedEffect(key1 = pageZoom) {
-                                pageBitmap = viewModel.getPageBitmap(index, pageZoom).first()
+                            var pageReady by remember(index) {
+                                mutableStateOf(false)
                             }
 
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .clipToBounds(),
+                                    .clipToBounds()
+                                    .zoomable(
+                                        state = zoomState,
+                                        onClick = { showBars = !showBars },
+                                    )
+                                    .onGloballyPositioned { coordinates ->
+                                        pageContainerSize = coordinates.size
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (pageBitmap != null) {
-                                    val pageBounds = viewModel.getPageBounds(index)
+                                PageTileCanvas(
+                                    viewModel = viewModel,
+                                    pageIndex = index,
+                                    zoomState = zoomState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    onPageReady = { pageReady = it },
+                                )
 
-                                    ZoomableAsyncImage(
-                                        model = pageBitmap,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Fit,
-                                        state = imageZoomState,
-                                        modifier = Modifier
-                                            .background(MaterialTheme.colorScheme.background)
-                                            .fillMaxSize()
-                                            .onGloballyPositioned { coordinates ->
-                                                pageContainerSize = coordinates.size
-                                            },
-                                        onLongClick = {
-                                            //TODO: can I initiate text selection from here😅?
-                                        },
-                                        onClick = {
-                                            showBars = !showBars
-                                        }
-                                    )
+                                if (pageReady) {
+                                    val pageBounds = viewModel.getPageBounds(index)
 
                                     if (viewModel.showSearchResults) {
                                         pageContainerSize.let { size ->
@@ -370,6 +374,15 @@ fun DocumentView(
                                 coroutineScope.launch {
                                     drawerState.open()
                                 }
+                            },
+                            onExportPage = {
+                                exportPageIndex = viewModel.currentPage
+                                exportPageLauncher.launch(
+                                    PageImageExport.buildFileName(
+                                        title = viewModel.getDocumentTitle(),
+                                        pageNumber = viewModel.currentPage + 1,
+                                    )
+                                )
                             },
                             onViewDocInfo = {
                                 showDocumentInfo = true
@@ -823,13 +836,4 @@ fun VolumeButtonDetector(
             ViewCompat.removeOnUnhandledKeyEventListener(view, keyEventDispatcher)
         }
     }
-}
-
-fun scaleZoom(value: Float): Float {
-    // ensure input is in expected range
-    val clampedValue = value.coerceIn(0.0f, 1.0f)
-    val scaled = clampedValue * 2.0f + 1.0f
-    val final = scaled.toInt().coerceIn(1, 3)
-
-    return final.toFloat()
 }

@@ -3,8 +3,8 @@ aboutLibraries = "15.3.0"
 activityCompose = "1.13.1"
 appcompat = "1.8.0"
 coilComposeVersion = "2.7.0"
+commonsCompress = "1.27.1"
 composeBom = "2026.12.00"
-compressor = "3.0.1"
 core = "1.49.9"
 coreKtx = "1.20.0"
 coreSplashscreen = "1.2.0"
@@ -32,6 +32,7 @@ rules = "1.7.0"
 runtimeLivedata = "1.13.1"
 slf4jAndroid = "1.7.36"
 materialAndroid = "1.13.1"
+mupdfFitz = "1.26.12"
 documentfile = "1.1.0"
 workRuntimeKtx = "2.12.0"
 hiltWork = "1.4.0"
@@ -85,7 +86,7 @@ androidx-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 androidx-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coilComposeVersion" }
-compressor = { module = "id.zelory:compressor", version.ref = "compressor" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
 core = { module = "com.composables:core", version.ref = "core" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "daggerVersion" }
 hilt-android-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hiltAndroidCompiler" }
@@ -93,6 +94,7 @@ junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutinesAndroid" }
 kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerializationCore" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
+mupdf-fitz = { module = "com.artifex.mupdf:fitz", version.ref = "mupdfFitz" }
 opencsv = { module = "com.opencsv:opencsv", version.ref = "opencsv" }
 slf4j-android = { module = "org.slf4j:slf4j-android", version.ref = "slf4jAndroid" }
 androidx-material-android = { group = "androidx.compose.material", name = "material-android", version.ref = "materialAndroid" }

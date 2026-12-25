@@ -1,14 +1,14 @@
 package com.enoch02.database.model
 
-enum class StatusFilter {
-    ALL,
-    READING,
-    COMPLETED,
-    ON_HOLD,
-    PLANNING,
-    REREADING;
+enum class StatusFilter(val value: String) {
+    ALL("Books"),
+    READING("Reading"),
+    COMPLETED("Completed"),
+    ON_HOLD("On Hold"),
+    PLANNING("Planning"),
+    REREADING("Rereading");
 
     fun stringify(): String {
-        return this.name.lowercase().replaceFirstChar { c -> c.uppercase() }.replace("_", " ")
+        return value
     }
 }

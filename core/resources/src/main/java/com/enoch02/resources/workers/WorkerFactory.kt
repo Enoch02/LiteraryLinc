@@ -5,20 +5,24 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import com.enoch02.coverfile.BookCoverRepository
-import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.export_and_import.csv.CSVManager
+import com.enoch02.database.export_and_import.zipjson.ZipJsonBackupManager
+import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.resources.workers.backup_restore.BackupWorker
 import com.enoch02.resources.workers.backup_restore.RestoreWorker
-import com.enoch02.resources.workers.file_scan.CoverScanWorker
+import com.enoch02.resources.workers.backup_restore.ScheduledBackupWorker
+import com.enoch02.resources.workers.file_scan.DocumentMaintenanceWorker
 import com.enoch02.resources.workers.file_scan.FileScanWorker
 import com.enoch02.resources.workers.file_scan.PeriodicFileScanWorker
+import javax.inject.Provider
 
 class WorkerFactory(
-    private val bookDao: BookDao,
-    private val documentDao: DocumentDao,
-    private val bookCoverRepository: BookCoverRepository,
-    private val csvManager: CSVManager
+    private val documentDao: Provider<DocumentDao>,
+    private val bookCoverRepository: Provider<BookCoverRepository>,
+    private val libraryDeletionRepository: Provider<LibraryDeletionRepository>,
+    private val csvManager: Provider<CSVManager>,
+    private val zipJsonBackupManager: Provider<ZipJsonBackupManager>
 ) : WorkerFactory() {
     override fun createWorker(
         appContext: Context,
@@ -27,23 +31,33 @@ class WorkerFactory(
     ): CoroutineWorker? {
         return when (workerClassName) {
             FileScanWorker::class.java.name -> {
-                FileScanWorker(appContext, workerParameters, documentDao)
+                FileScanWorker(appContext, workerParameters, documentDao.get())
             }
 
-            CoverScanWorker::class.java.name -> {
-                CoverScanWorker(appContext, workerParameters, bookCoverRepository, documentDao, bookDao)
+            DocumentMaintenanceWorker::class.java.name -> {
+                DocumentMaintenanceWorker(
+                    appContext,
+                    workerParameters,
+                    bookCoverRepository.get(),
+                    documentDao.get(),
+                    libraryDeletionRepository.get(),
+                )
             }
 
             BackupWorker::class.java.name -> {
-                BackupWorker(appContext, workerParameters, csvManager)
+                BackupWorker(appContext, workerParameters, csvManager.get(), zipJsonBackupManager.get())
             }
 
             RestoreWorker::class.java.name -> {
-                RestoreWorker(appContext, workerParameters, csvManager)
+                RestoreWorker(appContext, workerParameters, csvManager.get(), zipJsonBackupManager.get())
+            }
+
+            ScheduledBackupWorker::class.java.name -> {
+                ScheduledBackupWorker(appContext, workerParameters, zipJsonBackupManager.get())
             }
 
             PeriodicFileScanWorker::class.java.name -> {
-                PeriodicFileScanWorker(appContext, workerParameters, documentDao)
+                PeriodicFileScanWorker(appContext, workerParameters, documentDao.get())
             }
 
             else -> {

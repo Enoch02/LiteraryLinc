@@ -19,7 +19,6 @@ import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.enoch02.bookdetail.components.BasicInfoView
@@ -49,10 +48,12 @@ import com.enoch02.bookdetail.components.OtherBookInfoView
 import com.enoch02.bookdetail.components.QuickActionView
 import com.enoch02.bookdetail.components.WarningDialog
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.chaptersVisible
+import com.enoch02.database.model.primaryProgress
+import com.enoch02.database.model.volumesVisible
 import com.enoch02.database.util.formatEpochAsString
 import com.enoch02.resources.LLString
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookDetailScreen(
     navController: NavController,
@@ -168,8 +169,7 @@ fun BookDetailScreen(
                                         BasicInfoView(
                                             title = book.title,
                                             author = book.author,
-                                            pagesRead = book.pagesRead,
-                                            pageCount = book.pageCount
+                                            progress = book.primaryProgress()
                                         )
 
                                         QuickActionView(
@@ -203,6 +203,54 @@ fun BookDetailScreen(
                                 infoLabel = stringResource(LLString.bookType),
                                 value = book.type
                             )
+                        }
+
+                        if (book.seriesName.isNotBlank()) {
+                            item {
+                                OtherBookInfoView(
+                                    infoLabel = stringResource(LLString.series),
+                                    value = book.seriesName
+                                )
+                            }
+                        }
+
+                        if (book.seriesVolume != null) {
+                            item {
+                                OtherBookInfoView(
+                                    infoLabel = stringResource(LLString.seriesVolume),
+                                    value = "${book.seriesVolume}"
+                                )
+                            }
+                        }
+
+                        if (book.chaptersVisible() && (book.chaptersRead > 0 || book.totalChapters > 0)) {
+                            item {
+                                OtherBookInfoView(
+                                    infoLabel = stringResource(LLString.chaptersRead),
+                                    value = "${book.chaptersRead}"
+                                )
+                            }
+                            item {
+                                OtherBookInfoView(
+                                    infoLabel = stringResource(LLString.totalChapters),
+                                    value = "${book.totalChapters}"
+                                )
+                            }
+                        }
+
+                        if (book.volumesVisible() && (book.volumesRead > 0 || book.totalVolumes > 0)) {
+                            item {
+                                OtherBookInfoView(
+                                    infoLabel = stringResource(LLString.volumesRead),
+                                    value = "${book.volumesRead}"
+                                )
+                            }
+                            item {
+                                OtherBookInfoView(
+                                    infoLabel = stringResource(LLString.totalVolumes),
+                                    value = "${book.totalVolumes}"
+                                )
+                            }
                         }
 
                         item {

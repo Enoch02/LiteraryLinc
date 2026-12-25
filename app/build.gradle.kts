@@ -1,6 +1,4 @@
-﻿import com.android.build.api.variant.FilterConfiguration
-
-plugins {
+﻿plugins {
     id("literarylinc.android.application")
     id("literarylinc.android.compose")
     id("literarylinc.android.hilt")
@@ -18,8 +16,8 @@ android {
 
     defaultConfig {
         applicationId = "com.enoch02.literarylinc"
-        versionCode = 14
-        versionName = "0.0.14"
+        versionCode = 15
+        versionName = "0.0.15"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -53,21 +51,6 @@ android {
     }
 }
 
-val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)
-androidComponents {
-    onVariants { variant ->
-        variant.outputs.forEach { output ->
-            val name =
-                output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
-            val baseAbiCode = abiCodes[name]
-
-            if (baseAbiCode != null) {
-                output.versionCode.set(baseAbiCode * 1000 + output.versionCode.get())
-            }
-        }
-    }
-}
-
 dependencies {
     api(project(":document-viewer"))
 
@@ -94,8 +77,4 @@ dependencies {
 
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.core.splashscreen)
-
-    implementation(libs.aboutlibraries.core)
-    implementation(libs.aboutlibraries.compose.core)
-    implementation(libs.aboutlibraries.compose.m3)
 }

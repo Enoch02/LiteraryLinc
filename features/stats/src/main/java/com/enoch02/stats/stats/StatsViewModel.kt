@@ -2,37 +2,50 @@ package com.enoch02.stats.stats
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.enoch02.database.dao.BookDao
+import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
 import com.enoch02.settings.ReadingProgressManager
+import com.enoch02.settings.ReadingSessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
-import java.util.Calendar
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     bookDao: BookDao,
-    private val readingProgressManager: ReadingProgressManager
+    documentDao: DocumentDao,
+    private val readingProgressManager: ReadingProgressManager,
+    readingSessionManager: ReadingSessionManager
 ) : ViewModel() {
     private val booksFlow = bookDao.getBooks()
+    private val documentsFlow = documentDao.getDocuments()
     var totalCount by mutableIntStateOf(0)
     var pagesReadCount by mutableIntStateOf(0)
     var currentlyReadingCount by mutableIntStateOf(0)
-    var totalHoursRead by mutableIntStateOf(0)
-    var fastestCompletedBook by mutableStateOf("")
     var booksReadThisYear by mutableIntStateOf(0)
     var averageRating by mutableIntStateOf(0)
+    var completedBooksByYear by mutableStateOf<Map<Int, Int>>(emptyMap())
+    var completionYear by mutableIntStateOf(currentYearUtc())
+        private set
+    var completedBooksByMonth by mutableStateOf(completedBooksByMonth(emptyList(), completionYear))
+        private set
+    var yearReviewSummary by mutableStateOf(calculateYearReviewSummary(emptyList(), completionYear))
+        private set
+    var libraryBreakdowns by mutableStateOf(LibraryBreakdowns())
+    var totalReadingDurationMillis by mutableLongStateOf(0L)
+    private var booksSnapshot: List<Book> = emptyList()
 
     var currentReadingStreak = readingProgressManager.getReadingStreak()
     var longestReadingStreak = readingProgressManager.getLongestReadingStreak()
@@ -41,81 +54,30 @@ class StatsViewModel @Inject constructor(
 
     init {
         collectOtherStats()
-        getStreak()
-    }
-
-    fun formatCurrentStreakMessage(value: Int): String {
-        if (value == 0) {
-            return "Start Reading to build a streak!"
-        }
-
-        return buildString {
-            if (value > 7) {
-                append("🔥")
-            }
-
-            append("Reading Streak: $value")
-            if (value == 1) {
-                append(" day")
-            } else {
-                append(" days")
-            }
-        }
-    }
-
-    fun formatLongestStreakMessage(value: Int): String {
-        if (value == 0) {
-            return "None"
-        }
-
-        return buildString {
-            append(value)
-
-            if (value == 1) {
-                append(" day")
-
-            } else {
-                append(" days")
+        viewModelScope.launch(Dispatchers.IO) {
+            readingSessionManager.getTotalDurationMillis().collect { duration ->
+                totalReadingDurationMillis = duration
             }
         }
     }
 
     private fun collectOtherStats() {
         viewModelScope.launch(Dispatchers.IO) {
-            booksFlow.collect { books ->
-                totalCount = books.size
-                pagesReadCount = books.sumOf { it.pagesRead }
-                currentlyReadingCount =
-                    books.filter { it.status == Book.Companion.BookStatus.READING.strName }.size
-                computeTotalHoursRead(books)
-                computeFastestCompletedBook(books)
-                booksReadThisYear = computeBooksReadThisYear(books)
-                averageRating = computeAverageRating(books)
-            }
+            combine(booksFlow, documentsFlow) { books, documents -> books to documents }
+                .collect { (books, documents) ->
+                    totalCount = books.size
+                    booksSnapshot = books
+                    pagesReadCount = books.sumOf { it.pagesRead }
+                    currentlyReadingCount =
+                        books.filter { it.status == Book.Companion.BookStatus.READING.strName }.size
+                    booksReadThisYear = computeBooksReadThisYear(books)
+                    averageRating = computeAverageRating(books)
+                    completedBooksByYear = completedBooksByYear(books)
+                    completedBooksByMonth = completedBooksByMonth(books, completionYear)
+                    yearReviewSummary = calculateYearReviewSummary(books, completionYear)
+                    libraryBreakdowns = calculateLibraryBreakdowns(books, documents)
+                }
         }
-    }
-
-    private fun getStreak(): Flow<Int> {
-        return readingProgressManager.getReadingStreak()
-    }
-
-    private fun computeTotalHoursRead(books: List<Book>) {
-        books.forEach { book ->
-            if (book.dateStarted != null && book.dateCompleted != null) {
-                val difference = book.dateCompleted!! - book.dateStarted!!
-                totalHoursRead += TimeUnit.MILLISECONDS.toHours(difference).toInt()
-            }
-        }
-    }
-
-    private fun computeFastestCompletedBook(books: List<Book>) {
-        val filteredBooks =
-            books.filter { it.dateCompleted != null && it.dateStarted != null && it.status == Book.Companion.BookStatus.COMPLETED.strName }
-        val fastest = filteredBooks.minByOrNull { book ->
-            book.dateCompleted!! - book.dateStarted!!
-        }
-
-        fastestCompletedBook = fastest?.title ?: ""
     }
 
     private fun computeBooksReadThisYear(books: List<Book>): Int {
@@ -133,22 +95,30 @@ class StatsViewModel @Inject constructor(
     }
 
     private fun isThisYear(timestamp: Long?): Boolean {
-        if (timestamp == null) {
-            return false
-        }
+        return isTimestampInYear(timestamp, currentYearUtc())
+    }
 
-        val calendar = Calendar.getInstance()
-        val currentYear = calendar.get(Calendar.YEAR)
-
-        calendar.timeInMillis = timestamp
-        val yearFromTimestamp = calendar.get(Calendar.YEAR)
-
-        return yearFromTimestamp == currentYear
+    fun selectCompletionYear(year: Int) {
+        if (year !in completedBooksByYear.keys) return
+        completionYear = year
+        completedBooksByMonth = completedBooksByMonth(booksSnapshot, year)
+        yearReviewSummary = calculateYearReviewSummary(booksSnapshot, year)
     }
 
     fun updateReadingStreak() {
         viewModelScope.launch(Dispatchers.IO) {
             readingProgressManager.updateReadingStreak(isBookOpen = false)
+        }
+    }
+
+    fun updateReadingGoalData(newGoal: Int, newProgress: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            readingProgressManager.setReadingGoal(newGoal)
+
+            // only update if there is a change
+            if (readingProgress.first() != newProgress) {
+                readingProgressManager.updateReadingGoalProgress(newProgress)
+            }
         }
     }
 }

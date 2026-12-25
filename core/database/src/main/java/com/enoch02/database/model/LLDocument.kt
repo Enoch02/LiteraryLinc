@@ -16,6 +16,11 @@ data class LLDocument(
     val name: String,
     val cover: String = "",
     val author: String = "",
+    @ColumnInfo(defaultValue = "''")
+    val seriesName: String = "",
+    val seriesVolume: Int? = null,
+    @ColumnInfo(defaultValue = "''")
+    val sourceFolder: String = "",
     val pages: Int = 0,
     val currentPage: Int = 0,
     val sizeInMb: Double = 0.0,

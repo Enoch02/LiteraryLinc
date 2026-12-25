@@ -16,9 +16,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -61,6 +63,7 @@ fun ViewerTopBar(
     onLink: () -> Unit,
     hasOutline: Boolean,
     onOutline: () -> Unit,
+    onExportPage: () -> Unit,
     onViewDocInfo: () -> Unit
 ) {
     var isSearching by remember { mutableStateOf(false) }
@@ -165,6 +168,16 @@ fun ViewerTopBar(
                                             onClick = onOutline
                                         )
                                     }
+
+                                    IconButton(
+                                        content = {
+                                            Icon(
+                                                imageVector = Icons.Rounded.SaveAs,
+                                                contentDescription = stringResource(R.string.export_page)
+                                            )
+                                        },
+                                        onClick = onExportPage
+                                    )
 
                                     IconButton(
                                         content = {
@@ -274,6 +287,7 @@ private fun Preview() {
 
         },
         showLinks = true,
+        onExportPage = {},
         onViewDocInfo = {}
     )
 }

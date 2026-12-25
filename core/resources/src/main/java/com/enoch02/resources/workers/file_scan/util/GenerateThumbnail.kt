@@ -7,29 +7,39 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.os.StatFs
+import android.provider.OpenableColumns
 import android.util.Log
-import nl.siegmann.epublib.epub.EpubReader
-import java.util.Locale
-import java.util.zip.ZipInputStream
 import androidx.core.graphics.createBitmap
+import com.enoch02.coverfile.coverSampleSize
+import nl.siegmann.epublib.epub.EpubReader
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
+import org.apache.commons.compress.archivers.zip.ZipFile
+import java.io.File
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
+import java.util.Locale
+
+private const val TAG = "GenerateThumbnail"
 
 /**
  * Generates a thumbnail from the first image in supported file Uri.
- * Supported: pdf, epub, cbz
+ * Supported: PDF, epub, cbz
  *
  * @param context The context for accessing the content resolver.
  * @return A Bitmap of the first image or null if no image is found.
  */
 fun Uri.generateThumbnail(context: Context): Bitmap? {
     return try {
-        when (getFileExtension(this)) {
+        when (getFileExtension(context, this)) {
             "pdf" -> generatePdfThumbnail(context, this)
             "epub" -> generateEpubThumbnail(context, this)
             "cbz" -> generateCbzThumbnail(context, this)
             else -> null
         }
     } catch (e: Exception) {
-        Log.e("GenerateThumbExtension", "generateThumbnail: ")
+        Log.e(TAG, "generateThumbnail failed for $this", e)
         null
     }
 }
@@ -100,32 +110,147 @@ private fun generateEpubThumbnail(context: Context, uri: Uri): Bitmap? {
  * @return A Bitmap of the first image or null if no image is found.
  */
 private fun generateCbzThumbnail(context: Context, uri: Uri): Bitmap? {
-    val contentResolver = context.contentResolver
+    val parcelFileDescriptor = context.contentResolver.openFileDescriptor(uri, "r")
+        ?: return null
 
-    // Open the CBZ (ZIP) file from the Uri
-    contentResolver.openInputStream(uri)?.use { inputStream ->
-        ZipInputStream(inputStream).use { zipStream ->
-            var entry = zipStream.nextEntry
-
-            // Loop through the entries in the zip file
-            while (entry != null) {
-                if (entry.name.endsWith(".png", ignoreCase = true) ||
-                    entry.name.endsWith(".jpg", ignoreCase = true) ||
-                    entry.name.endsWith(".jpeg", ignoreCase = true)
-                ) {
-                    // Decode and return the first image found
-                    return BitmapFactory.decodeStream(zipStream)
-                }
-
-                // Move to the next entry in the CBZ
-                entry = zipStream.nextEntry
-            }
-        }
+    if (parcelFileDescriptor.statSize < 0) {
+        parcelFileDescriptor.close()
+        Log.d(TAG, "CBZ stream is not seekable, copying to cache: $uri")
+        return readCbzCoverFromTempCopy(context, uri)
     }
 
-    return null
+    // ZipFile closes the channel it is given, which also closes this descriptor.
+    val input = ParcelFileDescriptor.AutoCloseInputStream(parcelFileDescriptor)
+    return readCbzCover(openZipFile(input.channel), uri)
 }
 
-private fun getFileExtension(uri: Uri): String {
-    return uri.path?.substringAfterLast('.', "")?.lowercase(Locale.ROOT) ?: ""
+private fun readCbzCover(zipFile: ZipFile, uri: Uri): Bitmap? {
+    return zipFile.use { zip ->
+        val entry = selectCoverEntry(zip) ?: return@use null
+        if (entry.size !in 1..MAX_COVER_ENTRY_BYTES) {
+            Log.d(TAG, "Skipping CBZ entry ${entry.name} with size ${entry.size}: $uri")
+            return@use null
+        }
+        decodeCbzEntry(zip, entry)
+    }
+}
+
+private fun readCbzCoverFromTempCopy(context: Context, uri: Uri): Bitmap? {
+    val knownSize = queryFileSize(context, uri)?.takeIf { it > 0 }
+    val limit = fallbackCopyLimit(knownSize, availableCacheBytes(context)) ?: run {
+        Log.d(TAG, "Skipping non-seekable CBZ (size=$knownSize): $uri")
+        return null
+    }
+
+    val tempFile = try {
+        File.createTempFile("cbz-cover-", ".tmp", context.cacheDir)
+    } catch (e: Exception) {
+        Log.e(TAG, "Could not create temp file for $uri", e)
+        return null
+    }
+
+    return try {
+        val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+            tempFile.outputStream().use { output ->
+                copyWithLimit(input, output, limit)
+            }
+        } ?: return null
+
+        if (!copied) {
+            Log.d(TAG, "Non-seekable CBZ exceeds copy limit ($limit bytes): $uri")
+            return null
+        }
+
+        val channel = FileChannel.open(tempFile.toPath(), StandardOpenOption.READ)
+        readCbzCover(openZipFile(channel), uri)
+    } finally {
+        tempFile.delete()
+    }
+}
+
+private fun queryFileSize(context: Context, uri: Uri): Long? {
+    return try {
+        context.contentResolver
+            .query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (index < 0 || cursor.isNull(index)) null else cursor.getLong(index)
+            }
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not query size for $uri", e)
+        null
+    }
+}
+
+private fun availableCacheBytes(context: Context): Long {
+    return try {
+        StatFs(context.cacheDir.path).availableBytes
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not read cache free space", e)
+        0L
+    }
+}
+
+private fun decodeCbzEntry(zip: ZipFile, entry: ZipArchiveEntry): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    zip.getInputStream(entry).use { stream ->
+        BitmapFactory.decodeStream(stream, null, bounds)
+    }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = coverSampleSize(bounds.outWidth, bounds.outHeight)
+    }
+    return try {
+        zip.getInputStream(entry).use { stream ->
+            BitmapFactory.decodeStream(stream, null, options)
+        }
+    } catch (e: OutOfMemoryError) {
+        Log.e(TAG, "Out of memory decoding CBZ entry ${entry.name}", e)
+        null
+    }
+}
+
+private fun getFileExtension(context: Context, uri: Uri): String {
+    return resolveFileExtension(
+        displayName = queryDisplayName(context, uri) ?: uri.lastPathSegment,
+        mimeType = try {
+            context.contentResolver.getType(uri)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not resolve MIME type for $uri", e)
+            null
+        }
+    )
+}
+
+internal fun resolveFileExtension(displayName: String?, mimeType: String?): String {
+    val fromName = displayName
+        ?.trim()
+        ?.substringAfterLast('.', "")
+        ?.lowercase(Locale.ROOT)
+        .orEmpty()
+    if (fromName.isNotEmpty()) return fromName
+
+    return when (mimeType?.lowercase(Locale.ROOT)) {
+        "application/pdf" -> "pdf"
+        "application/epub+zip" -> "epub"
+        "application/x-cbz", "application/vnd.comicbook+zip" -> "cbz"
+        else -> ""
+    }
+}
+
+private fun queryDisplayName(context: Context, uri: Uri): String? {
+    return try {
+        context.contentResolver
+            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            }
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not query display name for $uri", e)
+        null
+    }
 }

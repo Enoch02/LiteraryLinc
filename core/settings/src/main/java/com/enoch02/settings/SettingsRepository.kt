@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -64,6 +65,16 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun addReadingSessionDuration(durationMillis: Long) {
+        if (durationMillis <= 0L) return
+
+        context.dataStore.edit { settings ->
+            val currentDuration = settings[Keys.totalReadingSessionDuration] ?: 0L
+            settings[Keys.totalReadingSessionDuration] =
+                (currentDuration + durationMillis).coerceAtLeast(currentDuration)
+        }
+    }
+
     // Private keys to restrict access
     private object Keys {
         val darkModeKey = booleanPreferencesKey("dark_mode")
@@ -71,6 +82,9 @@ class SettingsRepository(private val context: Context) {
         val volumeButtonPagingKey = booleanPreferencesKey("volume_btn_paging")
         val autoScanFilesKey = booleanPreferencesKey("auto_scan_files")
         val showDocViewerBars = booleanPreferencesKey("show_doc_viewer_bars")
+        val booklistGroupBySeriesKey = booleanPreferencesKey("booklist_group_by_series")
+        val readerGroupBySeriesKey = booleanPreferencesKey("reader_group_by_series")
+        val automaticBackupEnabledKey = booleanPreferencesKey("automatic_backup_enabled")
 
         val currentReaderFilterKey = intPreferencesKey("current_reader_filter")
         val currentBooklistStatusFilterKey = intPreferencesKey("current_booklist_status_filter")
@@ -79,9 +93,12 @@ class SettingsRepository(private val context: Context) {
         val longestReadingStreak = intPreferencesKey("longest_reading_streak")
         val bookReadingTarget = intPreferencesKey("book_reading_target")
         val bookReadingProgress = intPreferencesKey("book_reading_progress")
+        val automaticBackupFrequency = intPreferencesKey("automatic_backup_frequency")
 
         val lastBookOpenedTimestamp = longPreferencesKey("last_book_opened_timestamp")
         val lastStreakUpdateTimestamp = longPreferencesKey("last_streak_update_timestamp")
+        val totalReadingSessionDuration = longPreferencesKey("total_reading_session_duration")
+        val automaticBackupDirectory = stringPreferencesKey("automatic_backup_directory")
     }
 
     // Map enum to preference keys
@@ -92,6 +109,9 @@ class SettingsRepository(private val context: Context) {
             BooleanPreferenceType.VOLUME_BTN_PAGING -> Keys.volumeButtonPagingKey
             BooleanPreferenceType.AUTO_SCAN_FILES -> Keys.autoScanFilesKey
             BooleanPreferenceType.SHOW_DOC_VIEWER_BARS -> Keys.showDocViewerBars
+            BooleanPreferenceType.BOOKLIST_GROUP_BY_SERIES -> Keys.booklistGroupBySeriesKey
+            BooleanPreferenceType.READER_GROUP_BY_SERIES -> Keys.readerGroupBySeriesKey
+            BooleanPreferenceType.AUTOMATIC_BACKUP_ENABLED -> Keys.automaticBackupEnabledKey
         }
     }
 
@@ -104,13 +124,22 @@ class SettingsRepository(private val context: Context) {
             IntPreferenceType.LONGEST_READING_STREAK -> Keys.longestReadingStreak
             IntPreferenceType.BOOK_READING_TARGET -> Keys.bookReadingTarget
             IntPreferenceType.BOOK_READING_PROGRESS -> Keys.bookReadingProgress
+            IntPreferenceType.AUTOMATIC_BACKUP_FREQUENCY -> Keys.automaticBackupFrequency
         }
     }
+
+    suspend fun setAutomaticBackupDirectory(uri: String) {
+        context.dataStore.edit { preferences -> preferences[Keys.automaticBackupDirectory] = uri }
+    }
+
+    fun getAutomaticBackupDirectory(): Flow<String?> =
+        context.dataStore.data.map { preferences -> preferences[Keys.automaticBackupDirectory] }
 
     private fun getKeyForPreference(preference: LongPreferenceType): Preferences.Key<Long> {
         return when (preference) {
             LongPreferenceType.LAST_BOOK_OPENED_TIMESTAMP -> Keys.lastBookOpenedTimestamp
             LongPreferenceType.LAST_STREAK_UPDATE_TIMESTAMP -> Keys.lastStreakUpdateTimestamp
+            LongPreferenceType.TOTAL_READING_SESSION_DURATION -> Keys.totalReadingSessionDuration
         }
     }
 
@@ -119,7 +148,10 @@ class SettingsRepository(private val context: Context) {
         DYNAMIC_COLOR,
         VOLUME_BTN_PAGING,
         AUTO_SCAN_FILES,
-        SHOW_DOC_VIEWER_BARS
+        SHOW_DOC_VIEWER_BARS,
+        BOOKLIST_GROUP_BY_SERIES,
+        READER_GROUP_BY_SERIES,
+        AUTOMATIC_BACKUP_ENABLED
     }
 
     enum class IntPreferenceType {
@@ -129,11 +161,13 @@ class SettingsRepository(private val context: Context) {
         CURRENT_READING_STREAK,
         LONGEST_READING_STREAK,
         BOOK_READING_TARGET,
-        BOOK_READING_PROGRESS
+        BOOK_READING_PROGRESS,
+        AUTOMATIC_BACKUP_FREQUENCY
     }
 
     enum class LongPreferenceType {
         LAST_BOOK_OPENED_TIMESTAMP,
-        LAST_STREAK_UPDATE_TIMESTAMP
+        LAST_STREAK_UPDATE_TIMESTAMP,
+        TOTAL_READING_SESSION_DURATION
     }
 }

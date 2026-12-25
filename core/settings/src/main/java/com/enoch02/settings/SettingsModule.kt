@@ -20,4 +20,9 @@ class SettingsModuleModule {
     @Singleton
     fun providesReadingProgressManager(settingsRepository: SettingsRepository) =
         ReadingProgressManager(settingsRepository)
+
+    @Provides
+    @Singleton
+    fun providesReadingSessionManager(settingsRepository: SettingsRepository) =
+        ReadingSessionManager(settingsRepository)
 }

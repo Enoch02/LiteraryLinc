@@ -1,7 +1,5 @@
 package com.enoch02.components
 
-import android.icu.text.SimpleDateFormat
-import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DatePickerState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +21,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -32,15 +28,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.enoch02.addbook.R
+import com.enoch02.database.util.formatEpochAsString
 import com.enoch02.resources.LLString
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Date
-import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FormDatePicker(
     modifier: Modifier,
@@ -48,31 +38,7 @@ fun FormDatePicker(
     datePickerState: DatePickerState
 ) {
     var showDialog by remember { mutableStateOf(false) }
-    var formattedDate by rememberSaveable { mutableStateOf("") }
-
-    val formatDate: () -> Unit = {
-        formattedDate =
-            when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && datePickerState.selectedDateMillis != null -> {
-                    val formatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
-                    val date = LocalDateTime.ofInstant(
-                        Instant.ofEpochMilli(datePickerState.selectedDateMillis!!),
-                        ZoneId.systemDefault()
-                    )
-                    formatter.format(date)
-                }
-
-                Build.VERSION.SDK_INT <= Build.VERSION_CODES.O && datePickerState.selectedDateMillis != null -> {
-                    val formatter = SimpleDateFormat("dd MMM yyyy", Locale.ROOT)
-                    formatter.format(Date(datePickerState.selectedDateMillis!!))
-                }
-
-                else -> {
-                    ""
-                }
-            }
-    }
-    formatDate()
+    val formattedDate = formatEpochAsString(datePickerState.selectedDateMillis)
 
     Column(modifier = modifier) {
         Text(text = label, fontWeight = FontWeight.Bold)
@@ -116,7 +82,6 @@ fun FormDatePicker(
                     TextButton(
                         onClick = {
                             showDialog = false
-                            formatDate()
                         },
                         enabled = confirmEnabled,
                         content = { Text(text = stringResource(LLString.ok)) }
