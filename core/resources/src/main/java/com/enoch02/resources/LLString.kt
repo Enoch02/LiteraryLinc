@@ -160,6 +160,21 @@ object LLString {
     val convertCbrToCbz = R.string.convert_cbr_to_cbz
     val convertCbrToCbzDesc = R.string.convert_cbr_to_cbz_desc
     val cbrConversionNotification = R.string.cbr_conversion_notification
+    val cbrConversionDialogTitle = R.string.cbr_conversion_dialog_title
+    val cbrConversionDialogSummary = R.string.cbr_conversion_dialog_summary
+    val cbrConversionDialogFailures = R.string.cbr_conversion_dialog_failures
+    val cbrConversionReasonInsufficientStorage =
+        R.string.cbr_conversion_reason_insufficient_storage
+    val cbrConversionReasonEncryptedOrUnsupportedArchive =
+        R.string.cbr_conversion_reason_encrypted_or_unsupported_archive
+    val cbrConversionReasonCorruptArchive = R.string.cbr_conversion_reason_corrupt_archive
+    val cbrConversionReasonNoImages = R.string.cbr_conversion_reason_no_images
+    val cbrConversionReasonTargetExists = R.string.cbr_conversion_reason_target_exists
+    val cbrConversionReasonWritePermissionDenied =
+        R.string.cbr_conversion_reason_write_permission_denied
+    val cbrConversionReasonSourceDeleteFailed =
+        R.string.cbr_conversion_reason_source_delete_failed
+    val cbrConversionReasonIoFailure = R.string.cbr_conversion_reason_io_failure
     val removeOtherDirsDesc = R.string.remove_other_directories_desc
     val volumePaging = R.string.volume_paging
     val volumePagingDesc = R.string.volume_paging_desc

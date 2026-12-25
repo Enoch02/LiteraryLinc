@@ -144,6 +144,17 @@
     <string name="convert_cbr_to_cbz">Convert CBR to CBZ</string>
     <string name="convert_cbr_to_cbz_desc">Convert .cbr files to .cbz during file scans</string>
     <string name="cbr_conversion_notification">CBR conversion: %1$d converted, %2$d failed</string>
+    <string name="cbr_conversion_dialog_title">CBR conversion</string>
+    <string name="cbr_conversion_dialog_summary">%1$d converted, %2$d failed</string>
+    <string name="cbr_conversion_dialog_failures">Failed files</string>
+    <string name="cbr_conversion_reason_insufficient_storage">Insufficient storage</string>
+    <string name="cbr_conversion_reason_encrypted_or_unsupported_archive">Encrypted or unsupported archive</string>
+    <string name="cbr_conversion_reason_corrupt_archive">Corrupt archive</string>
+    <string name="cbr_conversion_reason_no_images">Archive contains no images</string>
+    <string name="cbr_conversion_reason_target_exists">A CBZ file with this name already exists</string>
+    <string name="cbr_conversion_reason_write_permission_denied">Write permission denied</string>
+    <string name="cbr_conversion_reason_source_delete_failed">Could not delete the original CBR file</string>
+    <string name="cbr_conversion_reason_io_failure">I/O error</string>
     <string name="remove_other_directories_desc">Remove the directories the app scans for documents</string>
     <string name="volume_paging">Volume paging</string>
     <string name="volume_paging_desc">Enable using the volume button to change pages in the document viewer</string>

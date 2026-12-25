@@ -15,8 +15,13 @@ import androidx.work.WorkManager
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.resources.LLString
 import com.enoch02.resources.workers.APP_PREFS_KEY
+import com.enoch02.resources.workers.CBR_CONVERSION_CONVERTED_COUNT_KEY
+import com.enoch02.resources.workers.CBR_CONVERSION_FAILED_COUNT_KEY
+import com.enoch02.resources.workers.CBR_CONVERSION_FAILURES_KEY
 import com.enoch02.resources.workers.DOCUMENT_DIR_KEY
 import com.enoch02.resources.workers.file_scan.DocumentScanRepository
+import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionFailure
+import com.enoch02.resources.workers.file_scan.util.convert.decodeConversionFailures
 import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -32,12 +37,19 @@ import java.nio.charset.StandardCharsets
 import java.util.UUID
 import javax.inject.Inject
 import androidx.core.net.toUri
+import androidx.core.content.edit
 
 const val TAG = "FileScan"
 
 data class ScanDirectory(
     val name: String,
     val uri: Uri
+)
+
+data class CbrConversionResult(
+    val convertedCount: Int,
+    val failedCount: Int,
+    val failures: List<CbrConversionFailure>
 )
 
 @HiltViewModel
@@ -50,9 +62,12 @@ class FileScanViewModel @Inject constructor(
     var documentDirectory: Uri? by mutableStateOf(null)
     var totalDocuments = documentDao.getDocumentCount()
     var scanDirectories by mutableStateOf(emptyList<ScanDirectory>())
+    var cbrConversionResult by mutableStateOf<CbrConversionResult?>(null)
+        private set
 
     private var coverScanCollectionJob: Job? = null
     private var fileScanWorkCollectionJob: Job? = null
+    private var previousFileScanState: WorkInfo.State? = null
 
     val fileScanWorkInfo = MutableStateFlow<WorkInfo?>(null)
     val coverScanWorkInfo = MutableStateFlow<WorkInfo?>(null)
@@ -69,7 +84,14 @@ class FileScanViewModel @Inject constructor(
     private fun collectFileScanWork(fileScanWorkId: UUID) {
         if (fileScanWorkCollectionJob == null) {
             fileScanWorkCollectionJob = workManager.getWorkInfoByIdFlow(fileScanWorkId)
-                .onEach { fileScanWorkInfo.value = it }
+                .onEach { workInfo ->
+                    val wasFinished = previousFileScanState?.isFinished == true
+                    previousFileScanState = workInfo?.state
+                    fileScanWorkInfo.value = workInfo
+                    if (workInfo != null && workInfo.state.isFinished && !wasFinished) {
+                        exposeCbrConversionResult(workInfo)
+                    }
+                }
                 .catch { exception ->
                     Log.e(TAG, "Error collecting file scan work info", exception)
                 }
@@ -77,6 +99,27 @@ class FileScanViewModel @Inject constructor(
         } else {
             Log.d(TAG, "collectFileScanWork: A job is running!")
         }
+    }
+
+    private fun exposeCbrConversionResult(workInfo: WorkInfo) {
+        val outputData = workInfo.outputData
+        val convertedCount = outputData.getInt(CBR_CONVERSION_CONVERTED_COUNT_KEY, 0)
+        val failedCount = outputData.getInt(CBR_CONVERSION_FAILED_COUNT_KEY, 0)
+        val failures = decodeConversionFailures(
+            outputData.getNullableStringArray(CBR_CONVERSION_FAILURES_KEY)?.filterNotNull()
+        )
+        if (convertedCount == 0 && failedCount == 0 && failures.isEmpty()) {
+            return
+        }
+        cbrConversionResult = CbrConversionResult(
+            convertedCount = convertedCount,
+            failedCount = failedCount,
+            failures = failures
+        )
+    }
+
+    fun dismissCbrConversionResult() {
+        cbrConversionResult = null
     }
 
     private fun collectCoverScanWork(coverScanWorkId: UUID) {
@@ -195,17 +238,15 @@ class FileScanViewModel @Inject constructor(
 
     private fun savePickedDirectoryUri(context: Context, uri: Uri) {
         val sharedPreferences = context.getSharedPreferences(APP_PREFS_KEY, Context.MODE_PRIVATE)
-        with(sharedPreferences.edit()) {
+        sharedPreferences.edit {
             putString(DOCUMENT_DIR_KEY, uri.toString())
-            apply()
         }
     }
 
     private fun clearPickedDirectoryUri(context: Context) {
         val sharedPreferences = context.getSharedPreferences(APP_PREFS_KEY, Context.MODE_PRIVATE)
-        with(sharedPreferences.edit()) {
+        sharedPreferences.edit {
             remove(DOCUMENT_DIR_KEY)
-            apply()
         }
     }
 

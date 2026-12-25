@@ -28,7 +28,7 @@ private val permissionFailureMarkers = listOf(
     "operation not permitted"
 )
 
-internal enum class CbrConversionReason {
+enum class CbrConversionReason {
     INSUFFICIENT_STORAGE,
     ENCRYPTED_OR_UNSUPPORTED_ARCHIVE,
     CORRUPT_ARCHIVE,
@@ -39,7 +39,7 @@ internal enum class CbrConversionReason {
     IO_FAILURE
 }
 
-internal data class CbrConversionFailure(
+data class CbrConversionFailure(
     val fileName: String,
     val reason: CbrConversionReason
 )
@@ -160,7 +160,7 @@ internal fun encodeConversionFailures(
 ): Array<String> =
     failures.take(limit.coerceAtLeast(0)).map(::encodeConversionFailure).toTypedArray()
 
-internal fun decodeConversionFailures(values: List<String>?): List<CbrConversionFailure> =
+fun decodeConversionFailures(values: List<String>?): List<CbrConversionFailure> =
     values.orEmpty().mapNotNull(::decodeConversionFailure)
 
 private fun Throwable.causeChain(): Sequence<Throwable> =
