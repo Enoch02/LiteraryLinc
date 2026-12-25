@@ -382,7 +382,7 @@ class CbrToCbzConverterTest {
     @Test
     fun rethrowsCancellationEvenWhenZipCloseFlushFails() {
         val archive = Rar5TestBuilder()
-            .add("page.jpg", "image".toByteArray())
+            .add("page.jpg", ByteArray(128 * 1024))
             .build()
         val source = writeTempFile(archive)
         try {

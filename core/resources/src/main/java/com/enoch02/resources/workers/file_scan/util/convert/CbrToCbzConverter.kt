@@ -24,6 +24,7 @@ import com.github.junrar.volume.VolumeManager
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream
 import org.apache.commons.compress.archivers.zip.ZipMethod
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FilterOutputStream
 import java.io.IOException
@@ -184,6 +185,10 @@ private class ConversionFailureException(
 ) : Exception()
 
 private class FlushOnCloseOutputStream(output: OutputStream) : FilterOutputStream(output) {
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        out.write(b, off, len)
+    }
+
     override fun close() = flush()
 }
 
@@ -342,7 +347,9 @@ internal class CbrToCbzConverter {
         output: OutputStream,
         checkActive: () -> Unit
     ): Long {
-        val zip = ZipArchiveOutputStream(FlushOnCloseOutputStream(output))
+        val zip = ZipArchiveOutputStream(
+            BufferedOutputStream(FlushOnCloseOutputStream(output), COPY_BUFFER_BYTES)
+        )
         try {
             val buffer = ByteArray(COPY_BUFFER_BYTES)
             val crc = CRC32()

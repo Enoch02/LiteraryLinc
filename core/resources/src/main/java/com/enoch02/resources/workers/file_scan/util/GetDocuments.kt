@@ -228,12 +228,12 @@ internal suspend fun addDocumentsToDb(
     val coroutineContext = currentCoroutineContext()
     val checkActive = { coroutineContext.ensureActive() }
 
-    for (candidate in cbrCandidates) {
+    for ((documentFile, parentFolder, sourceFolder) in cbrCandidates) {
         currentCoroutineContext().ensureActive()
         when (
             val outcome = conversionManager.convert(
-                sourceFile = candidate.documentFile,
-                parentFolder = candidate.parentFolder,
+                sourceFile = documentFile,
+                parentFolder = parentFolder,
                 checkActive = checkActive
             )
         ) {
@@ -242,7 +242,7 @@ internal suspend fun addDocumentsToDb(
                 completedUnits++
                 pendingDocuments += PendingDocument(
                     documentFile = outcome.targetFile,
-                    sourceFolder = candidate.sourceFolder,
+                    sourceFolder = sourceFolder,
                     format = DocumentFormat.CBZ
                 )
                 reportConversionProgress()
@@ -255,6 +255,13 @@ internal suspend fun addDocumentsToDb(
                 reportConversionProgress()
             }
         }
+    }
+
+    if (cbrCandidates.isNotEmpty()) {
+        Log.i(
+            TAG,
+            "CBR conversion summary: $convertedCount converted, $failedCount failed"
+        )
     }
 
     if (pendingDocuments.isEmpty()) {

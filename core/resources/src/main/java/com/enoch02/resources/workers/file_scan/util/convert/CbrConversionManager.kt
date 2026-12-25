@@ -2,6 +2,7 @@ package com.enoch02.resources.workers.file_scan.util.convert
 
 import android.content.Context
 import android.os.StatFs
+import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import com.enoch02.resources.workers.MAX_REPORTED_CBR_CONVERSION_FAILURES
 import com.enoch02.resources.workers.file_scan.util.MAX_FALLBACK_COPY_BYTES
@@ -20,6 +21,7 @@ private const val TEMP_SOURCE_PREFIX = "cbr-convert-"
 private const val TEMP_SOURCE_SUFFIX = ".cbr"
 private const val CBZ_MIME_TYPE = "application/vnd.comicbook+zip"
 private const val FAILURE_DELIMITER = '|'
+private const val TAG = "CbrConversion"
 
 private val permissionFailureMarkers = listOf(
     "eacces",
@@ -182,8 +184,10 @@ internal class CbrConversionManager(
         val displayName = sourceFile.name?.takeIf { it.isNotBlank() }
             ?: sourceFile.uri.toString()
 
-        fun failed(reason: CbrConversionReason) =
-            CbrConversionOutcome.Failed(listOf(CbrConversionFailure(displayName, reason)))
+        fun failed(reason: CbrConversionReason): CbrConversionOutcome.Failed {
+            Log.w(TAG, "CBR conversion failed for $displayName: $reason")
+            return CbrConversionOutcome.Failed(listOf(CbrConversionFailure(displayName, reason)))
+        }
 
         checkActive()
 
@@ -283,6 +287,10 @@ internal class CbrConversionManager(
                         add(commit.reason)
                         if (commit.cleanupFailed) add(CbrConversionReason.IO_FAILURE)
                     }
+                    Log.w(
+                        TAG,
+                        "CBR conversion failed for $displayName: ${reasons.joinToString()}"
+                    )
                     return CbrConversionOutcome.Failed(
                         reasons.map { reason -> CbrConversionFailure(displayName, reason) }
                     )
@@ -312,10 +320,16 @@ internal class CbrConversionManager(
                 if (!cleanedUp) {
                     failures += CbrConversionFailure(displayName, CbrConversionReason.IO_FAILURE)
                 }
+                Log.w(
+                    TAG,
+                    "CBR conversion failed for $displayName: " +
+                        failures.joinToString { it.reason.name }
+                )
                 return CbrConversionOutcome.Failed(failures)
             }
 
             sourceDeleted = true
+            Log.i(TAG, "Converted $displayName to ${convertedTarget.name}")
             return CbrConversionOutcome.Converted(convertedTarget)
         } catch (error: Exception) {
             error.rethrowIfCancellation()
