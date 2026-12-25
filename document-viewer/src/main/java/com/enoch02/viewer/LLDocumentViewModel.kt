@@ -25,6 +25,7 @@ import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book.Companion.BookStatus
 import com.enoch02.database.model.LLDocument
+import com.enoch02.database.model.chaptersVisible
 import com.enoch02.database.util.currentDateEpochMillis
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.model.Item
@@ -568,7 +569,7 @@ class LLDocumentViewModel @Inject constructor(
                     documentDao.updateDocument(modifiedDocument)
 
                     if (doc.autoTrackable) {
-                        updateBookListEntry(modifiedDocument)
+                        updateBookListEntry(modifiedDocument, pagerIndex)
                     }
                 }
             }
@@ -579,15 +580,37 @@ class LLDocumentViewModel @Inject constructor(
      * Update an item in the book list with updated progress whenever
      * a document is closed
      *
-     * @param document the md5 of the document
+     * @param document the document to sync progress from
+     * @param pagerIndex the zero-based current page index
      * */
-    private suspend fun updateBookListEntry(document: LLDocument) {
+    private suspend fun updateBookListEntry(document: LLDocument, pagerIndex: Int) {
         val book = bookDao.getBookByMd5(document.id)
         val isComplete = document.pages > 0 && document.currentPage == document.pages
         val completionDate = currentDateEpochMillis()
 
         book?.let { theBook ->
-            if (theBook.pagesRead <= document.currentPage) {
+            val pageUpdatesApply = theBook.pagesRead <= document.currentPage
+            val chapterUpdate = if (theBook.chaptersVisible() && chapterStartPages.isNotEmpty()) {
+                ChapterProgress.merge(
+                    existingChaptersRead = theBook.chaptersRead,
+                    existingTotalChapters = theBook.totalChapters,
+                    detectedChapters = chapterStartPages.size,
+                    derivedChaptersRead = ChapterProgress.chaptersRead(
+                        chapterStartPages = chapterStartPages,
+                        pagerIndex = pagerIndex,
+                        pageCount = document.pages,
+                    ),
+                )
+            } else null
+
+            val chaptersChanged = chapterUpdate != null && (
+                chapterUpdate.chaptersRead != theBook.chaptersRead ||
+                    chapterUpdate.totalChapters != theBook.totalChapters
+            )
+
+            if (!pageUpdatesApply && !chaptersChanged) return@let
+
+            val pageUpdatedBook = if (pageUpdatesApply) {
                 //                  check if book has not been completed in the past
                 if (isComplete && theBook.dateCompleted == null) {
                     readingProgressManager.incrementReadingGoalProgress()
@@ -597,21 +620,32 @@ class LLDocumentViewModel @Inject constructor(
                     }
                 }
 
-                bookDao.updateBook(
-                    theBook.copy(
-                        pageCount = document.pages,
-                        pagesRead = document.currentPage,
-                        coverImageName = if (theBook.coverImageName.isNullOrEmpty()) document.cover else theBook.coverImageName,
-                        status = if (isComplete) BookStatus.COMPLETED.strName else theBook.status,
-                        dateCompleted = if (isComplete && theBook.dateCompleted == null) {
-                            completionDate
-                        } else {
-                            theBook.dateCompleted
-                        },
-                        timesReread = if (isComplete && theBook.status == BookStatus.RE_READING.strName) theBook.timesReread + 1 else theBook.timesReread
-                    )
+                theBook.copy(
+                    pageCount = document.pages,
+                    pagesRead = document.currentPage,
+                    coverImageName = if (theBook.coverImageName.isNullOrEmpty()) document.cover else theBook.coverImageName,
+                    status = if (isComplete) BookStatus.COMPLETED.strName else theBook.status,
+                    dateCompleted = if (isComplete && theBook.dateCompleted == null) {
+                        completionDate
+                    } else {
+                        theBook.dateCompleted
+                    },
+                    timesReread = if (isComplete && theBook.status == BookStatus.RE_READING.strName) theBook.timesReread + 1 else theBook.timesReread
                 )
+            } else {
+                theBook
             }
+
+            val updatedBook = if (chapterUpdate != null) {
+                pageUpdatedBook.copy(
+                    chaptersRead = chapterUpdate.chaptersRead,
+                    totalChapters = chapterUpdate.totalChapters,
+                )
+            } else {
+                pageUpdatedBook
+            }
+
+            bookDao.updateBook(updatedBook)
         }
     }
 
@@ -800,7 +834,8 @@ class LLDocumentViewModel @Inject constructor(
                 bookDao.updateBook(
                     book.copy(
                         status = BookStatus.RE_READING.strName,
-                        pagesRead = 0
+                        pagesRead = 0,
+                        chaptersRead = 0
                     )
                 )
             }
