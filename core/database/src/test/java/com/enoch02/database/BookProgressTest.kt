@@ -43,21 +43,24 @@ class BookProgressTest {
     }
 
     @Test
-    fun novelAndNonFictionShowPagesOnly() {
-        listOf(BookType.NOVEL, BookType.NON_FICTION).forEach { type ->
-            assertTrue(pagesVisible(type.strName))
-            assertFalse(volumesVisible(type.strName))
-            assertFalse(chaptersVisible(type.strName))
-        }
+    fun novelShowsPagesOnlyWhileNonFictionAlsoShowsChapters() {
+        assertTrue(pagesVisible(BookType.NOVEL.strName))
+        assertFalse(volumesVisible(BookType.NOVEL.strName))
+        assertFalse(chaptersVisible(BookType.NOVEL.strName))
+
+        assertTrue(pagesVisible(BookType.NON_FICTION.strName))
+        assertFalse(volumesVisible(BookType.NON_FICTION.strName))
+        assertTrue(chaptersVisible(BookType.NON_FICTION.strName))
     }
 
     @Test
-    fun nonFictionChaptersAreTrackableWithoutChangingVisibility() {
+    fun nonFictionChaptersAreVisibleAndTrackable() {
         listOf(BookType.MANGA, BookType.COMIC, BookType.LN, BookType.ANY, BookType.NON_FICTION).forEach { type ->
             assertTrue(chaptersTrackable(type.strName))
+            assertTrue(chaptersVisible(type.strName))
         }
-        assertFalse(chaptersVisible(BookType.NON_FICTION.strName))
         assertFalse(chaptersTrackable(BookType.NOVEL.strName))
+        assertFalse(chaptersVisible(BookType.NOVEL.strName))
     }
 
     @Test

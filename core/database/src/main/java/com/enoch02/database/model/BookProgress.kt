@@ -37,8 +37,8 @@ fun volumesVisible(type: String): Boolean = when (bookTypeOf(type)) {
 }
 
 fun chaptersVisible(type: String): Boolean = when (bookTypeOf(type)) {
-    BookType.MANGA, BookType.COMIC, BookType.LN, BookType.ANY -> true
-    BookType.NOVEL, BookType.NON_FICTION -> false
+    BookType.MANGA, BookType.COMIC, BookType.LN, BookType.ANY, BookType.NON_FICTION -> true
+    BookType.NOVEL -> false
 }
 
 fun chaptersTrackable(type: String): Boolean =
