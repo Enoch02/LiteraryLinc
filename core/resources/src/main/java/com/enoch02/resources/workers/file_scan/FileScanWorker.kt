@@ -17,6 +17,7 @@ import com.enoch02.resources.workers.FILE_SCAN_NOTIFICATION_ID
 import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.resources.workers.file_scan.util.CbrConversionSummary
 import com.enoch02.resources.workers.file_scan.util.addDocumentsToDb
+import com.enoch02.resources.workers.file_scan.util.hasHiddenFolderSegment
 import com.enoch02.resources.workers.file_scan.util.convert.encodeConversionFailures
 import com.enoch02.settings.SettingsRepository
 import dagger.assisted.Assisted
@@ -73,15 +74,23 @@ internal suspend fun scanDocuments(
     )
 
     val notificationManager = NotificationManagerCompat.from(context)
-    var summary = CbrConversionSummary()
+    var summary: CbrConversionSummary
+
     try {
         val db = documentDao.getDocumentsNonFlow()
+        val (hiddenFolderDocuments, visibleDocuments) = db.partition {
+            hasHiddenFolderSegment(it.sourceFolder)
+        }
+        hiddenFolderDocuments.forEach { document ->
+            document.contentUri?.let { uri -> documentDao.deleteDocument(uri.toString()) }
+        }
+
         val persistedUriPermissions = context.contentResolver.persistedUriPermissions
         val uris = persistedUriPermissions.map { it.uri }
         summary = addDocumentsToDb(
             context = context,
             directoryUris = uris,
-            scanned = db.map { document -> document.contentUri },
+            scanned = visibleDocuments.map { document -> document.contentUri },
             dao = documentDao,
             convertCbrToCbz = convertCbrToCbz,
             onProgress = { progress ->

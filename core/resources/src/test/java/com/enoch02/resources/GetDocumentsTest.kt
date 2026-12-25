@@ -8,7 +8,9 @@ import com.enoch02.resources.workers.file_scan.util.detectDocumentFormat
 import com.enoch02.resources.workers.file_scan.util.documentNameWithoutExtension
 import com.enoch02.resources.workers.file_scan.util.isAutoTrackable
 import com.enoch02.resources.workers.file_scan.util.isCbzDocument
+import com.enoch02.resources.workers.file_scan.util.hasHiddenFolderSegment
 import com.enoch02.resources.workers.file_scan.util.isCbrConversionCandidate
+import com.enoch02.resources.workers.file_scan.util.isHiddenName
 import com.enoch02.resources.workers.file_scan.util.isSupportedDocument
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -167,6 +169,25 @@ class GetDocumentsTest {
     fun unsupportedMimeAndExtensionAreRejected() {
         assertFalse(isSupportedDocument("application/octet-stream", "notes.txt"))
         assertFalse(isSupportedDocument(null, null))
+    }
+
+    @Test
+    fun dotPrefixedNamesAreHidden() {
+        assertTrue(isHiddenName(".MoonReader"))
+        assertTrue(isHiddenName(".Panels"))
+        assertFalse(isHiddenName("MoonReader"))
+        assertFalse(isHiddenName("file..name"))
+        assertFalse(isHiddenName(null))
+    }
+
+    @Test
+    fun hiddenFolderSegmentsAreDetectedInStoredPaths() {
+        assertTrue(hasHiddenFolderSegment("Comics/Invincible/.Panels/thumbnails"))
+        assertTrue(hasHiddenFolderSegment("Books/.MoonReader"))
+        assertTrue(hasHiddenFolderSegment(".hidden"))
+        assertFalse(hasHiddenFolderSegment("Comics/Absolute Wonder Woman/issue-001"))
+        assertFalse(hasHiddenFolderSegment(""))
+        assertFalse(hasHiddenFolderSegment("Books/my.folder/book.pdf"))
     }
 
     @Test

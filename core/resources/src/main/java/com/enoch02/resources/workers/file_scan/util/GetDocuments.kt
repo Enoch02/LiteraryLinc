@@ -130,6 +130,11 @@ internal fun isCbrConversionCandidate(mimeType: String?, fileName: String?): Boo
     return normalizedMime == null || normalizedMime in genericMimeTypes || normalizedMime in rarMimeTypes
 }
 
+internal fun isHiddenName(name: String?): Boolean = name?.startsWith(".") == true
+
+internal fun hasHiddenFolderSegment(sourceFolder: String): Boolean =
+    sourceFolder.split('/').any { isHiddenName(it.trim()) }
+
 internal fun childFolderPath(parentPath: String, childName: String?): String {
     val parent = parentPath.trim().trim('/')
     val child = childName?.trim()?.trim('/').orEmpty()
@@ -318,8 +323,11 @@ private suspend fun collectDocuments(
     destination: MutableList<PendingDocument>
 ) {
     currentCoroutineContext().ensureActive()
+    if (isHiddenName(documentFile.name)) {
+        return
+    }
 
-    val files = documentFile.listFiles()
+    val files = documentFile.listFiles().filterNot { isHiddenName(it.name) }
     val directFiles = files.filter { it.isFile }
     val directImages = directFiles.filter { isFolderImageName(it.name) }
     val hasDirectSupportedDocument = directFiles.any {
