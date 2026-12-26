@@ -1,0 +1,238 @@
+package com.enoch02.database.export_and_import.zipjson
+
+import android.app.Application
+import android.net.Uri
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.enoch02.coverfile.BookCoverRepository
+import com.enoch02.database.LiteraryLincDatabase
+import com.enoch02.database.dao.BookDao
+import com.enoch02.database.export_and_import.BackupImportConflictMode
+import com.enoch02.database.model.Book
+import com.enoch02.database.model.SeriesSource
+import com.enoch02.database.model.SharedMetadataField
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ZipJsonBackupManagerTest {
+
+    private lateinit var application: Application
+    private lateinit var sourceDatabase: LiteraryLincDatabase
+    private lateinit var targetDatabase: LiteraryLincDatabase
+    private lateinit var sourceDao: BookDao
+    private lateinit var targetDao: BookDao
+    private lateinit var coverRepository: BookCoverRepository
+    private val tempFiles = mutableListOf<File>()
+
+    @Before
+    fun setUp() {
+        application = ApplicationProvider.getApplicationContext()
+        sourceDatabase = Room.inMemoryDatabaseBuilder(
+            application,
+            LiteraryLincDatabase::class.java
+        ).allowMainThreadQueries().build()
+        targetDatabase = Room.inMemoryDatabaseBuilder(
+            application,
+            LiteraryLincDatabase::class.java
+        ).allowMainThreadQueries().build()
+        sourceDao = sourceDatabase.getBookDao()
+        targetDao = targetDatabase.getBookDao()
+        coverRepository = BookCoverRepository(application)
+    }
+
+    @After
+    fun tearDown() {
+        sourceDatabase.close()
+        targetDatabase.close()
+        tempFiles.forEach { it.delete() }
+    }
+
+    @Test
+    fun roundTripPreservesSeriesProvenance() = runBlocking {
+        val manualFields = SharedMetadataField.TITLE.bit or
+                SharedMetadataField.SERIES_NAME.bit or
+                SharedMetadataField.SERIES_VOLUME.bit
+        sourceDao.insertBook(
+            book(
+                title = "Manual Series Book",
+                seriesName = "Manual Series",
+                seriesVolume = 2,
+                seriesSource = SeriesSource.MANUAL.strName,
+                manualFields = manualFields
+            )
+        )
+        sourceDao.insertBook(
+            book(
+                title = "Automatic Series Book",
+                seriesName = "Automatic Series",
+                seriesVolume = 1,
+                seriesSource = SeriesSource.FOLDER.strName
+            )
+        )
+        val backupFile = tempFile("backup-roundtrip.zip")
+
+        ZipJsonBackupManager(application, sourceDao, coverRepository)
+            .export(Uri.fromFile(backupFile))
+
+        val result = ZipJsonBackupManager(application, targetDao, coverRepository)
+            .import(Uri.fromFile(backupFile), BackupImportConflictMode.SKIP)
+
+        assertTrue(result.isSuccess)
+        val manual = targetDao.getBookByTitle("Manual Series Book")
+        assertNotNull(manual)
+        assertEquals("Manual Series", manual?.seriesName)
+        assertEquals(2, manual?.seriesVolume)
+        assertEquals(SeriesSource.MANUAL.strName, manual?.seriesSource)
+        assertEquals(manualFields, manual?.manualFields)
+        val automatic = targetDao.getBookByTitle("Automatic Series Book")
+        assertEquals(SeriesSource.FOLDER.strName, automatic?.seriesSource)
+        assertEquals(0, automatic?.manualFields)
+    }
+
+    @Test
+    fun legacyManifestBackfillsSeriesProvenance() = runBlocking {
+        val backupFile = tempFile("legacy-manifest.zip")
+        val books = JSONArray()
+            .put(
+                JSONObject()
+                    .put("title", "Legacy Manual")
+                    .put("seriesName", "Legacy Series")
+                    .put("seriesVolume", 1)
+            )
+            .put(JSONObject().put("title", "Legacy Plain"))
+        writeManifest(backupFile, books)
+
+        val result = ZipJsonBackupManager(application, targetDao, coverRepository)
+            .import(Uri.fromFile(backupFile), BackupImportConflictMode.SKIP)
+
+        assertTrue(result.isSuccess)
+        val manual = targetDao.getBookByTitle("Legacy Manual")
+        assertEquals(SeriesSource.MANUAL.strName, manual?.seriesSource)
+        assertEquals(
+            SharedMetadataField.SERIES_NAME.bit or SharedMetadataField.SERIES_VOLUME.bit,
+            manual?.manualFields
+        )
+        val plain = targetDao.getBookByTitle("Legacy Plain")
+        assertEquals(SeriesSource.NONE.strName, plain?.seriesSource)
+        assertEquals(0, plain?.manualFields)
+    }
+
+    @Test
+    fun mergeCombinesManualFieldsAndKeepsIncomingSeriesSource() = runBlocking {
+        targetDao.insertBook(
+            book(
+                title = "Shared Title",
+                seriesName = "Old Series",
+                seriesVolume = 1,
+                seriesSource = SeriesSource.FOLDER.strName,
+                manualFields = SharedMetadataField.TITLE.bit
+            )
+        )
+        sourceDao.insertBook(
+            book(
+                title = "Shared Title",
+                author = "New Author",
+                seriesName = "New Series",
+                seriesVolume = 2,
+                seriesSource = SeriesSource.MANUAL.strName,
+                manualFields = SharedMetadataField.SERIES_NAME.bit
+            )
+        )
+        val backupFile = tempFile("backup-merge.zip")
+        ZipJsonBackupManager(application, sourceDao, coverRepository)
+            .export(Uri.fromFile(backupFile))
+
+        val result = ZipJsonBackupManager(application, targetDao, coverRepository)
+            .import(Uri.fromFile(backupFile), BackupImportConflictMode.MERGE)
+
+        assertTrue(result.isSuccess)
+        val merged = targetDao.getBookByTitle("Shared Title")
+        assertEquals("New Author", merged?.author)
+        assertEquals("New Series", merged?.seriesName)
+        assertEquals(2, merged?.seriesVolume)
+        assertEquals(SeriesSource.MANUAL.strName, merged?.seriesSource)
+        assertEquals(
+            SharedMetadataField.TITLE.bit or SharedMetadataField.SERIES_NAME.bit,
+            merged?.manualFields
+        )
+    }
+
+    @Test
+    fun overwriteReplacesSeriesProvenance() = runBlocking {
+        targetDao.insertBook(
+            book(
+                title = "Overwritten Title",
+                seriesName = "Old Series",
+                seriesSource = SeriesSource.MANUAL.strName,
+                manualFields = SharedMetadataField.SERIES_NAME.bit
+            )
+        )
+        sourceDao.insertBook(
+            book(
+                title = "Overwritten Title",
+                seriesName = "Automatic Series",
+                seriesVolume = 3,
+                seriesSource = SeriesSource.METADATA.strName
+            )
+        )
+        val backupFile = tempFile("backup-overwrite.zip")
+        ZipJsonBackupManager(application, sourceDao, coverRepository)
+            .export(Uri.fromFile(backupFile))
+
+        val result = ZipJsonBackupManager(application, targetDao, coverRepository)
+            .import(Uri.fromFile(backupFile), BackupImportConflictMode.OVERWRITE)
+
+        assertTrue(result.isSuccess)
+        val overwritten = targetDao.getBookByTitle("Overwritten Title")
+        assertEquals("Automatic Series", overwritten?.seriesName)
+        assertEquals(3, overwritten?.seriesVolume)
+        assertEquals(SeriesSource.METADATA.strName, overwritten?.seriesSource)
+        assertEquals(0, overwritten?.manualFields)
+    }
+
+    private fun tempFile(name: String): File =
+        File.createTempFile("literarylinc-$name-", ".zip", application.cacheDir)
+            .also { tempFiles += it }
+
+    private fun writeManifest(file: File, books: JSONArray) {
+        val manifest = JSONObject()
+            .put("format", "literarylinc-backup")
+            .put("version", 1)
+            .put("createdAt", System.currentTimeMillis())
+            .put("books", books)
+        ZipOutputStream(file.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("manifest.json"))
+            zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+    }
+
+    private fun book(
+        title: String,
+        author: String = "",
+        seriesName: String = "",
+        seriesVolume: Int? = null,
+        seriesSource: String = SeriesSource.NONE.strName,
+        manualFields: Int = 0
+    ) = Book(
+        title = title,
+        author = author,
+        seriesName = seriesName,
+        seriesVolume = seriesVolume,
+        seriesSource = seriesSource,
+        manualFields = manualFields
+    )
+}
