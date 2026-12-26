@@ -10,13 +10,25 @@ import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.enoch02.resources.workers.CHANNEL_ID
-import com.enoch02.resources.workers.COMPLETION_NOTIFICATION_CHANNEL_DESCRIPTION
-import com.enoch02.resources.workers.COMPLETION_NOTIFICATION_CHANNEL_NAME
-import com.enoch02.resources.workers.NOTIFICATION_TITLE
-import com.enoch02.resources.workers.PROGRESS_CHANNEL_ID
-import com.enoch02.resources.workers.PROGRESS_NOTIFICATION_CHANNEL_DESCRIPTION
-import com.enoch02.resources.workers.PROGRESS_NOTIFICATION_CHANNEL_NAME
+// Notification constants
+const val BACKUP_NOTIFICATION_ID = 1001
+const val RESTORE_NOTIFICATION_ID = 1002
+const val FILE_SCAN_NOTIFICATION_ID = 1003
+const val COVER_SCAN_NOTIFICATION_ID = 1004
+const val PERIODIC_FILE_SCAN_NOTIFICATION_ID = 1005
+
+// Name of Notification Channel for completion notifications of background work
+val COMPLETION_NOTIFICATION_CHANNEL_NAME: CharSequence = "Background Task Completion"
+const val COMPLETION_NOTIFICATION_CHANNEL_DESCRIPTION =
+    "Shows notifications for LiteraryLinc background tasks"
+val NOTIFICATION_TITLE: CharSequence = "LiteraryLinc"
+const val CHANNEL_ID = "APP_NOTIFICATIONS"
+
+// For progress notifications
+val PROGRESS_NOTIFICATION_CHANNEL_NAME: CharSequence = "Background Task Progress"
+const val PROGRESS_NOTIFICATION_CHANNEL_DESCRIPTION =
+    "Shows notifications for LiteraryLinc background tasks"
+const val PROGRESS_CHANNEL_ID = "PROGRESS_NOTIFICATION"
 
 fun makeStatusNotification(message: String, context: Context, id: Int) {
     // Make a channel if necessary

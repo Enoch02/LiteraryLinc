@@ -14,7 +14,7 @@ import com.enoch02.database.model.existsAsFile
 import com.enoch02.resources.createProgressNotification
 import com.enoch02.resources.createProgressNotificationChannel
 import com.enoch02.resources.library.LibraryDeletionRepository
-import com.enoch02.resources.workers.COVER_SCAN_NOTIFICATION_ID
+import com.enoch02.resources.COVER_SCAN_NOTIFICATION_ID
 import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.resources.workers.file_scan.util.generateThumbnail
 import com.enoch02.resources.workers.file_scan.util.readComicSeriesMetadata

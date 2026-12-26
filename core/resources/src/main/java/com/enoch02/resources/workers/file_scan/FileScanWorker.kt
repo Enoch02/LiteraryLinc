@@ -13,7 +13,7 @@ import com.enoch02.resources.createProgressNotificationChannel
 import com.enoch02.resources.workers.CBR_CONVERSION_CONVERTED_COUNT_KEY
 import com.enoch02.resources.workers.CBR_CONVERSION_FAILED_COUNT_KEY
 import com.enoch02.resources.workers.CBR_CONVERSION_FAILURES_KEY
-import com.enoch02.resources.workers.FILE_SCAN_NOTIFICATION_ID
+import com.enoch02.resources.FILE_SCAN_NOTIFICATION_ID
 import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.resources.workers.file_scan.util.CbrConversionSummary
 import com.enoch02.resources.workers.file_scan.util.addDocumentsToDb
