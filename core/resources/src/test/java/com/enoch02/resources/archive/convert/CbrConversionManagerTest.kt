@@ -1,4 +1,4 @@
-package com.enoch02.resources.workers.file_scan.util.convert
+package com.enoch02.resources.archive.convert
 
 import com.enoch02.resources.workers.MAX_REPORTED_CBR_CONVERSION_FAILURES
 import com.enoch02.resources.archive.MAX_FALLBACK_COPY_BYTES

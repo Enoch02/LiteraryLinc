@@ -15,9 +15,9 @@ import com.enoch02.resources.archive.readComicSeriesMetadata
 import com.enoch02.resources.documents.isFolderImageName
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.MuPDFCore
-import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionFailure
-import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionManager
-import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionOutcome
+import com.enoch02.resources.archive.convert.CbrConversionFailure
+import com.enoch02.resources.archive.convert.CbrConversionManager
+import com.enoch02.resources.archive.convert.CbrConversionOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext

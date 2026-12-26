@@ -20,8 +20,8 @@ import com.enoch02.resources.workers.CBR_CONVERSION_FAILED_COUNT_KEY
 import com.enoch02.resources.workers.CBR_CONVERSION_FAILURES_KEY
 import com.enoch02.resources.workers.DOCUMENT_DIR_KEY
 import com.enoch02.resources.workers.file_scan.DocumentScanRepository
-import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionFailure
-import com.enoch02.resources.workers.file_scan.util.convert.decodeConversionFailures
+import com.enoch02.resources.archive.convert.CbrConversionFailure
+import com.enoch02.resources.archive.convert.decodeConversionFailures
 import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers

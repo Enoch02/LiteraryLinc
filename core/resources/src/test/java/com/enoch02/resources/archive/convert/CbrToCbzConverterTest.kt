@@ -1,4 +1,4 @@
-package com.enoch02.resources.workers.file_scan.util.convert
+package com.enoch02.resources.archive.convert
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -479,7 +479,7 @@ private fun readZipEntries(bytes: ByteArray): Map<String, ZipEntryData> {
 }
 
 private fun loadFixture(name: String): ByteArray {
-    val resource = "/com/enoch02/resources/workers/file_scan/util/convert/$name"
+    val resource = "/com/enoch02/resources/archive/convert/$name"
     val stream = checkNotNull(CbrToCbzConverterTest::class.java.getResourceAsStream(resource)) {
         "Missing fixture $name"
     }

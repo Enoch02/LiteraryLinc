@@ -1,4 +1,4 @@
-package com.enoch02.resources.workers.file_scan.util.convert
+package com.enoch02.resources.archive.convert
 
 import android.content.Context
 import android.os.StatFs

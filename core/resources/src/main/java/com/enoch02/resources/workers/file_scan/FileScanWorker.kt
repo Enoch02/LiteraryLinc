@@ -18,7 +18,7 @@ import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.resources.workers.file_scan.util.CbrConversionSummary
 import com.enoch02.resources.workers.file_scan.util.addDocumentsToDb
 import com.enoch02.resources.workers.file_scan.util.hasHiddenFolderSegment
-import com.enoch02.resources.workers.file_scan.util.convert.encodeConversionFailures
+import com.enoch02.resources.archive.convert.encodeConversionFailures
 import com.enoch02.settings.SettingsRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject

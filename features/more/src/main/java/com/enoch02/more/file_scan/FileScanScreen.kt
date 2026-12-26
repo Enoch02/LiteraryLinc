@@ -54,7 +54,7 @@ import com.enoch02.more.settings.components.DialogSettingItem
 import com.enoch02.more.settings.components.SwitchSettingItem
 import com.enoch02.resources.LLString
 import com.enoch02.resources.workers.PROGRESS_KEY
-import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionReason
+import com.enoch02.resources.archive.convert.CbrConversionReason
 import com.enoch02.settings.SettingsRepository
 
 @Composable
