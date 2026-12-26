@@ -35,6 +35,17 @@
     <string name="series">Series</string>
     <string name="series_name">Series Name</string>
     <string name="series_volume">Series Volume</string>
+    <string name="volume">Volume</string>
+    <string name="generate_series">Generate series</string>
+    <string name="generate_series_preview_title">Generate Series Preview</string>
+    <string name="generate_series_no_match">No matching unlinked books found</string>
+    <string name="generate_series_confirm_note">Confirming updates the series for all included books immediately.</string>
+    <string name="generate_series_current_book">Current book</string>
+    <string name="generate_series_series_name_required">Enter a series name</string>
+    <string name="generate_series_invalid_volume">Volume must be a non-negative number</string>
+    <string name="generate_series_failed">Could not generate series</string>
+    <string name="generate_series_apply_failed">Could not apply series changes</string>
+    <string name="confirm">Confirm</string>
     <string name="group_by_series">Group by series</string>
     <string name="toggle_group_by_series_desc">Toggle series grouping</string>
     <string name="series_progress">Progress: %1$d / %2$d</string>

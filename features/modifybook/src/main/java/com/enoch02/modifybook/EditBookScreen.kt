@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -61,7 +62,9 @@ import com.enoch02.database.model.chaptersVisible
 import com.enoch02.database.model.pagesVisible
 import com.enoch02.database.model.volumesVisible
 import com.enoch02.database.util.normalizeDateToUtcStartOfDay
+import com.enoch02.modifybook.components.GenerateSeriesPreviewDialog
 import com.enoch02.resources.LLString
+import com.enoch02.series.SeriesGenerationProposal
 import kotlinx.coroutines.launch
 
 @Composable
@@ -96,6 +99,13 @@ fun EditBookScreen(
     var totalVolumes by rememberSaveable { mutableStateOf("0") }
     var chaptersRead by rememberSaveable { mutableStateOf("0") }
     var totalChapters by rememberSaveable { mutableStateOf("0") }
+    var seriesProposal by remember { mutableStateOf<SeriesGenerationProposal?>(null) }
+    var isGeneratingSeries by remember { mutableStateOf(false) }
+    var isApplyingSeries by remember { mutableStateOf(false) }
+
+    val noMatchMessage = stringResource(LLString.generateSeriesNoMatch)
+    val generateFailedMessage = stringResource(LLString.generateSeriesFailed)
+    val applyFailedMessage = stringResource(LLString.generateSeriesApplyFailed)
 
     LaunchedEffect(key1 = Unit) {
         book = viewModel.getBook(id)
@@ -165,7 +175,10 @@ fun EditBookScreen(
                             seriesName = seriesName,
                             seriesVolume = seriesVolume,
                             chaptersRead = progressValueOrZero(chaptersRead, chaptersVisible(type)),
-                            totalChapters = progressValueOrZero(totalChapters, chaptersVisible(type))
+                            totalChapters = progressValueOrZero(
+                                totalChapters,
+                                chaptersVisible(type)
+                            )
                         ).onSuccess {
                             navController.popBackStack()
                         }.onFailure { e ->
@@ -244,6 +257,42 @@ fun EditBookScreen(
                             onValueChange = { seriesVolume = it },
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
+                    }
+
+                    item {
+                        Button(
+                            onClick = {
+                                coroutineScope.launch {
+                                    isGeneratingSeries = true
+                                    try {
+                                        val proposal = viewModel.generateSeriesPreview(
+                                            bookId = id,
+                                            title = title,
+                                            author = author,
+                                            seriesName = seriesName,
+                                            seriesVolume = seriesVolume.toIntOrNull()
+                                        )
+                                        if (proposal == null) {
+                                            snackbarHostState.showSnackbar(noMatchMessage)
+                                        } else {
+                                            seriesProposal = proposal
+                                        }
+                                    } catch (e: Exception) {
+                                        snackbarHostState.showSnackbar(
+                                            e.message ?: generateFailedMessage
+                                        )
+                                    } finally {
+                                        isGeneratingSeries = false
+                                    }
+                                }
+                            },
+                            enabled = !isGeneratingSeries,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Text(text = stringResource(LLString.generateSeries))
+                        }
                     }
 
                     item {
@@ -368,4 +417,33 @@ fun EditBookScreen(
             )
         }
     )
+
+    seriesProposal?.let { proposal ->
+        GenerateSeriesPreviewDialog(
+            proposal = proposal,
+            isApplying = isApplyingSeries,
+            onDismiss = { seriesProposal = null },
+            onConfirm = { confirmedSeriesName, assignments ->
+                coroutineScope.launch {
+                    isApplyingSeries = true
+                    try {
+                        val result = viewModel.applyGeneratedSeries(assignments)
+                        if (result.isSuccess) {
+                            seriesName = confirmedSeriesName
+                            assignments.firstOrNull { it.bookId == id }?.let { assignment ->
+                                seriesVolume = assignment.seriesVolume?.toString().orEmpty()
+                            }
+                            seriesProposal = null
+                        } else {
+                            snackbarHostState.showSnackbar(
+                                result.exceptionOrNull()?.message ?: applyFailedMessage
+                            )
+                        }
+                    } finally {
+                        isApplyingSeries = false
+                    }
+                }
+            }
+        )
+    }
 }

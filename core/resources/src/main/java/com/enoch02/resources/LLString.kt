@@ -57,6 +57,17 @@ object LLString {
     val series = R.string.series
     val seriesName = R.string.series_name
     val seriesVolume = R.string.series_volume
+    val volume = R.string.volume
+    val generateSeries = R.string.generate_series
+    val generateSeriesPreviewTitle = R.string.generate_series_preview_title
+    val generateSeriesNoMatch = R.string.generate_series_no_match
+    val generateSeriesConfirmNote = R.string.generate_series_confirm_note
+    val generateSeriesCurrentBook = R.string.generate_series_current_book
+    val generateSeriesSeriesNameRequired = R.string.generate_series_series_name_required
+    val generateSeriesInvalidVolume = R.string.generate_series_invalid_volume
+    val generateSeriesFailed = R.string.generate_series_failed
+    val generateSeriesApplyFailed = R.string.generate_series_apply_failed
+    val confirm = R.string.confirm
     val groupBySeries = R.string.group_by_series
     val toggleGroupBySeriesDesc = R.string.toggle_group_by_series_desc
     val seriesProgress = R.string.series_progress
