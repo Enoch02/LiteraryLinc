@@ -48,16 +48,28 @@ private val trailingBareVolumePattern = Regex("""^(.*?)[\s_\-]+(\d{1,3})$""")
 object SeriesResolver {
     fun resolve(inputs: List<SeriesResolutionInput>): Map<String, ResolvedSeries> {
         val inheritedMetadata = inheritedMetadataByDirectory(inputs)
+        val resolved = linkedMapOf<String, ResolvedSeries>()
+        val unresolved = mutableListOf<SeriesResolutionInput>()
 
+        inputs.forEach { input ->
+            val result = resolveWithoutFilename(input, inheritedMetadata)
+            if (result != null) {
+                resolved[input.id] = result
+            } else if (!input.isImageFolder()) {
+                unresolved += input
+            }
+        }
+
+        val filenameResults = FilenameSeriesGrouper.group(unresolved)
         return inputs.associate { input ->
-            input.id to resolveInput(input, inheritedMetadata)
+            input.id to (resolved[input.id] ?: filenameResults[input.id] ?: ResolvedSeries())
         }
     }
 
-    private fun resolveInput(
+    private fun resolveWithoutFilename(
         input: SeriesResolutionInput,
         inheritedMetadata: Map<String, String>
-    ): ResolvedSeries {
+    ): ResolvedSeries? {
         if (input.isManual()) {
             return ResolvedSeries(
                 name = input.currentSeriesName.trim(),
@@ -87,7 +99,7 @@ object SeriesResolver {
             )
         }
 
-        return resolveFromFolder(input) ?: ResolvedSeries()
+        return resolveFromFolder(input)
     }
 
     private fun inheritedMetadataByDirectory(
@@ -223,8 +235,11 @@ internal fun relativeFolderSegments(sourceFolder: String): List<String> =
 internal fun parsePureVolumeFolder(folderName: String): Int? =
     volumeFolderPattern.matchEntire(folderName.trim())?.groupValues?.get(1)?.toIntOrNull()
 
+internal fun stripTrailingReleaseTags(name: String): String =
+    name.trim().replace(trailingReleaseTagsPattern, "").trim()
+
 internal fun parseVolumeFromName(name: String): Int? {
-    val withoutReleaseTags = name.trim().replace(trailingReleaseTagsPattern, "").trim()
+    val withoutReleaseTags = stripTrailingReleaseTags(name)
     trailingMarkerVolumePattern.find(withoutReleaseTags)?.let { match ->
         return match.groupValues[1].toIntOrNull()
     }
@@ -234,7 +249,7 @@ internal fun parseVolumeFromName(name: String): Int? {
         ?.toIntOrNull()
 }
 
-private fun chooseDeterministicName(names: List<String>): String =
+internal fun chooseDeterministicName(names: List<String>): String =
     names
         .map { it.trim() }
         .filter { it.isNotEmpty() }

@@ -107,6 +107,51 @@ class SeriesResolverTest {
     }
 
     @Test
+    fun filenameFallbackAppliesInsideVolumeOnlySubfolder() {
+        val results = SeriesResolver.resolve(
+            listOf(
+                input(
+                    id = "1",
+                    name = "Wonder Woman Vol 1.cbz",
+                    sourceFolder = "Root/Volume 1"
+                ),
+                input(
+                    id = "2",
+                    name = "Wonder Woman Vol 2.cbz",
+                    sourceFolder = "Root/Volume 1"
+                )
+            )
+        )
+
+        assertEquals("Wonder Woman", results.getValue("1").name)
+        assertEquals(1, results.getValue("1").volume)
+        assertEquals(SeriesSource.FILENAME, results.getValue("1").source)
+        assertEquals(2, results.getValue("2").volume)
+    }
+
+    @Test
+    fun filenameFallbackDoesNotApplyDirectlyInRoot() {
+        val results = SeriesResolver.resolve(
+            listOf(
+                input(
+                    id = "1",
+                    name = "Wonder Woman Vol 1.cbz",
+                    sourceFolder = "Root"
+                ),
+                input(
+                    id = "2",
+                    name = "Wonder Woman Vol 2.cbz",
+                    sourceFolder = "Root"
+                )
+            )
+        )
+
+        assertEquals("", results.getValue("1").name)
+        assertEquals(SeriesSource.NONE, results.getValue("1").source)
+        assertEquals("", results.getValue("2").name)
+    }
+
+    @Test
     fun inheritsAgreeingMetadataSeriesInSameDirectory() {
         val results = SeriesResolver.resolve(
             listOf(
@@ -209,6 +254,7 @@ class SeriesResolverTest {
 
     private fun input(
         id: String,
+        name: String = id,
         documentType: String = "CBZ",
         sourceFolder: String = "",
         scanRootUri: String = "content://tree/root",
@@ -220,7 +266,7 @@ class SeriesResolverTest {
         manualFields: Int = 0
     ) = SeriesResolutionInput(
         id = id,
-        name = id,
+        name = name,
         documentType = documentType,
         sourceFolder = sourceFolder,
         scanRootUri = scanRootUri,
