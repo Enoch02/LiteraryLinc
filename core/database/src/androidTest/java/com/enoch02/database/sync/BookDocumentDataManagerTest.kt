@@ -161,6 +161,64 @@ class BookDocumentDataManagerTest {
     }
 
     @Test
+    fun assignSeriesManuallyBatchUpdatesBooksAndClearsBlankAssignments() = runBlocking {
+        val linkedBook = insertBook(
+            book(
+                title = "Linked Book",
+                documentMd5 = DOC_ID
+            )
+        )
+        val unlinkedBook = insertBook(
+            book(
+                title = "Unlinked Book",
+                seriesName = "Old Series",
+                seriesVolume = 5
+            )
+        )
+        documentDao.insertDocument(document(title = "Linked Book"))
+
+        manager.assignSeriesManually(
+            listOf(
+                ManualSeriesAssignment(linkedBook.id!!, "  Saga  ", 2),
+                ManualSeriesAssignment(unlinkedBook.id!!, "Saga", 1),
+                ManualSeriesAssignment(9_999, "Saga", 3)
+            )
+        )
+
+        val persistedLinkedBook = bookDao.getBookById(linkedBook.id)
+        assertEquals("Saga", persistedLinkedBook.seriesName)
+        assertEquals(2, persistedLinkedBook.seriesVolume)
+        assertEquals(SeriesSource.MANUAL.strName, persistedLinkedBook.seriesSource)
+        assertTrue(persistedLinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
+        assertTrue(persistedLinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+
+        val persistedDocument = documentDao.getDocument(DOC_ID)!!
+        assertEquals("Saga", persistedDocument.seriesName)
+        assertEquals(2, persistedDocument.seriesVolume)
+        assertEquals(SeriesSource.MANUAL.strName, persistedDocument.seriesSource)
+        assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
+        assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+
+        val persistedUnlinkedBook = bookDao.getBookById(unlinkedBook.id)
+        assertEquals("Saga", persistedUnlinkedBook.seriesName)
+        assertEquals(1, persistedUnlinkedBook.seriesVolume)
+        assertEquals(SeriesSource.MANUAL.strName, persistedUnlinkedBook.seriesSource)
+        assertTrue(persistedUnlinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
+        assertTrue(persistedUnlinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+
+        manager.assignSeriesManually(
+            listOf(ManualSeriesAssignment(unlinkedBook.id, "   ", 7))
+        )
+
+        val clearedBook = bookDao.getBookById(unlinkedBook.id)
+        assertEquals("", clearedBook.seriesName)
+        assertNull(clearedBook.seriesVolume)
+        assertEquals(SeriesSource.MANUAL.strName, clearedBook.seriesSource)
+        assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
+        assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+    }
+
+    @Test
     fun saveDocumentAfterAutomaticUpdateInsertsDocumentAndSyncsBook() = runBlocking {
         val book = insertBook(
             book(

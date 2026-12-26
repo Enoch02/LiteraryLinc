@@ -34,6 +34,9 @@ interface BookDao {
     @Query(value = "SELECT * FROM books WHERE id = :id")
     suspend fun getBookById(id: Int): Book
 
+    @Query(value = "SELECT * FROM books WHERE id = :id LIMIT 1")
+    suspend fun getBookByIdOrNull(id: Int): Book?
+
     @Query(value = "SELECT coverImageName FROM books WHERE id = :id")
     suspend fun getBookCoverName(id: Int): String?
 

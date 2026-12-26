@@ -54,25 +54,32 @@ class BookDocumentDataManager @Inject constructor(
         bookId: Int,
         seriesName: String,
         seriesVolume: Int?
-    ) {
-        val existingBook = bookDao.getBookById(bookId)
-        val assignedBook = BookDocumentSync.applyManualSeriesAssignment(
-            existingBook,
-            seriesName = seriesName,
-            seriesVolume = seriesVolume
-        )
-        bookDao.updateBook(assignedBook)
+    ) = assignSeriesManually(
+        listOf(ManualSeriesAssignment(bookId, seriesName, seriesVolume))
+    )
 
-        val document = assignedBook.documentMd5
-            ?.let { documentDao.getDocument(it) }
-        if (document != null) {
-            documentDao.updateDocument(
-                BookDocumentSync.applyManualSeriesAssignment(
-                    document,
-                    seriesName = seriesName,
-                    seriesVolume = seriesVolume
-                )
+    /** Assigns series values to multiple books and their linked documents. */
+    suspend fun assignSeriesManually(assignments: List<ManualSeriesAssignment>) {
+        assignments.forEach { assignment ->
+            val existingBook = bookDao.getBookByIdOrNull(assignment.bookId) ?: return@forEach
+            val assignedBook = BookDocumentSync.applyManualSeriesAssignment(
+                existingBook,
+                seriesName = assignment.seriesName,
+                seriesVolume = assignment.seriesVolume
             )
+            bookDao.updateBook(assignedBook)
+
+            val document = assignedBook.documentMd5
+                ?.let { documentDao.getDocument(it) }
+            if (document != null) {
+                documentDao.updateDocument(
+                    BookDocumentSync.applyManualSeriesAssignment(
+                        document,
+                        seriesName = assignment.seriesName,
+                        seriesVolume = assignment.seriesVolume
+                    )
+                )
+            }
         }
     }
 

@@ -184,27 +184,34 @@ object BookDocumentSync {
         book: Book,
         seriesName: String,
         seriesVolume: Int?
-    ): Book = book.copy(
-        seriesName = seriesName,
-        seriesVolume = seriesVolume,
-        manualFields = book.manualFields
-            .withManualField(SharedMetadataField.SERIES_NAME)
-            .withManualField(SharedMetadataField.SERIES_VOLUME),
-        seriesSource = SeriesSource.MANUAL.strName
-    )
+    ): Book {
+        val normalizedName = seriesName.trim()
+
+        return book.copy(
+            seriesName = normalizedName,
+            seriesVolume = if (normalizedName.isBlank()) null else seriesVolume,
+            manualFields = book.manualFields
+                .withManualField(SharedMetadataField.SERIES_NAME)
+                .withManualField(SharedMetadataField.SERIES_VOLUME),
+            seriesSource = SeriesSource.MANUAL.strName
+        )
+    }
 
     fun applyManualSeriesAssignment(
         document: LLDocument,
         seriesName: String,
         seriesVolume: Int?
-    ): LLDocument = document.copy(
-        seriesName = seriesName,
-        seriesVolume = seriesVolume,
-        manualFields = document.manualFields
-            .withManualField(SharedMetadataField.SERIES_NAME)
-            .withManualField(SharedMetadataField.SERIES_VOLUME),
-        seriesSource = SeriesSource.MANUAL.strName
-    )
+    ): LLDocument {
+        val normalizedName = seriesName.trim()
+        return document.copy(
+            seriesName = normalizedName,
+            seriesVolume = if (normalizedName.isBlank()) null else seriesVolume,
+            manualFields = document.manualFields
+                .withManualField(SharedMetadataField.SERIES_NAME)
+                .withManualField(SharedMetadataField.SERIES_VOLUME),
+            seriesSource = SeriesSource.MANUAL.strName
+        )
+    }
 
     fun reconcileExistingLink(book: Book, document: LLDocument): Book {
         val bookMetadata = book.toSharedMetadata()
@@ -257,4 +264,10 @@ object BookDocumentSync {
 data class ReconciledLink(
     val book: Book,
     val document: LLDocument
+)
+
+data class ManualSeriesAssignment(
+    val bookId: Int,
+    val seriesName: String,
+    val seriesVolume: Int?
 )

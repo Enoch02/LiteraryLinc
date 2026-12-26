@@ -9,6 +9,7 @@ import com.enoch02.database.sync.BookDocumentSync
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -162,6 +163,36 @@ class BookDocumentSyncTest {
         assertEquals(SeriesSource.MANUAL.strName, assigned.seriesSource)
         assertTrue(assigned.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
         assertTrue(assigned.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+    }
+
+    @Test
+    fun manualSeriesAssignmentTrimsNameAndClearsVolumeWhenBlank() {
+        val assigned = BookDocumentSync.applyManualSeriesAssignment(
+            book(seriesName = "Old Series", seriesVolume = 4),
+            "  Saga  ",
+            2
+        )
+
+        assertEquals("Saga", assigned.seriesName)
+        assertEquals(2, assigned.seriesVolume)
+
+        val clearedBook = BookDocumentSync.applyManualSeriesAssignment(assigned, "   ", 9)
+        assertEquals("", clearedBook.seriesName)
+        assertNull(clearedBook.seriesVolume)
+        assertEquals(SeriesSource.MANUAL.strName, clearedBook.seriesSource)
+        assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
+        assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+
+        val clearedDocument = BookDocumentSync.applyManualSeriesAssignment(
+            document(seriesName = "Old Series", seriesVolume = 4),
+            "   ",
+            9
+        )
+        assertEquals("", clearedDocument.seriesName)
+        assertNull(clearedDocument.seriesVolume)
+        assertEquals(SeriesSource.MANUAL.strName, clearedDocument.seriesSource)
+        assertTrue(clearedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
+        assertTrue(clearedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
     }
 
     @Test
