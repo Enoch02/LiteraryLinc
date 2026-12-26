@@ -8,7 +8,7 @@ import java.util.Locale
 
 private val extensionPattern = Regex("""\.(?:cbz|pdf|epub|cbr)$""", RegexOption.IGNORE_CASE)
 private val tokenPattern = Regex("""\p{L}+|\p{N}+""")
-private val volumeMarkerTokens = setOf(
+internal val volumeMarkerTokens = setOf(
     "vol",
     "volume",
     "book",
@@ -19,7 +19,7 @@ private val volumeMarkerTokens = setOf(
 )
 private val imageFolderType = normalizeSeriesName(DOCUMENT_TYPE_IMAGE_FOLDER)
 
-private data class NameToken(
+internal data class NameToken(
     val normalized: String,
     val original: String
 )
@@ -113,14 +113,7 @@ object FilenameSeriesGrouper {
         firstTokens: List<NameToken>,
         secondTokens: List<NameToken>
     ): PairCandidate? {
-        val sharedPrefixSize = commonPrefixSize(firstTokens, secondTokens)
-        if (sharedPrefixSize == 0) return null
-
-        val baseTokens = firstTokens.take(sharedPrefixSize).toMutableList()
-        while (baseTokens.isNotEmpty() && baseTokens.last().normalized in volumeMarkerTokens) {
-            baseTokens.removeAt(baseTokens.lastIndex)
-        }
-        if (baseTokens.isEmpty()) return null
+        val baseTokens = commonBaseTokens(firstTokens, secondTokens) ?: return null
 
         parseVolumeFromTokens(firstTokens.drop(baseTokens.size)) ?: return null
         parseVolumeFromTokens(secondTokens.drop(baseTokens.size)) ?: return null
@@ -158,7 +151,26 @@ object FilenameSeriesGrouper {
         return index
     }
 
-    private fun tokenize(name: String): List<NameToken> {
+    internal fun commonBaseTokens(
+        first: List<NameToken>,
+        second: List<NameToken>
+    ): List<NameToken>? {
+        val sharedPrefixSize = commonPrefixSize(first, second)
+        if (sharedPrefixSize == 0) return null
+
+        val baseTokens = trimTrailingVolumeMarkers(first.take(sharedPrefixSize))
+        return baseTokens.takeIf { it.isNotEmpty() }
+    }
+
+    internal fun trimTrailingVolumeMarkers(tokens: List<NameToken>): List<NameToken> {
+        val baseTokens = tokens.toMutableList()
+        while (baseTokens.isNotEmpty() && baseTokens.last().normalized in volumeMarkerTokens) {
+            baseTokens.removeAt(baseTokens.lastIndex)
+        }
+        return baseTokens
+    }
+
+    internal fun tokenize(name: String): List<NameToken> {
         val withoutExtension = name.trim().replace(extensionPattern, "")
         val withoutTags = stripTrailingReleaseTags(withoutExtension)
         return tokenPattern.findAll(withoutTags).map { match ->
@@ -170,7 +182,7 @@ object FilenameSeriesGrouper {
         }.toList()
     }
 
-    private fun parseVolumeFromTokens(tokens: List<NameToken>): Int? {
+    internal fun parseVolumeFromTokens(tokens: List<NameToken>): Int? {
         tokens.forEachIndexed { index, token ->
             if (token.normalized in volumeMarkerTokens && index + 1 < tokens.size) {
                 val valueToken = tokens[index + 1].normalized
