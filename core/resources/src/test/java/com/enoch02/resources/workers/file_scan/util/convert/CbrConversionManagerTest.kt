@@ -1,8 +1,8 @@
 package com.enoch02.resources.workers.file_scan.util.convert
 
 import com.enoch02.resources.workers.MAX_REPORTED_CBR_CONVERSION_FAILURES
-import com.enoch02.resources.workers.file_scan.util.MAX_FALLBACK_COPY_BYTES
-import com.enoch02.resources.workers.file_scan.util.MIN_FREE_CACHE_BYTES
+import com.enoch02.resources.archive.MAX_FALLBACK_COPY_BYTES
+import com.enoch02.resources.archive.MIN_FREE_CACHE_BYTES
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

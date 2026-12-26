@@ -1,7 +1,7 @@
 package com.enoch02.resources.workers.file_scan.util.convert
 
-import com.enoch02.resources.workers.file_scan.util.isComicInfoEntry
-import com.enoch02.resources.workers.file_scan.util.isImageEntry
+import com.enoch02.resources.archive.isComicInfoEntry
+import com.enoch02.resources.archive.isImageEntry
 import com.github.junrar.Archive
 import com.github.junrar.ArchiveOptions
 import com.github.junrar.RarFormat

@@ -17,7 +17,7 @@ import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.resources.COVER_SCAN_NOTIFICATION_ID
 import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.resources.workers.file_scan.util.generateThumbnail
-import com.enoch02.resources.workers.file_scan.util.readComicSeriesMetadata
+import com.enoch02.resources.archive.readComicSeriesMetadata
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 

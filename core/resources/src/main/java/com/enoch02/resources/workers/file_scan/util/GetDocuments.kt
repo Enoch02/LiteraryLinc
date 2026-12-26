@@ -11,6 +11,7 @@ import com.artifex.mupdf.fitz.SeekableInputStream
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.DOCUMENT_TYPE_IMAGE_FOLDER
 import com.enoch02.database.model.LLDocument
+import com.enoch02.resources.archive.readComicSeriesMetadata
 import com.enoch02.resources.documents.isFolderImageName
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.MuPDFCore

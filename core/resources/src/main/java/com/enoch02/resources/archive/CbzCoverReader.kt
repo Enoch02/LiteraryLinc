@@ -1,4 +1,4 @@
-package com.enoch02.resources.workers.file_scan.util
+package com.enoch02.resources.archive
 
 import com.enoch02.resources.extensions.naturalCompare
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry

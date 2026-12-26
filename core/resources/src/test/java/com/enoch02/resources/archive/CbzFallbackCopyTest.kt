@@ -1,9 +1,5 @@
 package com.enoch02.resources.archive
 
-import com.enoch02.resources.workers.file_scan.util.MAX_FALLBACK_COPY_BYTES
-import com.enoch02.resources.workers.file_scan.util.MIN_FREE_CACHE_BYTES
-import com.enoch02.resources.workers.file_scan.util.copyWithLimit
-import com.enoch02.resources.workers.file_scan.util.fallbackCopyLimit
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

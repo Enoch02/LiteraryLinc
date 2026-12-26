@@ -14,6 +14,11 @@ import android.util.Log
 import androidx.core.graphics.createBitmap
 import com.enoch02.coverfile.coverSampleSize
 import com.enoch02.database.model.DOCUMENT_TYPE_IMAGE_FOLDER
+import com.enoch02.resources.archive.MAX_COVER_ENTRY_BYTES
+import com.enoch02.resources.archive.copyWithLimit
+import com.enoch02.resources.archive.fallbackCopyLimit
+import com.enoch02.resources.archive.openZipFile
+import com.enoch02.resources.archive.selectCoverEntry
 import com.enoch02.resources.documents.listImageFolderFiles
 import nl.siegmann.epublib.epub.EpubReader
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry

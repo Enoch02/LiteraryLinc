@@ -1,10 +1,5 @@
 package com.enoch02.resources.archive
 
-import com.enoch02.resources.workers.file_scan.util.isComicInfoEntry
-import com.enoch02.resources.workers.file_scan.util.openZipFile
-import com.enoch02.resources.workers.file_scan.util.parseComicInfoSeries
-import com.enoch02.resources.workers.file_scan.util.readComicSeriesMetadata
-import com.enoch02.resources.workers.file_scan.util.selectComicInfoEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
