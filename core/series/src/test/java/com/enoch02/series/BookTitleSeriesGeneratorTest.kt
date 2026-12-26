@@ -133,6 +133,54 @@ class BookTitleSeriesGeneratorTest {
     }
 
     @Test
+    fun matchesUnnumberedAnchorAgainstParentheticalVolumeTitles() {
+        val allBooks = listOf(
+            book(id = 48, title = "1984", documentMd5 = "current-doc"),
+            book(
+                id = 75,
+                title = "1984 (2) (Book 2 of the Sagas Series)",
+                documentMd5 = "doc-75"
+            ),
+            book(id = 77, title = "1984 (3)", documentMd5 = "doc-77"),
+            book(
+                id = 132,
+                title = "1984 (8) (Book 1 of the Chronicles Series)",
+                documentMd5 = "doc-132"
+            ),
+            book(id = 200, title = "1984 (4)", documentMd5 = "linked-doc"),
+            book(id = 201, title = "1984 Special", documentMd5 = "doc-201"),
+            book(id = 202, title = "Other (2)", documentMd5 = "doc-202")
+        )
+
+        val proposal = BookTitleSeriesGenerator.generateForBook(
+            anchor = SeriesGenerationAnchor(bookId = 48, title = "1984"),
+            allBooks = allBooks,
+            linkedDocumentIds = setOf("current-doc", "linked-doc")
+        )!!
+
+        assertEquals("1984", proposal.seriesName)
+        assertEquals(listOf(75, 77, 132, 48), proposal.items.map { it.bookId })
+        assertEquals(listOf(2, 3, 8, null), proposal.items.map { it.volume })
+        assertTrue(proposal.items.last().isCurrentBook)
+    }
+
+    @Test
+    fun doesNotMatchAnchorWithNonVolumeSuffix() {
+        val allBooks = listOf(
+            book(id = 1, title = "Saga Special", documentMd5 = "current-doc"),
+            book(id = 2, title = "Saga Vol 1")
+        )
+
+        val proposal = BookTitleSeriesGenerator.generateForBook(
+            anchor = SeriesGenerationAnchor(bookId = 1, title = "Saga Special"),
+            allBooks = allBooks,
+            linkedDocumentIds = setOf("current-doc")
+        )
+
+        assertNull(proposal)
+    }
+
+    @Test
     fun returnsNullWhenNoUnlinkedCandidateMatches() {
         val allBooks = listOf(
             book(id = 1, title = "Saga Vol 1", documentMd5 = "current-doc"),

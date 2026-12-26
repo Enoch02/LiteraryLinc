@@ -147,10 +147,14 @@ object BookTitleSeriesGenerator {
                 ?: return@mapNotNull null
             val volume = FilenameSeriesGrouper.parseVolumeFromTokens(tokens.drop(base.size))
                 ?: return@mapNotNull null
-            val parsedAnchorVolume = FilenameSeriesGrouper.parseVolumeFromTokens(
-                anchorTokens.drop(base.size)
-            )
-            if (parsedAnchorVolume == null && anchor.seriesVolume == null) {
+            val anchorSuffix = anchorTokens.drop(base.size)
+            val parsedAnchorVolume = FilenameSeriesGrouper.parseVolumeFromTokens(anchorSuffix)
+
+            if (
+                parsedAnchorVolume == null &&
+                anchor.seriesVolume == null &&
+                anchorSuffix.isNotEmpty()
+            ) {
                 return@mapNotNull null
             }
 
