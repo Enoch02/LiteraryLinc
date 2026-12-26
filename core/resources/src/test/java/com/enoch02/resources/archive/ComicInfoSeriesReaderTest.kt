@@ -74,6 +74,17 @@ class ComicInfoSeriesReaderTest {
     }
 
     @Test
+    fun parsesUtf16ComicInfoBytesWithBom() {
+        val xml = "<ComicInfo><Series>UTF16 Series</Series><Number>6</Number></ComicInfo>"
+        val bytes = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + xml.toByteArray(Charsets.UTF_16LE)
+
+        val metadata = parseComicInfoSeriesBytes(bytes)
+
+        assertEquals("UTF16 Series", metadata?.seriesName)
+        assertEquals(6, metadata?.seriesVolume)
+    }
+
+    @Test
     fun rejectsDoctypeDeclarations() {
         val xml = """
             <!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
