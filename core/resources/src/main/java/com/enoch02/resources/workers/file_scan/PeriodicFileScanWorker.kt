@@ -10,7 +10,8 @@ import androidx.work.workDataOf
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.resources.LLString
 import com.enoch02.resources.makeStatusNotification
-import com.enoch02.resources.workers.PERIODIC_FILE_SCAN_NOTIFICATION_ID
+import com.enoch02.resources.PERIODIC_FILE_SCAN_NOTIFICATION_ID
+import com.enoch02.resources.documents.scanDocuments
 import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.settings.SettingsRepository
 import dagger.assisted.Assisted

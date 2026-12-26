@@ -1,9 +1,6 @@
 package com.enoch02.resources.archive
 
-import com.enoch02.resources.workers.file_scan.util.isImageEntry
-import com.enoch02.resources.workers.file_scan.util.openZipFile
-import com.enoch02.resources.workers.file_scan.util.resolveFileExtension
-import com.enoch02.resources.workers.file_scan.util.selectCoverEntry
+import com.enoch02.resources.documents.resolveFileExtension
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

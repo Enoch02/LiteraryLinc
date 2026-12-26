@@ -8,14 +8,14 @@ import androidx.work.WorkInfo
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.settings.SettingsRepository.BooleanPreferenceType
 import com.enoch02.settings.SettingsRepository.IntPreferenceType
-import com.enoch02.resources.workers.backup_restore.BackupFrequency
+import com.enoch02.resources.backup.BackupFrequency
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import com.enoch02.database.export_and_import.BackupImportConflictMode
-import com.enoch02.resources.workers.backup_restore.BackupRestoreRepository
-import com.enoch02.resources.workers.backup_restore.BackupFormat
+import com.enoch02.resources.backup.BackupRestoreRepository
+import com.enoch02.resources.backup.BackupFormat
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
