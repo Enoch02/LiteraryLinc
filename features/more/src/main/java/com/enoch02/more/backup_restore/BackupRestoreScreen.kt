@@ -47,7 +47,7 @@ import com.enoch02.database.export_and_import.BackupImportConflictMode
 import com.enoch02.database.util.formatEpochAsString
 import com.enoch02.resources.LLString
 import com.enoch02.resources.workers.PROGRESS_KEY
-import com.enoch02.resources.workers.backup_restore.BackupFrequency
+import com.enoch02.resources.backup.BackupFrequency
 
 @Composable
 fun BackupRestoreScreen(

@@ -14,6 +14,7 @@ import com.enoch02.resources.makeStatusNotification
 import com.enoch02.resources.workers.BACKUP_FILE_URI_KEY
 import com.enoch02.resources.workers.BACKUP_FORMAT_KEY
 import com.enoch02.resources.BACKUP_NOTIFICATION_ID
+import com.enoch02.resources.backup.BackupFormat
 import com.enoch02.resources.workers.EXCEL_FRIENDLY_KEY
 import com.enoch02.resources.workers.PROGRESS_KEY
 import dagger.assisted.Assisted

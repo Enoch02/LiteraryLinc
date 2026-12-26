@@ -1,4 +1,4 @@
-package com.enoch02.resources.workers.file_scan
+package com.enoch02.resources.documents
 
 import java.util.UUID
 

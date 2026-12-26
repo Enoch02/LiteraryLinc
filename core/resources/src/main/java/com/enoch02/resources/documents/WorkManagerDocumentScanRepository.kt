@@ -1,4 +1,4 @@
-package com.enoch02.resources.workers.file_scan
+package com.enoch02.resources.documents
 
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -11,6 +11,9 @@ import com.enoch02.resources.workers.COVER_SCAN_WORKER_KEY
 import com.enoch02.resources.workers.FILE_SCAN_WORKER_ID
 import com.enoch02.resources.workers.FILE_SCAN_WORKER_KEY
 import com.enoch02.resources.workers.SAVED_WORK_IDS_KEY
+import com.enoch02.resources.workers.file_scan.DocumentMaintenanceWorker
+import com.enoch02.resources.workers.file_scan.FileScanWorker
+import com.enoch02.resources.workers.file_scan.PeriodicFileScanWorker
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 

@@ -7,10 +7,10 @@ import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.export_and_import.csv.CSVManager
 import com.enoch02.database.export_and_import.zipjson.ZipJsonBackupManager
 import com.enoch02.resources.library.LibraryDeletionRepository
-import com.enoch02.resources.workers.backup_restore.BackupRestoreRepository
-import com.enoch02.resources.workers.backup_restore.WorkManagerBackRestoreRepository
-import com.enoch02.resources.workers.file_scan.DocumentScanRepository
-import com.enoch02.resources.workers.file_scan.WorkManagerDocumentScanRepository
+import com.enoch02.resources.backup.BackupRestoreRepository
+import com.enoch02.resources.backup.WorkManagerBackRestoreRepository
+import com.enoch02.resources.documents.DocumentScanRepository
+import com.enoch02.resources.documents.WorkManagerDocumentScanRepository
 import com.enoch02.settings.SettingsRepository
 import dagger.Module
 import dagger.Provides

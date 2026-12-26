@@ -19,7 +19,7 @@ import com.enoch02.resources.workers.CBR_CONVERSION_CONVERTED_COUNT_KEY
 import com.enoch02.resources.workers.CBR_CONVERSION_FAILED_COUNT_KEY
 import com.enoch02.resources.workers.CBR_CONVERSION_FAILURES_KEY
 import com.enoch02.resources.workers.DOCUMENT_DIR_KEY
-import com.enoch02.resources.workers.file_scan.DocumentScanRepository
+import com.enoch02.resources.documents.DocumentScanRepository
 import com.enoch02.resources.archive.convert.CbrConversionFailure
 import com.enoch02.resources.archive.convert.decodeConversionFailures
 import com.enoch02.settings.SettingsRepository
