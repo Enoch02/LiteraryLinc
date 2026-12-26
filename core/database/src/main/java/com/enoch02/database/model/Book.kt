@@ -79,7 +79,9 @@ data class Book(
             seriesName: String = "",
             seriesVolume: String = "",
             chaptersRead: String = "0",
-            totalChapters: String = "0"
+            totalChapters: String = "0",
+            seriesSource: String = SeriesSource.NONE.strName,
+            manualFields: Int = 0
         ): Book {
             val normalizedDateStarted = dateStarted?.let(::normalizeDateToUtcStartOfDay)
             val normalizedDateCompleted = dateCompleted?.let(::normalizeDateToUtcStartOfDay)
@@ -194,6 +196,8 @@ data class Book(
                 author = author,
                 seriesName = seriesName.trim(),
                 seriesVolume = parsedSeriesVolume,
+                seriesSource = seriesSource,
+                manualFields = manualFields,
                 pagesRead = parsedPagesRead,
                 pageCount = parsedPageCount,
                 dateStarted = normalizedDateStarted,

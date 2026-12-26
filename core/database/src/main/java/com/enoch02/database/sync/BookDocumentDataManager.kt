@@ -1,0 +1,131 @@
+package com.enoch02.database.sync
+
+import com.enoch02.database.dao.BookDao
+import com.enoch02.database.dao.DocumentDao
+import com.enoch02.database.model.Book
+import com.enoch02.database.model.LLDocument
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Owns two-way synchronisation for shared Book/Document metadata.
+ *
+ * The two Room databases cannot share a transaction, so writes are sequential and idempotent.
+ */
+@Singleton
+class BookDocumentDataManager @Inject constructor(
+    private val bookDao: BookDao,
+    private val documentDao: DocumentDao
+) {
+    /** Persists a booklist edit and propagates changed fields to the linked document. */
+    suspend fun updateBookFromBooklist(updatedBook: Book): Book {
+        val id = updatedBook.id ?: return updatedBook
+        val existingBook = bookDao.getBookById(id)
+        val (bookWithManualFields, _) =
+            BookDocumentSync.bookEdited(existingBook, updatedBook)
+
+        bookDao.updateBook(bookWithManualFields)
+
+        val document = bookWithManualFields.documentMd5
+            ?.let { documentDao.getDocument(it) }
+
+        if (document != null) {
+            val fieldsToPropagate = BookDocumentSync.manualFieldsToSyncFromBook(
+                bookWithManualFields,
+                document
+            )
+            if (fieldsToPropagate.isNotEmpty()) {
+                documentDao.updateDocument(
+                    BookDocumentSync.applyBookEditToDocument(
+                        editedBook = bookWithManualFields,
+                        document = document,
+                        changedFields = fieldsToPropagate
+                    )
+                )
+            }
+        }
+
+        return bookWithManualFields
+    }
+
+    /** Assigns a series from the booklist and marks the series fields manual. */
+    suspend fun assignSeriesManually(
+        bookId: Int,
+        seriesName: String,
+        seriesVolume: Int?
+    ) {
+        val existingBook = bookDao.getBookById(bookId)
+        val assignedBook = BookDocumentSync.applyManualSeriesAssignment(
+            existingBook,
+            seriesName = seriesName,
+            seriesVolume = seriesVolume
+        )
+        bookDao.updateBook(assignedBook)
+
+        val document = assignedBook.documentMd5
+            ?.let { documentDao.getDocument(it) }
+        if (document != null) {
+            documentDao.updateDocument(
+                BookDocumentSync.applyManualSeriesAssignment(
+                    document,
+                    seriesName = seriesName,
+                    seriesVolume = seriesVolume
+                )
+            )
+        }
+    }
+
+    /**
+     * Persists an automatically produced document update while preserving manual document fields,
+     * then propagates the result to the linked book.
+     */
+    suspend fun saveDocumentAfterAutomaticUpdate(incoming: LLDocument): LLDocument {
+        val existing = documentDao.getDocument(incoming.id)
+        val document = if (existing == null) {
+            incoming
+        } else {
+            BookDocumentSync.mergeAutomaticDocumentUpdate(existing, incoming)
+        }
+
+        if (existing == null) {
+            documentDao.insertDocument(document)
+        } else {
+            documentDao.updateDocument(document)
+        }
+
+        syncDocumentToLinkedBook(document)
+        return document
+    }
+
+    /** Copies non-manual shared metadata from the document to its linked book. */
+    suspend fun syncDocumentToLinkedBook(document: LLDocument) {
+        val book = bookDao.getBookByMd5(document.id) ?: return
+        val syncedBook = BookDocumentSync.syncDocumentToBook(document, book)
+        if (syncedBook != book) {
+            bookDao.updateBook(syncedBook)
+        }
+    }
+
+    /**
+     * Protects pre-existing differing book metadata after the schema migration.
+     * Blank/null book values are left unprotected so document metadata can fill them.
+     */
+    suspend fun reconcileExistingLink(book: Book): Book {
+        val document = book.documentMd5?.let { documentDao.getDocument(it) } ?: return book
+        val reconciled = BookDocumentSync.reconcileLink(book, document)
+        if (reconciled.document != document) {
+            documentDao.updateDocument(reconciled.document)
+        }
+        if (reconciled.book != book) {
+            bookDao.updateBook(reconciled.book)
+        }
+        return reconciled.book
+    }
+
+    /** Reconciles all currently linked books. Intended for one-time post-upgrade backfill. */
+    suspend fun reconcileExistingLinks() {
+        bookDao.getBooksNonFlow().forEach { book ->
+            reconcileExistingLink(book)
+        }
+    }
+}

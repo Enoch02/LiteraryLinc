@@ -28,7 +28,8 @@ class BookSeriesMigrationSpec : AutoMigrationSpec {
         db.execSQL(
             """
             UPDATE books
-            SET seriesSource = 'manual'
+            SET seriesSource = 'manual',
+                manualFields = manualFields | 12
             WHERE seriesName IS NOT NULL AND TRIM(seriesName) <> ''
             """.trimIndent()
         )
