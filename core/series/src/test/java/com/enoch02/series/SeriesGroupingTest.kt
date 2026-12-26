@@ -35,7 +35,9 @@ class SeriesGroupingTest {
     fun keepsSimilarButDistinctExplicitSeriesSeparate() {
         val items = listOf(
             item("1", "Slam Dunk 1", seriesName = "Slam Dunk", seriesVolume = 1),
-            item("2", "Slam Dunk Deluxe 1", seriesName = "Slam Dunk Deluxe", seriesVolume = 1)
+            item("2", "Slam Dunk 2", seriesName = "Slam Dunk", seriesVolume = 2),
+            item("3", "Slam Dunk Deluxe 1", seriesName = "Slam Dunk Deluxe", seriesVolume = 1),
+            item("4", "Slam Dunk Deluxe 2", seriesName = "Slam Dunk Deluxe", seriesVolume = 2)
         )
 
         val result = groupSeriesItems(items, TestItem::metadata, TestItem::progress)
@@ -70,14 +72,13 @@ class SeriesGroupingTest {
     }
 
     @Test
-    fun keepsSingleExplicitSeriesEntryGrouped() {
+    fun keepsSinglePersistedSeriesEntryUngrouped() {
         val items = listOf(item("1", "Saga", seriesName = "Saga", seriesVolume = 1))
 
         val result = groupSeriesItems(items, TestItem::metadata, TestItem::progress)
 
-        assertEquals(1, result.groups.size)
-        assertEquals("Saga", result.groups.single().name)
-        assertTrue(result.ungrouped.isEmpty())
+        assertTrue(result.groups.isEmpty())
+        assertEquals(listOf("1"), result.ungrouped.map { it.id })
     }
 
     @Test
@@ -313,7 +314,7 @@ class SeriesGroupingTest {
     }
 
     @Test
-    fun includeFallbackSuggestionsGroupsUngroupedItems() {
+    fun doesNotGroupWithoutPersistedSeriesValues() {
         val items = listOf(
             item("1", "Saga Vol. 1", itemType = "CBZ"),
             item("2", "Saga Vol. 2", itemType = "CBZ"),
@@ -324,13 +325,32 @@ class SeriesGroupingTest {
         val result = groupSeriesItems(
             items = items,
             metadata = TestItem::metadata,
-            progress = TestItem::progress,
-            includeFallbackSuggestions = true
+            progress = TestItem::progress
         )
 
-        assertEquals(2, result.groups.size)
-        assertEquals(setOf("Saga", "Other"), result.groups.map { it.name }.toSet())
-        assertEquals(listOf("4"), result.ungrouped.map { it.id })
+        assertTrue(result.groups.isEmpty())
+        assertEquals(setOf("1", "2", "3", "4"), result.ungrouped.map { it.id }.toSet())
+    }
+
+    @Test
+    fun displayNameIsDeterministicForVariantPersistedNames() {
+        val variantA = item("1", "Slam Dunk 1", seriesName = "Slam-Dunk", seriesVolume = 1)
+        val variantB = item("2", "Slam Dunk 2", seriesName = "slam dunk", seriesVolume = 2)
+        val variantC = item("3", "Slam Dunk 3", seriesName = "Slam-Dunk", seriesVolume = 3)
+
+        val forward = groupSeriesItems(
+            listOf(variantA, variantB, variantC),
+            TestItem::metadata,
+            TestItem::progress
+        )
+        val reverse = groupSeriesItems(
+            listOf(variantC, variantB, variantA),
+            TestItem::metadata,
+            TestItem::progress
+        )
+
+        assertEquals("Slam-Dunk", forward.groups.single().name)
+        assertEquals(forward.groups.single().name, reverse.groups.single().name)
     }
 
     @Test

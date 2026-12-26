@@ -13,40 +13,34 @@ import kotlinx.coroutines.flow.map
 /**
  * Central entry point for series grouping across the booklist and reader.
  *
- * Feature view models provide their filtered/sorted item flows and choose a [SeriesGroupingPolicy].
- * All grouping rules, suggestion generation, and book series writes stay in this module.
+ * Feature view models provide their filtered/sorted item flows. All grouping rules, suggestion
+ * generation, and book series writes stay in this module.
  */
 @Singleton
 class SeriesRepository @Inject constructor(
     private val bookDao: BookDao,
     private val documentDao: DocumentDao
 ) {
-    /** Groups [books] by series using [policy]. */
-    fun groupBooks(
-        books: List<Book>,
-        policy: SeriesGroupingPolicy
-    ): SeriesGrouping<Book> = SeriesGrouper.groupBooks(books, policy)
+    /** Groups [books] by persisted series values. */
+    fun groupBooks(books: List<Book>): SeriesGrouping<Book> =
+        SeriesGrouper.groupBooks(books)
 
-    /** Groups [documents] by series using [policy]. */
-    fun groupDocuments(
-        documents: List<LLDocument>,
-        policy: SeriesGroupingPolicy
-    ): SeriesGrouping<LLDocument> = SeriesGrouper.groupDocuments(documents, policy)
+    /** Groups [documents] by persisted series values. */
+    fun groupDocuments(documents: List<LLDocument>): SeriesGrouping<LLDocument> =
+        SeriesGrouper.groupDocuments(documents)
 
-    /** Maps [books] to grouped series using [policy]. */
+    /** Maps [books] to grouped series. */
     fun observeGroupedBooks(
-        books: Flow<List<Book>>,
-        policy: SeriesGroupingPolicy
+        books: Flow<List<Book>>
     ): Flow<SeriesGrouping<Book>> = books.map { items ->
-        groupBooks(items, policy)
+        groupBooks(items)
     }
 
-    /** Maps [documents] to grouped series using [policy]. */
+    /** Maps [documents] to grouped series. */
     fun observeGroupedDocuments(
-        documents: Flow<List<LLDocument>>,
-        policy: SeriesGroupingPolicy
+        documents: Flow<List<LLDocument>>
     ): Flow<SeriesGrouping<LLDocument>> = documents.map { items ->
-        groupDocuments(items, policy)
+        groupDocuments(items)
     }
 
     /**

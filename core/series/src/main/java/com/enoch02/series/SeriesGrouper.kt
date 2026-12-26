@@ -10,25 +10,13 @@ import com.enoch02.database.model.LLDocument
  * by [SeriesRepository].
  */
 object SeriesGrouper {
-    /** Groups [books] by series according to [policy]. */
-    fun groupBooks(
-        books: List<Book>,
-        policy: SeriesGroupingPolicy = SeriesGroupingPolicy.EXACT_ONLY
-    ): SeriesGrouping<Book> = groupSeriesItems(
-        items = books,
-        adapter = BookSeriesAdapter,
-        includeFallbackSuggestions = policy.includeFallbackSuggestions
-    )
+    /** Groups [books] by persisted series values. */
+    fun groupBooks(books: List<Book>): SeriesGrouping<Book> =
+        groupSeriesItems(books, BookSeriesAdapter)
 
-    /** Groups [documents] by series according to [policy]. */
-    fun groupDocuments(
-        documents: List<LLDocument>,
-        policy: SeriesGroupingPolicy = SeriesGroupingPolicy.AUTO_FALLBACK
-    ): SeriesGrouping<LLDocument> = groupSeriesItems(
-        items = documents,
-        adapter = DocumentSeriesAdapter,
-        includeFallbackSuggestions = policy.includeFallbackSuggestions
-    )
+    /** Groups [documents] by persisted series values. */
+    fun groupDocuments(documents: List<LLDocument>): SeriesGrouping<LLDocument> =
+        groupSeriesItems(documents, DocumentSeriesAdapter)
 
     /**
      * Builds grouping suggestions for [books] that have no explicit series.

@@ -18,7 +18,6 @@ import com.enoch02.database.util.currentDateEpochMillis
 import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.series.SeriesGrouping
-import com.enoch02.series.SeriesGroupingPolicy
 import com.enoch02.series.SeriesRepository
 import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -136,8 +135,7 @@ class ReaderListViewModel @Inject constructor(
 
                 is DocumentsState.Loaded -> GroupedDocumentsState.Loaded(
                     seriesRepository.groupDocuments(
-                        documents = state.documents,
-                        policy = SeriesGroupingPolicy.AUTO_FALLBACK
+                        documents = state.documents
                     )
                 )
             }

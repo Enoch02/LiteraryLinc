@@ -33,21 +33,14 @@ object DocumentSeriesAdapter : SeriesItemAdapter<LLDocument> {
     override fun progress(item: LLDocument): SeriesProgressItem = item.toSeriesProgressItem()
 }
 
-/**
- * Groups [items] by series using [adapter].
- *
- * When [includeFallbackSuggestions] is true, ungrouped items are also grouped using title and
- * folder heuristics.
- */
+/** Groups [items] by their persisted series values using [adapter]. */
 fun <T> groupSeriesItems(
     items: List<T>,
-    adapter: SeriesItemAdapter<T>,
-    includeFallbackSuggestions: Boolean = false
+    adapter: SeriesItemAdapter<T>
 ): SeriesGrouping<T> = groupSeriesItems(
     items = items,
     metadata = adapter::metadata,
-    progress = adapter::progress,
-    includeFallbackSuggestions = includeFallbackSuggestions
+    progress = adapter::progress
 )
 
 /** Finds series suggestions for ungrouped [items] using [adapter]. */

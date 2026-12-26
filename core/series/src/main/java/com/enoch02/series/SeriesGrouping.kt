@@ -5,8 +5,6 @@ import com.enoch02.database.model.DOCUMENT_TYPE_IMAGE_FOLDER
 import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.primaryProgress
 import java.text.Normalizer
-import java.util.Collections
-import java.util.IdentityHashMap
 import java.util.Locale
 
 data class SeriesItemMetadata(
@@ -157,8 +155,7 @@ fun calculateSeriesProgress(items: List<SeriesProgressItem>): SeriesProgress {
 fun <T> groupSeriesItems(
     items: List<T>,
     metadata: (T) -> SeriesItemMetadata,
-    progress: (T) -> SeriesProgressItem,
-    includeFallbackSuggestions: Boolean = false
+    progress: (T) -> SeriesProgressItem
 ): SeriesGrouping<T> {
     val groupedItems = linkedMapOf<String, MutableList<Pair<T, SeriesItemMetadata>>>()
     val ungrouped = mutableListOf<T>()
@@ -174,14 +171,14 @@ fun <T> groupSeriesItems(
         }
     }
 
-    val groups = groupedItems.map { (normalizedName, entries) ->
+    val groups = groupedItems.mapNotNull { (normalizedName, entries) ->
+        if (entries.size < 2) {
+            entries.forEach { (item, _) -> ungrouped += item }
+            return@mapNotNull null
+        }
+
         val sortedEntries = entries.sortedWith(seriesItemComparator())
-        val displayName = sortedEntries
-            .firstNotNullOfOrNull { (_, itemMetadata) ->
-                itemMetadata.seriesName.takeIf { it.isNotBlank() }
-            }
-            ?.let(::displaySeriesName)
-            ?: normalizedName
+        val displayName = selectDisplayName(sortedEntries, normalizedName)
 
         SeriesGroup(
             normalizedName = normalizedName,
@@ -189,36 +186,36 @@ fun <T> groupSeriesItems(
             items = sortedEntries.map { it.first },
             progress = calculateSeriesProgress(sortedEntries.map { progress(it.first) })
         )
-    }.toMutableList()
-
-    if (includeFallbackSuggestions && ungrouped.isNotEmpty()) {
-        val suggestions = suggestSeriesGroups(ungrouped, metadata)
-        val suggestedItems = Collections.newSetFromMap(IdentityHashMap<T, Boolean>())
-
-        suggestions.forEach { suggestion ->
-            val entries = suggestion.items.sortedWith(
-                compareBy<SuggestedSeriesItem<T>> { it.seriesVolume ?: Int.MAX_VALUE }
-                    .thenBy { metadata(it.item).title.lowercase(Locale.ROOT) }
-            )
-            val suggestionItems = entries.map { it.item }
-            suggestionItems.forEach { suggestedItems.add(it) }
-
-            groups += SeriesGroup(
-                normalizedName = suggestion.normalizedName,
-                name = suggestion.name,
-                items = suggestionItems,
-                progress = calculateSeriesProgress(suggestionItems.map(progress))
-            )
-        }
-
-        if (suggestedItems.isNotEmpty()) {
-            ungrouped.removeAll { it in suggestedItems }
-        }
-    }
-
-    groups.sortBy { it.name.lowercase(Locale.ROOT) }
+    }.sortedWith(
+        compareBy<SeriesGroup<T>> { it.name.lowercase(Locale.ROOT) }
+            .thenBy { it.normalizedName }
+    )
 
     return SeriesGrouping(groups = groups, ungrouped = ungrouped)
+}
+
+private fun <T> selectDisplayName(
+    entries: List<Pair<T, SeriesItemMetadata>>,
+    normalizedName: String
+): String {
+    val candidateNames = entries
+        .mapNotNull { (_, metadata) ->
+            metadata.seriesName.trim().replace(whitespacePattern, " ")
+                .takeIf { it.isNotEmpty() }
+        }
+    if (candidateNames.isEmpty()) return normalizedName
+
+    return candidateNames
+        .groupingBy { it }
+        .eachCount()
+        .entries
+        .sortedWith(
+            compareByDescending<Map.Entry<String, Int>> { it.value }
+                .thenBy { it.key.lowercase(Locale.ROOT) }
+                .thenBy { it.key }
+        )
+        .first()
+        .key
 }
 
 fun <T> suggestSeriesGroups(

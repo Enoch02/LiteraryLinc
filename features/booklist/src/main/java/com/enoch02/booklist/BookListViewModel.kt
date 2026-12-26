@@ -14,7 +14,6 @@ import com.enoch02.resources.extensions.uniqueAdd
 import com.enoch02.resources.extensions.uniqueAddAll
 import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.series.SeriesGrouping
-import com.enoch02.series.SeriesGroupingPolicy
 import com.enoch02.series.SeriesRepository
 import com.enoch02.series.SeriesSuggestion
 import com.enoch02.settings.SettingsRepository
@@ -81,8 +80,7 @@ class BookListViewModel @Inject constructor(
         sorting: Sorting,
         status: StatusFilter
     ): Flow<SeriesGrouping<Book>> = seriesRepository.observeGroupedBooks(
-        books = getBooks(filter, sorting, status),
-        policy = SeriesGroupingPolicy.AUTO_FALLBACK
+        books = getBooks(filter, sorting, status)
     )
 
     fun getGroupingSuggestions(
