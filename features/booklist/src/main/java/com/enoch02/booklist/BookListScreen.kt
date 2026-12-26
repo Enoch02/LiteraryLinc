@@ -17,8 +17,12 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
@@ -36,11 +40,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.enoch02.booklist.components.AssignSeriesDialog
 import com.enoch02.booklist.components.BookGridView
 import com.enoch02.booklist.components.BookListSortOptionsAlert
 import com.enoch02.booklist.components.BookListTopAppBar
@@ -52,6 +58,7 @@ import com.enoch02.database.model.Book
 import com.enoch02.series.SeriesGrouping
 import com.enoch02.database.model.Sorting
 import com.enoch02.database.model.StatusFilter
+import com.enoch02.resources.LLString
 import com.enoch02.resources.composables.ListSelectionTopRow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -75,6 +82,7 @@ fun BookListScreen(
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabLabels.size })
     var showBookListSortOptions by rememberSaveable { mutableStateOf(false) }
     var isSearching by rememberSaveable { mutableStateOf(false) }
+    var showAssignSeriesDialog by rememberSaveable { mutableStateOf(false) }
 
     val onBookClick: (Int) -> Unit = { id ->
         val selectedBooks = viewModel.selectedBooks
@@ -137,6 +145,7 @@ fun BookListScreen(
                     onSelectAll = viewModel::selectAllBooks,
                     onInvertSelection = viewModel::invertSelection,
                     onDeleteSelected = viewModel::deleteSelectedBooks,
+                    onAssignSeries = { showAssignSeriesDialog = true },
                     onSearch = viewModel::searchFor,
                     getBooks = viewModel::getBooks,
                     getBookGroups = viewModel::getBookGroups,
@@ -156,6 +165,20 @@ fun BookListScreen(
             viewModel.updateSorting(picked)
         }
     )
+
+    if (showAssignSeriesDialog) {
+        AssignSeriesDialog(
+            onDismiss = { showAssignSeriesDialog = false },
+            onConfirm = { seriesName, sequential, startingVolume ->
+                viewModel.assignSeriesToSelectedBooks(
+                    seriesName = seriesName,
+                    sequential = sequential,
+                    startingVolume = startingVolume
+                )
+                showAssignSeriesDialog = false
+            }
+        )
+    }
 }
 
 @Composable
@@ -179,6 +202,7 @@ private fun ScreenContent(
     onSelectAll: (currentType: Int) -> Unit,
     onInvertSelection: (currentType: Int) -> Unit,
     onDeleteSelected: () -> Unit,
+    onAssignSeries: () -> Unit,
     onSearch: (text: String, currentType: Int, statusFilter: StatusFilter) -> Flow<List<Book>>,
     getBooks: (filter: Int, sorting: Sorting, status: StatusFilter) -> Flow<List<Book>>,
     getBookGroups: (filter: Int, sorting: Sorting, status: StatusFilter) -> Flow<SeriesGrouping<Book>>,
@@ -201,7 +225,15 @@ private fun ScreenContent(
                 onClearSelection = onClearSelection,
                 onSelectAll = { onSelectAll(pagerState.currentPage) },
                 onInvertSelection = { onInvertSelection(pagerState.currentPage) },
-                onDelete = onDeleteSelected
+                onDelete = onDeleteSelected,
+                additionalIcons = {
+                    IconButton(onClick = onAssignSeries) {
+                        Icon(
+                            imageVector = Icons.Rounded.CollectionsBookmark,
+                            contentDescription = stringResource(LLString.assignSeries)
+                        )
+                    }
+                }
             )
 
             PrimaryScrollableTabRow(
@@ -357,6 +389,7 @@ private fun BookListContentPreview() {
             onSelectAll = {},
             onInvertSelection = {},
             onDeleteSelected = {},
+            onAssignSeries = {},
             onSearch = { _, _, _ -> flowOf(emptyList()) },
             getBooks = { _, _, _ ->
                 flowOf(

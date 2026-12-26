@@ -46,6 +46,12 @@
     <string name="generate_series_failed">Could not generate series</string>
     <string name="generate_series_apply_failed">Could not apply series changes</string>
     <string name="confirm">Confirm</string>
+    <string name="assign_series">Assign series</string>
+    <string name="assign_series_title">Assign Series</string>
+    <string name="number_volumes_sequentially">Number volumes sequentially</string>
+    <string name="starting_volume">Starting volume</string>
+    <string name="assign_series_clear_hint">Leave the series name blank to remove these books from their series.</string>
+    <string name="assign_series_invalid_volume">Starting volume must be a non-negative number</string>
     <string name="group_by_series">Group by series</string>
     <string name="toggle_group_by_series_desc">Toggle series grouping</string>
     <string name="series_progress">Progress: %1$d / %2$d</string>

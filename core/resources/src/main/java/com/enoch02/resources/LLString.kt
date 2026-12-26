@@ -68,6 +68,12 @@ object LLString {
     val generateSeriesFailed = R.string.generate_series_failed
     val generateSeriesApplyFailed = R.string.generate_series_apply_failed
     val confirm = R.string.confirm
+    val assignSeries = R.string.assign_series
+    val assignSeriesTitle = R.string.assign_series_title
+    val numberVolumesSequentially = R.string.number_volumes_sequentially
+    val startingVolume = R.string.starting_volume
+    val assignSeriesClearHint = R.string.assign_series_clear_hint
+    val assignSeriesInvalidVolume = R.string.assign_series_invalid_volume
     val groupBySeries = R.string.group_by_series
     val toggleGroupBySeriesDesc = R.string.toggle_group_by_series_desc
     val seriesProgress = R.string.series_progress
