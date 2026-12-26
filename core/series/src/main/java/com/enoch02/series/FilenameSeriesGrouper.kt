@@ -183,6 +183,15 @@ object FilenameSeriesGrouper {
     }
 
     internal fun parseVolumeFromTokens(tokens: List<NameToken>): Int? {
+        val firstToken = tokens.firstOrNull()?.normalized
+
+        if (firstToken != null && firstToken.isDigitsUpToThree()) {
+            val nextToken = tokens.getOrNull(1)?.normalized
+            if (nextToken == null || nextToken in volumeMarkerTokens) {
+                return firstToken.toIntOrNull()
+            }
+        }
+
         tokens.forEachIndexed { index, token ->
             if (token.normalized in volumeMarkerTokens && index + 1 < tokens.size) {
                 val valueToken = tokens[index + 1].normalized

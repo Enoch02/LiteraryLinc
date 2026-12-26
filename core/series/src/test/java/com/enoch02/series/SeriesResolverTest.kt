@@ -4,6 +4,7 @@ import com.enoch02.database.model.DOCUMENT_TYPE_IMAGE_FOLDER
 import com.enoch02.database.model.SeriesSource
 import com.enoch02.database.model.SharedMetadataField
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SeriesResolverTest {
@@ -250,6 +251,15 @@ class SeriesResolverTest {
             1,
             parseVolumeFromName("Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)")
         )
+    }
+
+    @Test
+    fun parsesParentheticalVolumeFormatsAndStripsReleaseTags() {
+        assertEquals(2, parseVolumeFromName("Saga (2)"))
+        assertEquals(4, parseVolumeFromName("Saga (Book 4 of the Trilogy Series)"))
+        assertEquals(8, parseVolumeFromName("Saga (8) (Book 1 of the Chronicles Series)"))
+        assertEquals(2, parseVolumeFromName("Saga (2) (Digital)"))
+        assertNull(parseVolumeFromName("Saga (2024) (Digital)"))
     }
 
     private fun input(

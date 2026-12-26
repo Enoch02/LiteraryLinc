@@ -28,7 +28,12 @@ data class ResolvedSeries(
 )
 
 private val imageFolderType = normalizeSeriesName(DOCUMENT_TYPE_IMAGE_FOLDER)
-private val trailingReleaseTagsPattern = Regex("""(?:\s*[(\[][^)\]]*[\)\]])+\s*$""")
+private val trailingBracketGroupsPattern = Regex("""(?:\s*[(\[][^)\]]*[\)\]])+\s*$""")
+private val bracketGroupPattern = Regex("""[(\[]([^)\]]*)[)\]]""")
+private val parentheticalVolumePattern = Regex(
+    """^(?:(\d{1,3})|(?:(?:vol(?:ume)?|book|part|chapter|issue|v)\.?\s*|#\s*)(\d{1,3})(?:\s+.*)?)$""",
+    RegexOption.IGNORE_CASE
+)
 private val volumeFolderPattern = Regex(
     """^(?:(?:vol(?:ume)?|book|part|chapter|issue)\.?\s*|v\s*|#\s*)?(\d{1,3})$""",
     RegexOption.IGNORE_CASE
@@ -235,11 +240,38 @@ internal fun relativeFolderSegments(sourceFolder: String): List<String> =
 internal fun parsePureVolumeFolder(folderName: String): Int? =
     volumeFolderPattern.matchEntire(folderName.trim())?.groupValues?.get(1)?.toIntOrNull()
 
-internal fun stripTrailingReleaseTags(name: String): String =
-    name.trim().replace(trailingReleaseTagsPattern, "").trim()
+internal fun stripTrailingReleaseTags(name: String): String {
+    val trimmed = name.trim()
+    val groupsMatch = trailingBracketGroupsPattern.find(trimmed) ?: return trimmed
+    val prefix = trimmed.substring(0, groupsMatch.range.first).trimEnd()
+    val keptGroups = bracketGroupPattern.findAll(groupsMatch.value)
+        .filter { parseParentheticalVolumeContent(it.groupValues[1]) != null }
+        .map { it.value }
+        .toList()
+    return if (keptGroups.isEmpty()) {
+        prefix
+    } else {
+        "$prefix ${keptGroups.joinToString(" ")}".trim()
+    }
+}
+
+private fun parseTrailingParentheticalVolume(name: String): Int? {
+    val groupsMatch = trailingBracketGroupsPattern.find(name.trim()) ?: return null
+    return bracketGroupPattern.findAll(groupsMatch.value)
+        .mapNotNull { parseParentheticalVolumeContent(it.groupValues[1]) }
+        .firstOrNull()
+}
+
+private fun parseParentheticalVolumeContent(content: String): Int? {
+    val match = parentheticalVolumePattern.matchEntire(content.trim()) ?: return null
+    return match.groupValues[1].ifBlank { match.groupValues[2] }.toIntOrNull()
+}
 
 internal fun parseVolumeFromName(name: String): Int? {
     val withoutReleaseTags = stripTrailingReleaseTags(name)
+    parseTrailingParentheticalVolume(withoutReleaseTags)?.let { volume ->
+        return volume
+    }
     trailingMarkerVolumePattern.find(withoutReleaseTags)?.let { match ->
         return match.groupValues[1].toIntOrNull()
     }
