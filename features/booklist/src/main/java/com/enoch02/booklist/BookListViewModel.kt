@@ -9,6 +9,7 @@ import com.enoch02.database.dao.BookDao
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.Sorting
 import com.enoch02.database.model.StatusFilter
+import com.enoch02.database.sync.BookDocumentDataManager
 import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.resources.extensions.uniqueAdd
 import com.enoch02.resources.extensions.uniqueAddAll
@@ -31,6 +32,7 @@ import javax.inject.Inject
 @HiltViewModel
 class BookListViewModel @Inject constructor(
     private val bookDao: BookDao,
+    private val bookDocumentDataManager: BookDocumentDataManager,
     private val seriesRepository: SeriesRepository,
     bookCoverRepository: BookCoverRepository,
     private val settingsRepository: SettingsRepository,
@@ -191,6 +193,31 @@ class BookListViewModel @Inject constructor(
 
             libraryDeletionRepository.deleteBooks(selectedIds)
             _selectedBooks.removeAll(selectedIds.toSet())
+        }
+    }
+
+    fun assignSeriesToSelectedBooks(
+        seriesName: String,
+        sequential: Boolean = false,
+        startingVolume: Int = 1
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val selectedIds = _selectedBooks.toList()
+            if (selectedIds.isEmpty()) return@launch
+
+            val selectedIdSet = selectedIds.toSet()
+            runCatching {
+                val books = bookDao.getBooks().first()
+                val assignments = SeriesAssignmentPlanner.plan(
+                    books = books.filter { it.id in selectedIdSet },
+                    seriesName = seriesName,
+                    sequential = sequential,
+                    startingVolume = startingVolume
+                )
+                bookDocumentDataManager.assignSeriesManually(assignments)
+            }.onSuccess {
+                _selectedBooks.removeAll(selectedIdSet)
+            }
         }
     }
 
