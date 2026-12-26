@@ -7,6 +7,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.resources.FILE_SCAN_NOTIFICATION_ID
+import com.enoch02.resources.documents.SeriesResolutionService
 import com.enoch02.resources.documents.scanDocuments
 import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.settings.SettingsRepository
@@ -21,7 +22,8 @@ class FileScanWorker @AssistedInject constructor(
     @Assisted ctx: Context,
     @Assisted parameters: WorkerParameters,
     private val documentDao: DocumentDao,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val seriesResolutionService: SeriesResolutionService
 ) : CoroutineWorker(ctx, parameters) {
     override suspend fun doWork(): Result {
         return withContext(Dispatchers.IO) {
@@ -37,6 +39,7 @@ class FileScanWorker @AssistedInject constructor(
                     setProgress(workDataOf(PROGRESS_KEY to progress))
                 }
             )
+            seriesResolutionService.resolveAndPersist()
             Result.success(summary.toWorkData())
         }
     }

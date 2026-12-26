@@ -35,6 +35,11 @@ interface DocumentDao {
     @Update
     suspend fun updateDocument(document: LLDocument)
 
+    @Query(
+        value = "UPDATE documents SET scanRootUri = :scanRootUri WHERE contentUri = :uriString"
+    )
+    suspend fun updateScanRootUri(uriString: String, scanRootUri: String)
+
     @Query(value = "DELETE FROM documents WHERE contentUri = :uriString")
     suspend fun deleteDocument(uriString: String)
 
