@@ -6,7 +6,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.enoch02.database.export_and_import.zipjson.ZipJsonBackupManager
-import com.enoch02.resources.workers.AUTOMATIC_BACKUP_DIRECTORY_URI_KEY
+import com.enoch02.resources.backup.AUTOMATIC_BACKUP_DIRECTORY_URI_KEY
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.text.SimpleDateFormat

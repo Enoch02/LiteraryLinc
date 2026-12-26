@@ -14,11 +14,9 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.resources.LLString
-import com.enoch02.resources.workers.APP_PREFS_KEY
-import com.enoch02.resources.workers.CBR_CONVERSION_CONVERTED_COUNT_KEY
-import com.enoch02.resources.workers.CBR_CONVERSION_FAILED_COUNT_KEY
-import com.enoch02.resources.workers.CBR_CONVERSION_FAILURES_KEY
-import com.enoch02.resources.workers.DOCUMENT_DIR_KEY
+import com.enoch02.resources.workers.file_scan.CBR_CONVERSION_CONVERTED_COUNT_KEY
+import com.enoch02.resources.workers.file_scan.CBR_CONVERSION_FAILED_COUNT_KEY
+import com.enoch02.resources.workers.file_scan.CBR_CONVERSION_FAILURES_KEY
 import com.enoch02.resources.documents.DocumentScanRepository
 import com.enoch02.resources.archive.convert.CbrConversionFailure
 import com.enoch02.resources.archive.convert.decodeConversionFailures
@@ -40,6 +38,9 @@ import androidx.core.net.toUri
 import androidx.core.content.edit
 
 const val TAG = "FileScan"
+
+private const val APP_PREFS_KEY = "app_prefs"
+private const val DOCUMENT_DIR_KEY = "directory_uri"
 
 data class ScanDirectory(
     val name: String,

@@ -1,6 +1,5 @@
 package com.enoch02.resources.archive.convert
 
-import com.enoch02.resources.workers.MAX_REPORTED_CBR_CONVERSION_FAILURES
 import com.enoch02.resources.archive.MAX_FALLBACK_COPY_BYTES
 import com.enoch02.resources.archive.MIN_FREE_CACHE_BYTES
 import org.junit.Assert.assertEquals

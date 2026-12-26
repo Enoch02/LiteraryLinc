@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.StatFs
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
-import com.enoch02.resources.workers.MAX_REPORTED_CBR_CONVERSION_FAILURES
 import com.enoch02.resources.archive.MAX_FALLBACK_COPY_BYTES
 import com.enoch02.resources.archive.MIN_FREE_CACHE_BYTES
 import java.io.File
@@ -16,6 +15,7 @@ import java.nio.file.FileSystemException
 import java.util.Locale
 import java.util.concurrent.CancellationException
 
+internal const val MAX_REPORTED_CBR_CONVERSION_FAILURES = 20
 private const val COPY_BUFFER_BYTES = 64 * 1024
 private const val TEMP_SOURCE_PREFIX = "cbr-convert-"
 private const val TEMP_SOURCE_SUFFIX = ".cbr"
