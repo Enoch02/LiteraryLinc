@@ -65,60 +65,6 @@ class SeriesGrouperTest {
     }
 
     @Test
-    fun bookSuggestionsUseLinkedDocumentSourceFolder() {
-        val books = listOf(
-            Book(id = 1, title = "001", type = "Comic", documentMd5 = "doc-1"),
-            Book(id = 2, title = "002", type = "Comic", documentMd5 = "doc-2")
-        )
-        val documents = listOf(
-            document("doc-1", "001", sourceFolder = "Comics/Saga", type = "CBZ"),
-            document("doc-2", "002", sourceFolder = "Comics/Saga", type = "CBZ")
-        )
-
-        val suggestion = SeriesGrouper.suggestBooks(books, documents).single()
-
-        assertEquals("Saga", suggestion.name)
-        assertEquals(listOf(1, 2), suggestion.items.map { it.item.id })
-    }
-
-    @Test
-    fun bookSuggestionsUseLinkedImageFolderMetadata() {
-        val books = listOf(
-            Book(
-                id = 1,
-                title = "Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)",
-                type = "Any",
-                documentMd5 = "doc-1"
-            ),
-            Book(
-                id = 2,
-                title = "Absolute Wonder Woman 002 (2025) (Digital) (Pyrate-DCP)",
-                type = "Any",
-                documentMd5 = "doc-2"
-            )
-        )
-        val documents = listOf(
-            document(
-                id = "doc-1",
-                name = "Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)",
-                sourceFolder = "LiteraryLinc/Absolute Wonder Woman/Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)",
-                type = "IMAGE_FOLDER"
-            ),
-            document(
-                id = "doc-2",
-                name = "Absolute Wonder Woman 002 (2025) (Digital) (Pyrate-DCP)",
-                sourceFolder = "LiteraryLinc/Absolute Wonder Woman/Absolute Wonder Woman 002 (2025) (Digital) (Pyrate-DCP)",
-                type = "IMAGE_FOLDER"
-            )
-        )
-
-        val suggestion = SeriesGrouper.suggestBooks(books, documents).single()
-
-        assertEquals("Absolute Wonder Woman", suggestion.name)
-        assertEquals(listOf(1, 2), suggestion.items.map { it.item.id })
-    }
-
-    @Test
     fun bookSeriesDetailMatchesNormalizedSeriesName() {
         val books = listOf(
             Book(id = 1, title = "Saga 2", seriesName = "  SAGA  ", seriesVolume = 2),

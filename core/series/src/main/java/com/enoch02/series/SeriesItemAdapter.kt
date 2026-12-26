@@ -42,9 +42,3 @@ fun <T> groupSeriesItems(
     metadata = adapter::metadata,
     progress = adapter::progress
 )
-
-/** Finds series suggestions for ungrouped [items] using [adapter]. */
-fun <T> suggestSeriesGroups(
-    items: List<T>,
-    adapter: SeriesItemAdapter<T>
-): List<SeriesSuggestion<T>> = suggestSeriesGroups(items, adapter::metadata)

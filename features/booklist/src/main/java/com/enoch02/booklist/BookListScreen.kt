@@ -48,7 +48,6 @@ import com.enoch02.booklist.components.BookListView
 import com.enoch02.booklist.components.BookViewMode
 import com.enoch02.booklist.components.BooklistBottomSheet
 import com.enoch02.booklist.components.GroupedBookListView
-import com.enoch02.booklist.components.SeriesSuggestionDialog
 import com.enoch02.database.model.Book
 import com.enoch02.series.SeriesGrouping
 import com.enoch02.database.model.Sorting
@@ -76,7 +75,6 @@ fun BookListScreen(
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabLabels.size })
     var showBookListSortOptions by rememberSaveable { mutableStateOf(false) }
     var isSearching by rememberSaveable { mutableStateOf(false) }
-    var showSeriesSuggestions by rememberSaveable { mutableStateOf(false) }
 
     val onBookClick: (Int) -> Unit = { id ->
         val selectedBooks = viewModel.selectedBooks
@@ -100,7 +98,6 @@ fun BookListScreen(
                     groupBySeries = groupBySeries,
                     onChangeBookListMode = viewModel::updateViewMode,
                     onToggleGroupBySeries = { viewModel.updateGroupBySeries(!groupBySeries) },
-                    onShowSeriesSuggestions = { showSeriesSuggestions = true },
                     onShowSortOption = { showBookListSortOptions = true },
                     onSearch = { isSearching = true }
                 )
@@ -159,25 +156,6 @@ fun BookListScreen(
             viewModel.updateSorting(picked)
         }
     )
-
-    val currentStatusFilter = statusFilter
-    if (showSeriesSuggestions && currentStatusFilter != null) {
-        val suggestionsFlow = remember(pagerState.currentPage, currentStatusFilter) {
-            viewModel.getGroupingSuggestions(pagerState.currentPage, currentStatusFilter)
-        }
-        val suggestions by suggestionsFlow.collectAsState(initial = emptyList())
-        val candidatesFlow = remember(pagerState.currentPage, currentStatusFilter) {
-            viewModel.getUngroupedBooks(pagerState.currentPage, currentStatusFilter)
-        }
-        val candidates by candidatesFlow.collectAsState(initial = emptyList())
-
-        SeriesSuggestionDialog(
-            suggestions = suggestions,
-            candidates = candidates,
-            onApply = viewModel::applySeriesAssignments,
-            onDismiss = { showSeriesSuggestions = false }
-        )
-    }
 }
 
 @Composable

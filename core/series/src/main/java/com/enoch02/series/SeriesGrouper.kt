@@ -19,37 +19,6 @@ object SeriesGrouper {
         groupSeriesItems(documents, DocumentSeriesAdapter)
 
     /**
-     * Builds grouping suggestions for [books] that have no explicit series.
-     *
-     * Linked [documents] supply the source folder and item type for each book when available.
-     */
-    fun suggestBooks(
-        books: List<Book>,
-        documents: List<LLDocument>
-    ): List<SeriesSuggestion<Book>> {
-        val documentById = documents.associateBy { it.id }
-        val ungroupedBooks = ungroupedBooks(books)
-
-        return suggestSeriesGroups(ungroupedBooks) { book ->
-            val linkedDocument = book.documentMd5?.let(documentById::get)
-            val metadata = BookSeriesAdapter.metadata(
-                book,
-                sourceFolder = linkedDocument?.sourceFolder.orEmpty()
-            )
-
-            if (linkedDocument == null || linkedDocument.type.isBlank()) {
-                metadata
-            } else {
-                metadata.copy(itemType = linkedDocument.type)
-            }
-        }
-    }
-
-    /** Returns the [books] that do not have an explicit series name. */
-    fun ungroupedBooks(books: List<Book>): List<Book> =
-        books.filter { it.seriesName.isBlank() }
-
-    /**
      * Resolves the book series group identified by [seriesKey].
      *
      * [seriesKey] is the normalized series name used by [SeriesGroup.normalizedName].

@@ -40,14 +40,6 @@
     <string name="series_progress">Progress: %1$d / %2$d</string>
     <string name="series_completed_count">%1$d of %2$d books completed</string>
     <string name="ungrouped_books">Other books</string>
-    <string name="series_suggestions">Series suggestions</string>
-    <string name="series_suggestions_empty">No series groupings suggested</string>
-    <string name="preview_series_suggestions">Preview series suggestions</string>
-    <string name="add_book_to_series">Add book to series</string>
-    <string name="add_book_to_group">Add book</string>
-    <string name="remove_from_group">Remove from group</string>
-    <string name="series_volume_number">Vol. %1$d</string>
-    <string name="no_books_available">No books available to add</string>
     <string name="apply">Apply</string>
     <string name="series_completed_items">%1$d of %2$d items completed</string>
     <string name="expand_series_group">Expand series</string>
