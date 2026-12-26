@@ -279,7 +279,7 @@ class CSVManager(
                     bitmap = bitmap,
                     name = restoreObj.documentMd5 ?: Uuid.random().toString()
                 )
-            } ?: existingBook?.coverImageName,
+            },
             notes = restoreObj.notes,
             status = restoreObj.status,
             volumesRead = restoreObj.volumesRead ?: 0,
@@ -305,7 +305,7 @@ class CSVManager(
                 isbn = restoredBook.isbn.ifBlank { existingBook.isbn },
                 genre = restoredBook.genre.ifBlank { existingBook.genre },
                 type = restoredBook.type.ifBlank { existingBook.type },
-                coverImageName = restoredBook.coverImageName,
+                coverImageName = restoredBook.coverImageName ?: existingBook.coverImageName,
                 notes = restoredBook.notes.ifBlank { existingBook.notes },
                 status = restoredBook.status.ifBlank { existingBook.status },
                 volumesRead = restoreObj.volumesRead?.let { restoredBook.volumesRead } ?: existingBook.volumesRead,

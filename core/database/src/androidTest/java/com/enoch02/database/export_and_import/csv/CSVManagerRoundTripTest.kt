@@ -1,6 +1,7 @@
 package com.enoch02.database.export_and_import.csv
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -17,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -32,6 +34,7 @@ class CSVManagerRoundTripTest {
     private lateinit var targetDao: BookDao
     private lateinit var coverRepository: BookCoverRepository
     private val tempFiles = mutableListOf<File>()
+    private val createdCovers = mutableListOf<String>()
 
     @Before
     fun setUp() {
@@ -51,6 +54,7 @@ class CSVManagerRoundTripTest {
 
     @After
     fun tearDown() {
+        runBlocking { createdCovers.forEach { coverRepository.deleteCover(it) } }
         sourceDatabase.close()
         targetDatabase.close()
         tempFiles.forEach { it.delete() }
@@ -283,6 +287,57 @@ class CSVManagerRoundTripTest {
         assertEquals(0, overwritten?.manualFields)
     }
 
+    @Test
+    fun overwriteClearsCoverWhenBackupHasNoCover() = runBlocking {
+        val existingCover = createCover("csv-overwrite-existing")
+        targetDao.insertBook(
+            book(title = "Covered Title", coverImageName = existingCover)
+        )
+        sourceDao.insertBook(book(title = "Covered Title"))
+        val backupFile = tempFile("backup-overwrite-cover.csv")
+
+        CSVManager(application, sourceDao, coverRepository)
+            .export(Uri.fromFile(backupFile))
+
+        val result = CSVManager(application, targetDao, coverRepository)
+            .import(Uri.fromFile(backupFile), BackupImportConflictMode.OVERWRITE)
+
+        assertTrue(result.isSuccess)
+        val overwritten = targetDao.getBookByTitle("Covered Title")
+        assertNull(overwritten?.coverImageName)
+    }
+
+    @Test
+    fun mergeKeepsExistingCoverWhenBackupHasNoCover() = runBlocking {
+        val existingCover = createCover("csv-merge-existing")
+        targetDao.insertBook(
+            book(title = "Covered Title", coverImageName = existingCover)
+        )
+        sourceDao.insertBook(book(title = "Covered Title"))
+        val backupFile = tempFile("backup-merge-cover.csv")
+
+        CSVManager(application, sourceDao, coverRepository)
+            .export(Uri.fromFile(backupFile))
+
+        val result = CSVManager(application, targetDao, coverRepository)
+            .import(Uri.fromFile(backupFile), BackupImportConflictMode.MERGE)
+
+        assertTrue(result.isSuccess)
+        val merged = targetDao.getBookByTitle("Covered Title")
+        assertEquals(existingCover, merged?.coverImageName)
+    }
+
+    private suspend fun createCover(name: String): String {
+        val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+        val coverName = try {
+            coverRepository.saveCoverFromBitmap(bitmap, name).getOrThrow()
+        } finally {
+            bitmap.recycle()
+        }
+        createdCovers += coverName
+        return coverName
+    }
+
     private fun tempFile(name: String): File =
         File.createTempFile("literarylinc-$name-", ".csv", application.cacheDir)
             .also { tempFiles += it }
@@ -293,13 +348,15 @@ class CSVManagerRoundTripTest {
         seriesName: String = "",
         seriesVolume: Int? = null,
         seriesSource: String = SeriesSource.NONE.strName,
-        manualFields: Int = 0
+        manualFields: Int = 0,
+        coverImageName: String? = null
     ) = Book(
         title = title,
         author = author,
         seriesName = seriesName,
         seriesVolume = seriesVolume,
         seriesSource = seriesSource,
-        manualFields = manualFields
+        manualFields = manualFields,
+        coverImageName = coverImageName
     )
 }
