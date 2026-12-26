@@ -6,6 +6,7 @@ import com.enoch02.database.model.Book
 import com.enoch02.database.model.LLDocument
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.first
 
 /**
  * Owns two-way synchronisation for shared Book/Document metadata.
@@ -109,14 +110,17 @@ class BookDocumentDataManager @Inject constructor(
     /**
      * Protects pre-existing differing book metadata after the schema migration.
      * Blank/null book values are left unprotected so document metadata can fill them.
+     * Reloads the persisted book so a stale snapshot cannot clear manual-field protection.
      */
     suspend fun reconcileExistingLink(book: Book): Book {
-        val document = book.documentMd5?.let { documentDao.getDocument(it) } ?: return book
-        val reconciled = BookDocumentSync.reconcileLink(book, document)
+        val currentBook = book.id?.let { bookDao.getBookByIdFlow(it).first() } ?: book
+        val document = currentBook.documentMd5?.let { documentDao.getDocument(it) }
+            ?: return currentBook
+        val reconciled = BookDocumentSync.reconcileLink(currentBook, document)
         if (reconciled.document != document) {
             documentDao.updateDocument(reconciled.document)
         }
-        if (reconciled.book != book) {
+        if (reconciled.book != currentBook) {
             bookDao.updateBook(reconciled.book)
         }
         return reconciled.book

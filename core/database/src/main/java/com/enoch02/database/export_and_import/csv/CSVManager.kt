@@ -249,15 +249,13 @@ class CSVManager(
         }
 
         val seriesName = restoreObj.seriesName.trim()
-        val hasProvenance = restoreObj.seriesSource.isNotBlank() || restoreObj.manualFields != null
         val seriesSource = when {
             restoreObj.seriesSource.isNotBlank() ->
                 SeriesSource.fromName(restoreObj.seriesSource).strName
-            hasProvenance -> SeriesSource.NONE.strName
             seriesName.isNotBlank() -> SeriesSource.MANUAL.strName
             else -> SeriesSource.NONE.strName
         }
-        val manualFields = restoreObj.manualFields ?: if (!hasProvenance && seriesName.isNotBlank()) {
+        val manualFields = restoreObj.manualFields ?: if (seriesName.isNotBlank()) {
             SharedMetadataField.SERIES_NAME.bit or SharedMetadataField.SERIES_VOLUME.bit
         } else {
             0

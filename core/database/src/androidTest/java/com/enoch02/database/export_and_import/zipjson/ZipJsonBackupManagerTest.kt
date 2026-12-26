@@ -171,6 +171,48 @@ class ZipJsonBackupManagerTest {
     }
 
     @Test
+    fun mergeWithBlankIncomingSeriesKeepsExistingSeriesAndSource() = runBlocking {
+        targetDao.insertBook(
+            book(
+                title = "Shared Title",
+                seriesName = "Kept Series",
+                seriesVolume = 2,
+                seriesSource = SeriesSource.MANUAL.strName,
+                manualFields = SharedMetadataField.SERIES_NAME.bit or
+                        SharedMetadataField.SERIES_VOLUME.bit
+            )
+        )
+        sourceDao.insertBook(
+            book(
+                title = "Shared Title",
+                author = "New Author",
+                seriesName = "",
+                seriesSource = SeriesSource.NONE.strName,
+                manualFields = SharedMetadataField.TITLE.bit
+            )
+        )
+        val backupFile = tempFile("backup-merge-blank-series.zip")
+        ZipJsonBackupManager(application, sourceDao, coverRepository)
+            .export(Uri.fromFile(backupFile))
+
+        val result = ZipJsonBackupManager(application, targetDao, coverRepository)
+            .import(Uri.fromFile(backupFile), BackupImportConflictMode.MERGE)
+
+        assertTrue(result.isSuccess)
+        val merged = targetDao.getBookByTitle("Shared Title")
+        assertEquals("New Author", merged?.author)
+        assertEquals("Kept Series", merged?.seriesName)
+        assertEquals(2, merged?.seriesVolume)
+        assertEquals(SeriesSource.MANUAL.strName, merged?.seriesSource)
+        assertEquals(
+            SharedMetadataField.SERIES_NAME.bit or
+                    SharedMetadataField.SERIES_VOLUME.bit or
+                    SharedMetadataField.TITLE.bit,
+            merged?.manualFields
+        )
+    }
+
+    @Test
     fun overwriteReplacesSeriesProvenance() = runBlocking {
         targetDao.insertBook(
             book(
