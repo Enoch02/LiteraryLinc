@@ -13,6 +13,8 @@ import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.graphics.createBitmap
 import com.enoch02.coverfile.coverSampleSize
+import com.enoch02.database.model.DOCUMENT_TYPE_IMAGE_FOLDER
+import com.enoch02.resources.documents.listImageFolderFiles
 import nl.siegmann.epublib.epub.EpubReader
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
@@ -23,23 +25,82 @@ import java.util.Locale
 
 private const val TAG = "GenerateThumbnail"
 
+internal enum class ThumbnailSource {
+    IMAGE_FOLDER,
+    PDF,
+    EPUB,
+    CBZ
+}
+
+internal fun resolveThumbnailSource(
+    documentType: String?,
+    fileExtension: String
+): ThumbnailSource? {
+    if (documentType.equals(DOCUMENT_TYPE_IMAGE_FOLDER, ignoreCase = true)) {
+        return ThumbnailSource.IMAGE_FOLDER
+    }
+
+    return when (fileExtension.trim().lowercase(Locale.ROOT)) {
+        "pdf" -> ThumbnailSource.PDF
+        "epub" -> ThumbnailSource.EPUB
+        "cbz" -> ThumbnailSource.CBZ
+        else -> null
+    }
+}
+
 /**
  * Generates a thumbnail from the first image in supported file Uri.
- * Supported: PDF, epub, cbz
+ * Supported: PDF, epub, cbz, and image folders
  *
  * @param context The context for accessing the content resolver.
+ * @param documentType Optional stored document type for formats that are not files.
  * @return A Bitmap of the first image or null if no image is found.
  */
-fun Uri.generateThumbnail(context: Context): Bitmap? {
+fun Uri.generateThumbnail(context: Context, documentType: String? = null): Bitmap? {
     return try {
-        when (getFileExtension(context, this)) {
-            "pdf" -> generatePdfThumbnail(context, this)
-            "epub" -> generateEpubThumbnail(context, this)
-            "cbz" -> generateCbzThumbnail(context, this)
-            else -> null
+        val source = if (documentType.equals(DOCUMENT_TYPE_IMAGE_FOLDER, ignoreCase = true)) {
+            resolveThumbnailSource(documentType, "")
+        } else {
+            resolveThumbnailSource(documentType, getFileExtension(context, this))
+        }
+        when (source) {
+            ThumbnailSource.IMAGE_FOLDER -> generateImageFolderThumbnail(context, this)
+            ThumbnailSource.PDF -> generatePdfThumbnail(context, this)
+            ThumbnailSource.EPUB -> generateEpubThumbnail(context, this)
+            ThumbnailSource.CBZ -> generateCbzThumbnail(context, this)
+            null -> null
         }
     } catch (e: Exception) {
         Log.e(TAG, "generateThumbnail failed for $this", e)
+        null
+    }
+}
+
+private fun generateImageFolderThumbnail(context: Context, uri: Uri): Bitmap? {
+    val firstImage = listImageFolderFiles(context, uri).firstOrNull() ?: return null
+
+    return decodeImageUriThumbnail(context, firstImage.uri)
+}
+
+private fun decodeImageUriThumbnail(context: Context, uri: Uri): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+
+    val boundsStream = context.contentResolver.openInputStream(uri) ?: return null
+    boundsStream.use { stream ->
+        BitmapFactory.decodeStream(stream, null, bounds)
+    }
+
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = coverSampleSize(bounds.outWidth, bounds.outHeight)
+    }
+    return try {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, options)
+        }
+    } catch (e: OutOfMemoryError) {
+        Log.e(TAG, "Out of memory decoding folder image $uri", e)
         null
     }
 }
@@ -224,21 +285,8 @@ private fun getFileExtension(context: Context, uri: Uri): String {
     )
 }
 
-internal fun resolveFileExtension(displayName: String?, mimeType: String?): String {
-    val fromName = displayName
-        ?.trim()
-        ?.substringAfterLast('.', "")
-        ?.lowercase(Locale.ROOT)
-        .orEmpty()
-    if (fromName.isNotEmpty()) return fromName
-
-    return when (mimeType?.lowercase(Locale.ROOT)) {
-        "application/pdf" -> "pdf"
-        "application/epub+zip" -> "epub"
-        "application/x-cbz", "application/vnd.comicbook+zip" -> "cbz"
-        else -> ""
-    }
-}
+internal fun resolveFileExtension(displayName: String?, mimeType: String?): String =
+    detectDocumentFormat(mimeType = mimeType, fileName = displayName)?.format?.extension.orEmpty()
 
 private fun queryDisplayName(context: Context, uri: Uri): String? {
     return try {

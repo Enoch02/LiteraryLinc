@@ -85,6 +85,7 @@ class SettingsRepository(private val context: Context) {
         val booklistGroupBySeriesKey = booleanPreferencesKey("booklist_group_by_series")
         val readerGroupBySeriesKey = booleanPreferencesKey("reader_group_by_series")
         val automaticBackupEnabledKey = booleanPreferencesKey("automatic_backup_enabled")
+        val convertCbrToCbzKey = booleanPreferencesKey("convert_cbr_to_cbz")
 
         val currentReaderFilterKey = intPreferencesKey("current_reader_filter")
         val currentBooklistStatusFilterKey = intPreferencesKey("current_booklist_status_filter")
@@ -112,6 +113,7 @@ class SettingsRepository(private val context: Context) {
             BooleanPreferenceType.BOOKLIST_GROUP_BY_SERIES -> Keys.booklistGroupBySeriesKey
             BooleanPreferenceType.READER_GROUP_BY_SERIES -> Keys.readerGroupBySeriesKey
             BooleanPreferenceType.AUTOMATIC_BACKUP_ENABLED -> Keys.automaticBackupEnabledKey
+            BooleanPreferenceType.CONVERT_CBR_TO_CBZ -> Keys.convertCbrToCbzKey
         }
     }
 
@@ -151,7 +153,8 @@ class SettingsRepository(private val context: Context) {
         SHOW_DOC_VIEWER_BARS,
         BOOKLIST_GROUP_BY_SERIES,
         READER_GROUP_BY_SERIES,
-        AUTOMATIC_BACKUP_ENABLED
+        AUTOMATIC_BACKUP_ENABLED,
+        CONVERT_CBR_TO_CBZ
     }
 
     enum class IntPreferenceType {

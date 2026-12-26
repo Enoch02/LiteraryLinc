@@ -7,6 +7,16 @@ plugins {
 
 android {
     namespace = "com.enoch02.resources"
+
+    testOptions {
+        unitTests.all {
+            // slf4j-android logs through android.util.Log, which is unavailable in local JVM tests.
+            it.systemProperty(
+                "slf4j.provider",
+                "org.slf4j.helpers.NOP_FallbackServiceProvider"
+            )
+        }
+    }
 }
 
 dependencies {
@@ -15,8 +25,11 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.commons.compress)
+    implementation(libs.junrar)
+    implementation(libs.slf4j.android)
     implementation(project(":core:database"))
     implementation(project(":core:coverfile"))
+    implementation(project(":core:settings"))
     implementation(libs.androidx.documentfile)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

@@ -262,14 +262,15 @@ fun LiteraryLincTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     alwaysDark: Boolean,
     dynamicColor: Boolean,
+    darkSystemBars: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
+    val useDynamicColor = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val darkColorScheme = if (useDynamicColor) dynamicDarkColorScheme(context) else darkScheme
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (alwaysDark || darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(
-                context
-            )
+        useDynamicColor -> {
+            if (alwaysDark || darkTheme) darkColorScheme else dynamicLightColorScheme(context)
         }
 
         alwaysDark || darkTheme -> darkScheme
@@ -279,11 +280,13 @@ fun LiteraryLincTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.surface.toArgb()
-            window.navigationBarColor = colorScheme.surfaceContainer.toArgb()
-
-            if (!darkTheme && !alwaysDark) {
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
+            val systemBarColorScheme = if (darkSystemBars) darkColorScheme else colorScheme
+            val useLightSystemBarIcons = !darkSystemBars && !darkTheme && !alwaysDark
+            window.statusBarColor = systemBarColorScheme.surface.toArgb()
+            window.navigationBarColor = systemBarColorScheme.surfaceContainer.toArgb()
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = useLightSystemBarIcons
+                isAppearanceLightNavigationBars = useLightSystemBarIcons
             }
         }
     }

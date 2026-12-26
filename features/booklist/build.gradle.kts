@@ -10,6 +10,7 @@ android {
 
 dependencies {
     implementation(project(":core:database"))
+    implementation(project(":core:series"))
     implementation(project(":core:coverfile"))
     implementation(project(":core:resources"))
     implementation(project(":core:settings"))

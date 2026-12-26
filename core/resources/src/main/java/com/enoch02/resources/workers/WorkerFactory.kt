@@ -15,6 +15,7 @@ import com.enoch02.resources.workers.backup_restore.ScheduledBackupWorker
 import com.enoch02.resources.workers.file_scan.DocumentMaintenanceWorker
 import com.enoch02.resources.workers.file_scan.FileScanWorker
 import com.enoch02.resources.workers.file_scan.PeriodicFileScanWorker
+import com.enoch02.settings.SettingsRepository
 import javax.inject.Provider
 
 class WorkerFactory(
@@ -22,7 +23,8 @@ class WorkerFactory(
     private val bookCoverRepository: Provider<BookCoverRepository>,
     private val libraryDeletionRepository: Provider<LibraryDeletionRepository>,
     private val csvManager: Provider<CSVManager>,
-    private val zipJsonBackupManager: Provider<ZipJsonBackupManager>
+    private val zipJsonBackupManager: Provider<ZipJsonBackupManager>,
+    private val settingsRepository: Provider<SettingsRepository>
 ) : WorkerFactory() {
     override fun createWorker(
         appContext: Context,
@@ -31,7 +33,12 @@ class WorkerFactory(
     ): CoroutineWorker? {
         return when (workerClassName) {
             FileScanWorker::class.java.name -> {
-                FileScanWorker(appContext, workerParameters, documentDao.get())
+                FileScanWorker(
+                    appContext,
+                    workerParameters,
+                    documentDao.get(),
+                    settingsRepository.get()
+                )
             }
 
             DocumentMaintenanceWorker::class.java.name -> {
@@ -57,7 +64,12 @@ class WorkerFactory(
             }
 
             PeriodicFileScanWorker::class.java.name -> {
-                PeriodicFileScanWorker(appContext, workerParameters, documentDao.get())
+                PeriodicFileScanWorker(
+                    appContext,
+                    workerParameters,
+                    documentDao.get(),
+                    settingsRepository.get()
+                )
             }
 
             else -> {

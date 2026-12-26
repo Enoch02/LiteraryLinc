@@ -27,8 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.enoch02.database.model.Book
-import com.enoch02.database.model.SeriesSuggestion
-import com.enoch02.database.model.SuggestedSeriesItem
+import com.enoch02.series.SeriesSuggestion
+import com.enoch02.series.SuggestedSeriesItem
 import com.enoch02.resources.LLString
 
 data class SeriesGroupDraftItem(

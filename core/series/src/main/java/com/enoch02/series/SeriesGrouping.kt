@@ -1,5 +1,10 @@
-package com.enoch02.database.model
+package com.enoch02.series
 
+import com.enoch02.database.model.Book
+import com.enoch02.database.model.DOCUMENT_TYPE_IMAGE_FOLDER
+import com.enoch02.database.model.LLDocument
+import com.enoch02.database.model.primaryProgress
+import java.text.Normalizer
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Locale
@@ -51,6 +56,9 @@ data class SeriesSuggestion<T>(
 )
 
 private val whitespacePattern = Regex("\\s+")
+private val combiningMarksPattern = Regex("\\p{M}+")
+private val apostrophePattern = Regex("['’]")
+private val nonAlphanumericPattern = Regex("[^\\p{L}\\p{N}]+")
 
 private val titleVolumePatterns = listOf(
     Regex("""^(.*?)[\s_\-]*#\s*(\d+)\s*$"""),
@@ -59,29 +67,63 @@ private val titleVolumePatterns = listOf(
     Regex("""^(.*?)[\s_\-]+v\s*(\d+)\s*$""", RegexOption.IGNORE_CASE)
 )
 
+private val issueNumberPattern = Regex("""^(.*?)[\s_\-]+(\d{1,3})\s*$""")
+private val trailingReleaseTagsPattern = Regex("""(?:\s*[(\[][^)\]]*[\)\]])+\s*$""")
+
+private val imageFolderType = normalizeSeriesName(DOCUMENT_TYPE_IMAGE_FOLDER)
+
 private val folderGroupableTypes = setOf(
     "cbz",
-    "cbr",
-    "cb7",
-    "cbt",
+    "pdf",
     "comic",
     "manga",
     "light novel",
-    "ln"
+    "ln",
+    "epub",
+    imageFolderType
 )
 
-fun normalizeSeriesName(name: String): String {
-    return name.trim().replace(whitespacePattern, " ").lowercase(Locale.ROOT)
+/**
+ * Builds the comparison key used to group series names.
+ *
+ * Case, whitespace, punctuation, and diacritics are ignored so variants such as
+ * "The Sandman: Preludes" and "The Sandman - Preludes" share one series key.
+ */
+fun canonicalSeriesKey(name: String): String {
+    val decomposed = Normalizer.normalize(name, Normalizer.Form.NFKD)
+    val withoutDiacritics = decomposed.replace(combiningMarksPattern, "")
+    val withoutApostrophes = withoutDiacritics.replace(apostrophePattern, "")
+
+    return withoutApostrophes
+        .lowercase(Locale.ROOT)
+        .replace(nonAlphanumericPattern, " ")
+        .trim()
 }
+
+fun normalizeSeriesName(name: String): String = canonicalSeriesKey(name)
 
 private fun displaySeriesName(name: String): String {
     return name.trim().replace(whitespacePattern, " ")
 }
 
-private fun extractSeriesFromTitle(title: String): Pair<String, Int>? {
+private fun extractSeriesFromTitle(
+    title: String,
+    allowBareIssueNumber: Boolean = true
+): Pair<String, Int>? {
     val trimmed = title.trim()
-    for (pattern in titleVolumePatterns) {
-        val match = pattern.matchEntire(trimmed) ?: continue
+    extractWithPatterns(trimmed, titleVolumePatterns)?.let { return it }
+    if (!allowBareIssueNumber) return null
+
+    val withoutReleaseTags = trimmed.replace(trailingReleaseTagsPattern, "").trim()
+    return extractWithPatterns(withoutReleaseTags, listOf(issueNumberPattern))
+}
+
+private fun extractWithPatterns(
+    title: String,
+    patterns: List<Regex>
+): Pair<String, Int>? {
+    for (pattern in patterns) {
+        val match = pattern.matchEntire(title) ?: continue
         val series = match.groupValues[1].trim()
         val volume = match.groupValues[2].toIntOrNull() ?: continue
         if (series.isNotBlank() && volume >= 0) {
@@ -190,7 +232,12 @@ fun <T> suggestSeriesGroups(
         val itemMetadata = metadata(item)
         if (itemMetadata.seriesName.isNotBlank()) return@forEachIndexed
 
-        val parsed = extractSeriesFromTitle(itemMetadata.title) ?: return@forEachIndexed
+        val allowBareIssueNumber =
+            normalizeSeriesName(itemMetadata.itemType) != imageFolderType
+        val parsed = extractSeriesFromTitle(
+            title = itemMetadata.title,
+            allowBareIssueNumber = allowBareIssueNumber
+        ) ?: return@forEachIndexed
         val normalizedName = normalizeSeriesName(parsed.first)
         if (normalizedName.isEmpty()) return@forEachIndexed
 
@@ -212,10 +259,7 @@ fun <T> suggestSeriesGroups(
         if (itemMetadata.seriesName.isNotBlank()) return@forEachIndexed
         if (!isFolderGroupableType(itemMetadata.itemType)) return@forEachIndexed
 
-        val folder = itemMetadata.sourceFolder.trim().trim('/')
-        if (folder.isEmpty()) return@forEachIndexed
-
-        val folderName = folder.substringAfterLast('/').trim()
+        val folderName = seriesFolderName(itemMetadata) ?: return@forEachIndexed
         val normalizedName = normalizeSeriesName(folderName)
         if (normalizedName.isEmpty()) return@forEachIndexed
 
@@ -254,6 +298,28 @@ private data class SuggestionCandidate<T>(
 private fun isFolderGroupableType(type: String): Boolean =
     normalizeSeriesName(type) in folderGroupableTypes
 
+private fun seriesFolderName(metadata: SeriesItemMetadata): String? {
+    val folderSegments = metadata.sourceFolder
+        .trim()
+        .trim('/')
+        .split('/')
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+
+    val isImageFolder = normalizeSeriesName(metadata.itemType) == imageFolderType
+    // Image-folder documents store their own folder as the last segment, so the
+    // series folder is the parent. Files use their containing folder directly.
+    val minimumSegments = if (isImageFolder) 3 else 2
+    // Items in the selected root folder are not inside a series folder.
+    if (folderSegments.size < minimumSegments) return null
+
+    return if (isImageFolder) {
+        folderSegments[folderSegments.size - 2]
+    } else {
+        folderSegments.last()
+    }
+}
+
 private fun <T> seriesItemComparator(): Comparator<Pair<T, SeriesItemMetadata>> =
     compareBy<Pair<T, SeriesItemMetadata>> { it.second.seriesVolume ?: Int.MAX_VALUE }
         .thenBy { it.second.title.lowercase(Locale.ROOT) }
@@ -273,7 +339,7 @@ fun Book.toSeriesProgressItem(): SeriesProgressItem {
         read = progress.read,
         total = progress.total,
         isCompleted = status == Book.Companion.BookStatus.COMPLETED.strName ||
-            progress.isComplete
+                progress.isComplete
     )
 }
 

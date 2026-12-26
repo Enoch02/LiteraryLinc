@@ -17,6 +17,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -26,6 +29,7 @@ import com.artifex.mupdf.viewer.R
 import com.enoch02.resources.theme.LiteraryLincTheme
 import com.enoch02.settings.ReadingSessionManager
 import com.enoch02.viewer.components.DocumentView
+import com.enoch02.viewer.model.ContentState
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -50,7 +54,9 @@ class LLDocumentActivity : ComponentActivity() {
 
         setContent {
             val viewModel: LLDocumentViewModel = hiltViewModel()
+            val alwaysDark by viewModel.alwaysDark.collectAsState(initial = false)
             val dynamicColor by viewModel.dynamicColor.collectAsState(false)
+            var viewerBarsVisible by remember { mutableStateOf(viewModel.showBarsInit) }
             val passwordState = rememberTextFieldState(
                 initialText = viewModel.password
             )
@@ -77,8 +83,9 @@ class LLDocumentActivity : ComponentActivity() {
                 val documentId = intent.getStringExtra("id")
 
                 LiteraryLincTheme(
-                    alwaysDark = true,
+                    alwaysDark = alwaysDark,
                     dynamicColor = dynamicColor,
+                    darkSystemBars = viewModel.contentState == ContentState.NOT_LOADING && !viewerBarsVisible,
                     content = {
                         if (uri == null) {
                             Text("Cannot open Document")
@@ -93,7 +100,8 @@ class LLDocumentActivity : ComponentActivity() {
                                         viewModel = viewModel,
                                         closeViewAction = {
                                             finish()
-                                        }
+                                        },
+                                        onBarsVisibilityChanged = { viewerBarsVisible = it }
                                     )
 
                                     if (viewModel.requiresPassword) {

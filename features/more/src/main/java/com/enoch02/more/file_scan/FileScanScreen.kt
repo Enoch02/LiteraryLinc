@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
@@ -52,6 +54,7 @@ import com.enoch02.more.settings.components.DialogSettingItem
 import com.enoch02.more.settings.components.SwitchSettingItem
 import com.enoch02.resources.LLString
 import com.enoch02.resources.workers.PROGRESS_KEY
+import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionReason
 import com.enoch02.settings.SettingsRepository
 
 @Composable
@@ -60,11 +63,14 @@ fun FileScanScreen(navController: NavController, viewModel: FileScanViewModel = 
         .collectAsState(initial = false)
     val selectedFrequency by viewModel.getPreference(key = SettingsRepository.IntPreferenceType.AUTO_FILE_SCAN_FREQ)
         .collectAsState(initial = 0)
+    val convertCbrToCbz by viewModel.getPreference(key = SettingsRepository.BooleanPreferenceType.CONVERT_CBR_TO_CBZ)
+        .collectAsState(initial = false)
 
     val context = LocalContext.current
     val totalDocuments by viewModel.totalDocuments.collectAsState(initial = 0)
     val fileScanInfo by viewModel.fileScanWorkInfo.collectAsState()
     val coverScanInfo by viewModel.coverScanWorkInfo.collectAsState()
+    val cbrConversionResult = viewModel.cbrConversionResult
     val isScanningFiles = viewModel.isScanningFiles(fileScanInfo)
     val isScanningCovers = viewModel.isScanningCovers(coverScanInfo)
     val scanStatus = when {
@@ -132,6 +138,7 @@ fun FileScanScreen(navController: NavController, viewModel: FileScanViewModel = 
                 scanStatus = scanStatus,
                 autoStartScans = autoStartScans,
                 selectedFrequency = selectedFrequency,
+                convertCbrToCbz = convertCbrToCbz,
                 totalDocuments = totalDocuments,
                 documentDirectory = viewModel.documentDirectory,
                 scanDirectories = viewModel.scanDirectories,
@@ -152,6 +159,12 @@ fun FileScanScreen(navController: NavController, viewModel: FileScanViewModel = 
                     )
                     viewModel.togglePeriodicScans(frequency)
                 },
+                onConvertCbrToCbzToggled = { state ->
+                    viewModel.switchPreference(
+                        key = SettingsRepository.BooleanPreferenceType.CONVERT_CBR_TO_CBZ,
+                        newValue = state
+                    )
+                },
                 onStartScan = {
                     viewModel.loadDocuments(context, isScanningFiles, isScanningCovers)
                 },
@@ -168,6 +181,83 @@ fun FileScanScreen(navController: NavController, viewModel: FileScanViewModel = 
             )
         }
     )
+
+    if (cbrConversionResult != null) {
+        CbrConversionResultDialog(
+            result = cbrConversionResult,
+            onDismiss = viewModel::dismissCbrConversionResult
+        )
+    }
+}
+
+@Composable
+private fun CbrConversionResultDialog(
+    result: CbrConversionResult,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(LLString.ok))
+            }
+        },
+        title = {
+            Text(text = stringResource(LLString.cbrConversionDialogTitle))
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(
+                        LLString.cbrConversionDialogSummary,
+                        result.convertedCount,
+                        result.failedCount
+                    )
+                )
+                if (result.failures.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(text = stringResource(LLString.cbrConversionDialogFailures))
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Card {
+                        LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
+                            itemsIndexed(result.failures) { index, failure ->
+                                ListItem(
+                                    content = {
+                                        Text(text = failure.fileName, maxLines = 1)
+                                    },
+                                    supportingContent = {
+                                        Text(
+                                            text = stringResource(
+                                                failure.reason.messageResource()
+                                            )
+                                        )
+                                    }
+                                )
+                                if (index != result.failures.lastIndex) {
+                                    HorizontalDivider()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    )
+}
+
+private fun CbrConversionReason.messageResource(): Int = when (this) {
+    CbrConversionReason.INSUFFICIENT_STORAGE ->
+        LLString.cbrConversionReasonInsufficientStorage
+    CbrConversionReason.ENCRYPTED_OR_UNSUPPORTED_ARCHIVE ->
+        LLString.cbrConversionReasonEncryptedOrUnsupportedArchive
+    CbrConversionReason.CORRUPT_ARCHIVE -> LLString.cbrConversionReasonCorruptArchive
+    CbrConversionReason.NO_IMAGES -> LLString.cbrConversionReasonNoImages
+    CbrConversionReason.TARGET_EXISTS -> LLString.cbrConversionReasonTargetExists
+    CbrConversionReason.WRITE_PERMISSION_DENIED ->
+        LLString.cbrConversionReasonWritePermissionDenied
+    CbrConversionReason.SOURCE_DELETE_FAILED ->
+        LLString.cbrConversionReasonSourceDeleteFailed
+    CbrConversionReason.IO_FAILURE -> LLString.cbrConversionReasonIoFailure
 }
 
 private data class ScanStatus(
@@ -180,11 +270,13 @@ private fun ScreenContent(
     scanStatus: ScanStatus?,
     autoStartScans: Boolean,
     selectedFrequency: Int,
+    convertCbrToCbz: Boolean,
     totalDocuments: Int,
     documentDirectory: Uri?,
     scanDirectories: List<ScanDirectory>,
     onAutoStartScansToggled: (state: Boolean) -> Unit,
     onScanFrequencyChanged: (frequency: Int) -> Unit,
+    onConvertCbrToCbzToggled: (state: Boolean) -> Unit,
     onStartScan: () -> Unit,
     onRescanCovers: () -> Unit,
     onSelectAppDirectory: () -> Unit,
@@ -238,6 +330,15 @@ private fun ScreenContent(
                                     }
                                 )
                             }
+
+                            SwitchSettingItem(
+                                label = stringResource(LLString.convertCbrToCbz),
+                                description = stringResource(LLString.convertCbrToCbzDesc),
+                                checked = convertCbrToCbz,
+                                onCheckChanged = {
+                                    onConvertCbrToCbzToggled(it)
+                                }
+                            )
 
                             ListItem(
                                 content = {
@@ -447,11 +548,13 @@ private fun FileScanContentPreview() {
             scanStatus = ScanStatus(label = "Scanning documents", progress = 40),
             autoStartScans = true,
             selectedFrequency = 24,
+            convertCbrToCbz = true,
             totalDocuments = 12,
             documentDirectory = null,
             scanDirectories = emptyList(),
             onAutoStartScansToggled = {},
             onScanFrequencyChanged = {},
+            onConvertCbrToCbzToggled = {},
             onStartScan = {},
             onRescanCovers = {},
             onSelectAppDirectory = {},

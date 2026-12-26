@@ -12,6 +12,7 @@ dependencies {
     api(project(":document-viewer"))
     implementation(project(":core:coverfile"))
     implementation(project(":core:database"))
+    implementation(project(":core:series"))
     implementation(project(":core:resources"))
     implementation(project(":core:settings"))
 

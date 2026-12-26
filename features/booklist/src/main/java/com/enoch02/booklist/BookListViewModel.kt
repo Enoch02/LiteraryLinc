@@ -6,20 +6,17 @@ import androidx.lifecycle.viewModelScope
 import com.enoch02.booklist.components.BookViewMode
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
-import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
-import com.enoch02.database.model.SeriesGrouping
-import com.enoch02.database.model.SeriesSuggestion
 import com.enoch02.database.model.Sorting
 import com.enoch02.database.model.StatusFilter
-import com.enoch02.database.model.groupSeriesItems
-import com.enoch02.database.model.suggestSeriesGroups
-import com.enoch02.database.model.toSeriesMetadata
-import com.enoch02.database.model.toSeriesProgressItem
 import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.resources.extensions.uniqueAdd
 import com.enoch02.resources.extensions.uniqueAddAll
 import com.enoch02.resources.library.LibraryDeletionRepository
+import com.enoch02.series.SeriesGrouping
+import com.enoch02.series.SeriesGroupingPolicy
+import com.enoch02.series.SeriesRepository
+import com.enoch02.series.SeriesSuggestion
 import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +24,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -37,7 +33,7 @@ import javax.inject.Inject
 @HiltViewModel
 class BookListViewModel @Inject constructor(
     private val bookDao: BookDao,
-    private val documentDao: DocumentDao,
+    private val seriesRepository: SeriesRepository,
     bookCoverRepository: BookCoverRepository,
     private val settingsRepository: SettingsRepository,
     private val libraryDeletionRepository: LibraryDeletionRepository,
@@ -84,52 +80,30 @@ class BookListViewModel @Inject constructor(
         filter: Int,
         sorting: Sorting,
         status: StatusFilter
-    ): Flow<SeriesGrouping<Book>> {
-        return getBooks(filter, sorting, status).map { books ->
-            groupSeriesItems(
-                items = books,
-                metadata = { it.toSeriesMetadata() },
-                progress = { it.toSeriesProgressItem() }
-            )
-        }
-    }
+    ): Flow<SeriesGrouping<Book>> = seriesRepository.observeGroupedBooks(
+        books = getBooks(filter, sorting, status),
+        policy = SeriesGroupingPolicy.AUTO_FALLBACK
+    )
 
     fun getGroupingSuggestions(
         filter: Int,
         status: StatusFilter
     ): Flow<List<SeriesSuggestion<Book>>> {
         val filteredBooks = filterStatus(status, filterBooks(filter))
-
-        return combine(filteredBooks, documentDao.getDocuments()) { books, documents ->
-            val folderByDocumentId = documents.associate { it.id to it.sourceFolder }
-            val ungroupedBooks = books.filter { it.seriesName.isBlank() }
-
-            suggestSeriesGroups(ungroupedBooks) { book ->
-                val sourceFolder = book.documentMd5
-                    ?.let(folderByDocumentId::get)
-                    .orEmpty()
-                book.toSeriesMetadata(sourceFolder = sourceFolder)
-            }
-        }
+        return seriesRepository.observeBookSuggestions(filteredBooks)
     }
 
-    fun getUngroupedBooks(filter: Int, status: StatusFilter): Flow<List<Book>> {
-        return filterStatus(status, filterBooks(filter)).map { books ->
-            books.filter { it.seriesName.isBlank() }
-        }
-    }
+    fun getUngroupedBooks(filter: Int, status: StatusFilter): Flow<List<Book>> =
+        seriesRepository.observeUngroupedBooks(
+            filterStatus(status, filterBooks(filter))
+        )
 
     fun applySeriesAssignments(
         seriesName: String,
         assignments: Map<Int, Int?>
     ) {
-        val trimmedName = seriesName.trim()
-        if (trimmedName.isEmpty() || assignments.isEmpty()) return
-
         viewModelScope.launch(Dispatchers.IO) {
-            assignments.forEach { (bookId, volume) ->
-                bookDao.updateBookSeries(bookId, trimmedName, volume)
-            }
+            seriesRepository.applyBookSeriesAssignments(seriesName, assignments)
         }
     }
 

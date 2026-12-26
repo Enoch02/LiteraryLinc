@@ -9,9 +9,14 @@ import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import com.artifex.mupdf.fitz.SeekableInputStream
 import com.enoch02.database.dao.DocumentDao
+import com.enoch02.database.model.DOCUMENT_TYPE_IMAGE_FOLDER
 import com.enoch02.database.model.LLDocument
+import com.enoch02.resources.documents.isFolderImageName
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.MuPDFCore
+import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionFailure
+import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionManager
+import com.enoch02.resources.workers.file_scan.util.convert.CbrConversionOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -23,19 +28,59 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val TAG = "GetDocuments"
 
-private val allowedTypes = setOf(
-    "application/pdf",
-    "application/epub+zip",
-    "application/x-cbz",
-    "application/vnd.comicbook+zip"
+internal enum class DocumentFormat(
+    val extension: String,
+    val mimeTypes: Set<String>,
+    val autoTrackable: Boolean = true
+) {
+    PDF("pdf", setOf("application/pdf")),
+    EPUB("epub", setOf("application/epub+zip")),
+    CBZ("cbz", setOf("application/x-cbz", "application/vnd.comicbook+zip")),
+    IMAGE_FOLDER("", emptySet())
+}
+
+internal enum class DetectionSource {
+    MIME_TYPE,
+    FILE_EXTENSION
+}
+
+internal data class DetectedDocumentFormat(
+    val format: DocumentFormat,
+    val source: DetectionSource
 )
 
-private val allowedExtensions = setOf("pdf", "epub", "cbz")
+private val genericMimeTypes = setOf(
+    "application/octet-stream",
+    "application/zip",
+    "application/x-zip-compressed"
+)
+
+private val cbrMimeTypes = setOf(
+    "application/x-cbr",
+    "application/vnd.comicbook-rar"
+)
+
+private val rarMimeTypes = setOf(
+    "application/x-rar-compressed",
+    "application/vnd.rar",
+    "application/x-rar"
+)
+
+private val formatByMimeType: Map<String, DocumentFormat> =
+    DocumentFormat.entries.flatMap { format ->
+        format.mimeTypes.map { mimeType -> mimeType to format }
+    }.toMap()
+
+private val formatByExtension: Map<String, DocumentFormat> =
+    DocumentFormat.entries
+        .filter { it.extension.isNotEmpty() }
+        .associateBy { it.extension }
 
 internal fun documentNameWithoutExtension(fileName: String?): String {
     val name = fileName?.trim().orEmpty()
@@ -45,19 +90,50 @@ internal fun documentNameWithoutExtension(fileName: String?): String {
     return nameWithoutExtension.trim().ifEmpty { "Unknown" }
 }
 
-private fun normalizedExtension(fileName: String?): String =
-    fileName
-        ?.substringAfterLast('.', missingDelimiterValue = "")
-        ?.lowercase()
-        ?: ""
+private fun normalizedMimeType(mimeType: String?): String? =
+    mimeType
+        ?.substringBefore(';')
+        ?.trim()
+        ?.lowercase(Locale.ROOT)
+        ?.takeIf { it.isNotEmpty() }
 
-internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean {
-    val extension = normalizedExtension(fileName)
-    return mimeType in allowedTypes || extension in allowedExtensions
+private fun normalizedExtension(fileName: String?): String {
+    val name = fileName?.trim().orEmpty()
+    if (name.isEmpty()) return ""
+    return name.substringAfterLast('.', missingDelimiterValue = "")
+        .trim()
+        .lowercase(Locale.ROOT)
 }
 
-private fun DocumentFile.isSupportedDocument(): Boolean =
-    isSupportedDocument(type, name)
+internal fun detectDocumentFormat(mimeType: String?, fileName: String?): DetectedDocumentFormat? {
+    val normalizedMime = normalizedMimeType(mimeType)
+    if (normalizedMime != null) {
+        val mimeFormat = formatByMimeType[normalizedMime]
+        if (mimeFormat != null) {
+            return DetectedDocumentFormat(format = mimeFormat, source = DetectionSource.MIME_TYPE)
+        }
+        if (normalizedMime !in genericMimeTypes) return null
+    }
+
+    val extension = normalizedExtension(fileName)
+    val format = formatByExtension[extension] ?: return null
+    return DetectedDocumentFormat(format = format, source = DetectionSource.FILE_EXTENSION)
+}
+
+internal fun isSupportedDocument(mimeType: String?, fileName: String?): Boolean =
+    detectDocumentFormat(mimeType, fileName) != null
+
+internal fun isCbrConversionCandidate(mimeType: String?, fileName: String?): Boolean {
+    val normalizedMime = normalizedMimeType(mimeType)
+    if (normalizedMime in cbrMimeTypes) return true
+    if (normalizedExtension(fileName) != "cbr") return false
+    return normalizedMime == null || normalizedMime in genericMimeTypes || normalizedMime in rarMimeTypes
+}
+
+internal fun isHiddenName(name: String?): Boolean = name?.startsWith(".") == true
+
+internal fun hasHiddenFolderSegment(sourceFolder: String): Boolean =
+    sourceFolder.split('/').any { isHiddenName(it.trim()) }
 
 internal fun childFolderPath(parentPath: String, childName: String?): String {
     val parent = parentPath.trim().trim('/')
@@ -70,19 +146,29 @@ internal fun childFolderPath(parentPath: String, childName: String?): String {
     }
 }
 
-private val cbzMimeTypes = setOf("application/x-cbz", "application/vnd.comicbook+zip")
+internal fun isCbzDocument(mimeType: String?, fileName: String?): Boolean =
+    detectDocumentFormat(mimeType, fileName)?.format == DocumentFormat.CBZ
 
-internal fun isCbzDocument(mimeType: String?, fileName: String?): Boolean {
-    return mimeType in cbzMimeTypes || normalizedExtension(fileName) == "cbz"
-}
-
-internal fun isAutoTrackable(mimeType: String?, fileName: String?): Boolean {
-    return isSupportedDocument(mimeType, fileName)
-}
+internal fun isAutoTrackable(mimeType: String?, fileName: String?): Boolean =
+    detectDocumentFormat(mimeType, fileName)?.format?.autoTrackable == true
 
 private data class PendingDocument(
     val documentFile: DocumentFile,
+    val sourceFolder: String,
+    val format: DocumentFormat,
+    val folderImages: List<DocumentFile> = emptyList()
+)
+
+private data class PendingCbr(
+    val documentFile: DocumentFile,
+    val parentFolder: DocumentFile,
     val sourceFolder: String
+)
+
+internal data class CbrConversionSummary(
+    val convertedCount: Int = 0,
+    val failedCount: Int = 0,
+    val failures: List<CbrConversionFailure> = emptyList()
 )
 
 /**
@@ -90,18 +176,21 @@ private data class PendingDocument(
  *
  * @param context The context for accessing the content resolver.
  * @param directoryUris The Uris of the directories to scan.
+ * @param convertCbrToCbz Whether discovered CBR files should be converted to CBZ.
  * @param onProgress Called with completion percentages from 0 to 100.
  */
-suspend fun addDocumentsToDb(
+internal suspend fun addDocumentsToDb(
     context: Context,
     directoryUris: List<Uri>,
     scanned: List<Uri?>,
     dao: DocumentDao,
+    convertCbrToCbz: Boolean = false,
     onProgress: suspend (Int) -> Unit = {}
-) {
+): CbrConversionSummary {
     currentCoroutineContext().ensureActive()
 
     val pendingDocuments = mutableListOf<PendingDocument>()
+    val cbrCandidates = mutableListOf<PendingCbr>()
     directoryUris.forEach { directoryUri ->
         val documentFile = DocumentFile.fromTreeUri(context, directoryUri)
         if (documentFile == null || !documentFile.isDirectory) {
@@ -113,38 +202,102 @@ suspend fun addDocumentsToDb(
             documentFile = documentFile,
             scanned = scanned,
             sourceFolder = childFolderPath("", documentFile.name),
+            convertCbrToCbz = convertCbrToCbz,
+            cbrCandidates = cbrCandidates,
             destination = pendingDocuments
         )
     }
 
-    val total = pendingDocuments.size
-    if (total == 0) {
-        return
+    if (pendingDocuments.isEmpty() && cbrCandidates.isEmpty()) {
+        return CbrConversionSummary()
+    }
+
+    val totalUnits = pendingDocuments.size + cbrCandidates.size * 2
+    var completedUnits = 0
+    var lastReportedProgress = 0
+
+    suspend fun reportConversionProgress() {
+        val progress = ((completedUnits.toDouble() / totalUnits) * 100).toInt()
+        if (progress > lastReportedProgress) {
+            lastReportedProgress = progress
+            onProgress(progress)
+        }
     }
 
     onProgress(0)
 
+    val conversionManager = CbrConversionManager(context)
+    val failures = mutableListOf<CbrConversionFailure>()
+    var convertedCount = 0
+    var failedCount = 0
+    val coroutineContext = currentCoroutineContext()
+    val checkActive = { coroutineContext.ensureActive() }
+
+    for ((documentFile, parentFolder, sourceFolder) in cbrCandidates) {
+        currentCoroutineContext().ensureActive()
+        when (
+            val outcome = conversionManager.convert(
+                sourceFile = documentFile,
+                parentFolder = parentFolder,
+                checkActive = checkActive
+            )
+        ) {
+            is CbrConversionOutcome.Converted -> {
+                convertedCount++
+                completedUnits++
+                pendingDocuments += PendingDocument(
+                    documentFile = outcome.targetFile,
+                    sourceFolder = sourceFolder,
+                    format = DocumentFormat.CBZ
+                )
+                reportConversionProgress()
+            }
+
+            is CbrConversionOutcome.Failed -> {
+                failedCount++
+                failures += outcome.failures
+                completedUnits += 2
+                reportConversionProgress()
+            }
+        }
+    }
+
+    if (cbrCandidates.isNotEmpty()) {
+        Log.i(
+            TAG,
+            "CBR conversion summary: $convertedCount converted, $failedCount failed"
+        )
+    }
+
+    if (pendingDocuments.isEmpty()) {
+        return CbrConversionSummary(
+            convertedCount = convertedCount,
+            failedCount = failedCount,
+            failures = failures
+        )
+    }
+
     val semaphore = Semaphore(permits = 10)
     val progressMutex = Mutex()
-    var completed = 0
-    var lastReportedProgress = 0
 
     coroutineScope {
-        for (pending in pendingDocuments) {
+        for ((documentFile, sourceFolder, format, folderImages) in pendingDocuments) {
             launch(Dispatchers.IO) {
                 currentCoroutineContext().ensureActive()
                 semaphore.withPermit {
                     addDocumentToDb(
                         context = context,
-                        documentFile = pending.documentFile,
-                        sourceFolder = pending.sourceFolder,
+                        documentFile = documentFile,
+                        sourceFolder = sourceFolder,
+                        format = format,
+                        folderImages = folderImages,
                         dao = dao
                     )
                 }
 
                 progressMutex.withLock {
-                    completed++
-                    val progress = ((completed.toDouble() / total) * 100).toInt()
+                    completedUnits++
+                    val progress = ((completedUnits.toDouble() / totalUnits) * 100).toInt()
                     if (progress > lastReportedProgress) {
                         lastReportedProgress = progress
                         onProgress(progress)
@@ -153,31 +306,73 @@ suspend fun addDocumentsToDb(
             }
         }
     }
+
+    return CbrConversionSummary(
+        convertedCount = convertedCount,
+        failedCount = failedCount,
+        failures = failures
+    )
 }
 
 private suspend fun collectDocuments(
     documentFile: DocumentFile,
     scanned: List<Uri?>,
     sourceFolder: String,
+    convertCbrToCbz: Boolean,
+    cbrCandidates: MutableList<PendingCbr>,
     destination: MutableList<PendingDocument>
 ) {
     currentCoroutineContext().ensureActive()
+    if (isHiddenName(documentFile.name)) {
+        return
+    }
 
-    val files = documentFile
-        .listFiles()
-        .filterNot { df -> scanned.contains(df.uri) && df.exists() }
+    val files = documentFile.listFiles().filterNot { isHiddenName(it.name) }
+    val directFiles = files.filter { it.isFile }
+    val directImages = directFiles.filter { isFolderImageName(it.name) }
+    val hasDirectSupportedDocument = directFiles.any {
+        detectDocumentFormat(it.type, it.name) != null
+    }
+
+    if (
+        directImages.isNotEmpty() &&
+        !hasDirectSupportedDocument &&
+        !(scanned.contains(documentFile.uri) && documentFile.exists())
+    ) {
+        destination += PendingDocument(
+            documentFile = documentFile,
+            sourceFolder = sourceFolder,
+            format = DocumentFormat.IMAGE_FOLDER,
+            folderImages = directImages
+        )
+    }
 
     for (file in files) {
-        if (file.isFile && file.isSupportedDocument()) {
-            destination += PendingDocument(
-                documentFile = file,
-                sourceFolder = sourceFolder
-            )
+        if (file.isFile) {
+            if (convertCbrToCbz && isCbrConversionCandidate(file.type, file.name)) {
+                cbrCandidates += PendingCbr(
+                    documentFile = file,
+                    parentFolder = documentFile,
+                    sourceFolder = sourceFolder
+                )
+                continue
+            }
+            if (scanned.contains(file.uri) && file.exists()) continue
+            val detectedFormat = detectDocumentFormat(file.type, file.name)
+            if (detectedFormat != null) {
+                destination += PendingDocument(
+                    documentFile = file,
+                    sourceFolder = sourceFolder,
+                    format = detectedFormat.format
+                )
+            }
         } else if (file.isDirectory) {
             collectDocuments(
                 documentFile = file,
                 scanned = scanned,
                 sourceFolder = childFolderPath(sourceFolder, file.name),
+                convertCbrToCbz = convertCbrToCbz,
+                cbrCandidates = cbrCandidates,
                 destination = destination
             )
         }
@@ -188,12 +383,24 @@ private suspend fun addDocumentToDb(
     context: Context,
     documentFile: DocumentFile,
     sourceFolder: String,
+    format: DocumentFormat,
+    folderImages: List<DocumentFile>,
     dao: DocumentDao
 ) {
+    if (format == DocumentFormat.IMAGE_FOLDER) {
+        addImageFolderToDb(
+            documentFile = documentFile,
+            sourceFolder = sourceFolder,
+            folderImages = folderImages,
+            dao = dao
+        )
+        return
+    }
+
     val fileUri = documentFile.uri
     val fileName = documentFile.name
     val nameWithoutExtension = documentNameWithoutExtension(fileName)
-    val metadata = getDocumentMetadata(context, fileUri)
+    val metadata = getDocumentMetadata(context, fileUri, format)
     val documentName = metadata?.title?.takeIf { it.isNotBlank() } ?: nameWithoutExtension
 
     val documentId = documentFile.getDocumentFileMd5(context.contentResolver)
@@ -202,7 +409,7 @@ private suspend fun addDocumentToDb(
         return
     }
 
-    val comicSeries = if (isCbzDocument(documentFile.type, documentFile.name)) {
+    val comicSeries = if (format == DocumentFormat.CBZ) {
         readComicSeriesMetadata(context, fileUri)
     } else {
         null
@@ -221,13 +428,54 @@ private suspend fun addDocumentToDb(
             currentPage = 0,
             sizeInMb = metadata?.sizeInMb ?: 0.0,
             lastRead = null,
-            type = fileName
-                ?.substringAfterLast('.', missingDelimiterValue = "")
-                ?.uppercase()
-                .orEmpty(),
-            autoTrackable = isAutoTrackable(documentFile.type, documentFile.name)
+            type = format.name,
+            autoTrackable = format.autoTrackable
         )
     )
+}
+
+private suspend fun addImageFolderToDb(
+    documentFile: DocumentFile,
+    sourceFolder: String,
+    folderImages: List<DocumentFile>,
+    dao: DocumentDao
+) {
+    val documentId = getDirectoryDocumentMd5(documentFile.uri)
+    if (documentId == null) {
+        Log.e(TAG, "Skipping unreadable image folder: ${documentFile.name}")
+        return
+    }
+
+    val folderName = documentFile.name?.trim().orEmpty().ifEmpty { "Unknown" }
+    val sizeInMb = folderImages
+        .sumOf { it.length().coerceAtLeast(0L) }
+        .toDouble() / (1024 * 1024)
+
+    dao.insertDocument(
+        LLDocument(
+            id = documentId,
+            contentUri = documentFile.uri,
+            name = folderName,
+            sourceFolder = sourceFolder,
+            pages = folderImages.size,
+            currentPage = 0,
+            sizeInMb = (sizeInMb * 100).roundToInt() / 100.0,
+            lastRead = null,
+            type = DOCUMENT_TYPE_IMAGE_FOLDER,
+            autoTrackable = true
+        )
+    )
+}
+
+private fun getDirectoryDocumentMd5(uri: Uri): String? {
+    return try {
+        val md = MessageDigest.getInstance("MD5")
+        md.update(uri.toString().toByteArray(Charsets.UTF_8))
+        md.digest().joinToString("") { "%02x".format(it) }
+    } catch (e: Exception) {
+        Log.e(TAG, "Could not generate MD5 for directory $uri: ${e.message}")
+        null
+    }
 }
 
 data class DocumentMetadata(
@@ -243,11 +491,16 @@ data class DocumentMetadata(
  *
  * @param context The context for accessing the content resolver.
  * @param uri The Uri of the document file.
+ * @param format The detected document format.
  * @return [DocumentMetadata] if data is available or null
  */
-private fun getDocumentMetadata(context: Context, uri: Uri): DocumentMetadata? {
+private fun getDocumentMetadata(
+    context: Context,
+    uri: Uri,
+    format: DocumentFormat
+): DocumentMetadata? {
     var cursor: Cursor? = null
-    val mimeType = context.contentResolver.getType(uri).toString()
+    val mimeType = format.mimeTypes.first()
     var fileSize = 0L
     fun roundToTwoDecimalPlaces(number: Double): Double {
         return (number * 100).roundToInt() / 100.0
@@ -263,6 +516,7 @@ private fun getDocumentMetadata(context: Context, uri: Uri): DocumentMetadata? {
                     Cursor.FIELD_TYPE_INTEGER,
                     Cursor.FIELD_TYPE_FLOAT,
                     Cursor.FIELD_TYPE_STRING -> cursor.getString(idx)?.toLongOrNull() ?: 0L
+
                     else -> 0L
                 }
             }

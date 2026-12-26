@@ -11,6 +11,7 @@ import com.enoch02.resources.workers.backup_restore.BackupRestoreRepository
 import com.enoch02.resources.workers.backup_restore.WorkManagerBackRestoreRepository
 import com.enoch02.resources.workers.file_scan.DocumentScanRepository
 import com.enoch02.resources.workers.file_scan.WorkManagerDocumentScanRepository
+import com.enoch02.settings.SettingsRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -48,13 +49,15 @@ class WorkerModule {
         bookCoverRepository: Provider<BookCoverRepository>,
         libraryDeletionRepository: Provider<LibraryDeletionRepository>,
         csvManager: Provider<CSVManager>,
-        zipJsonBackupManager: Provider<ZipJsonBackupManager>
+        zipJsonBackupManager: Provider<ZipJsonBackupManager>,
+        settingsRepository: Provider<SettingsRepository>
     ) =
         WorkerFactory(
             documentDao,
             bookCoverRepository,
             libraryDeletionRepository,
             csvManager,
-            zipJsonBackupManager
+            zipJsonBackupManager,
+            settingsRepository
         )
 }

@@ -22,6 +22,7 @@ rootProject.name = "LiteraryLinc"
 include(":app")
 include(":core")
 include(":core:database")
+include(":core:series")
 include(":features")
 include(":features:booklist")
 include(":features:modifybook")

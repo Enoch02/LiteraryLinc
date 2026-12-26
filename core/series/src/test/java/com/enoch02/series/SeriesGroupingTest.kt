@@ -1,14 +1,7 @@
-package com.enoch02.database
+package com.enoch02.series
 
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.Book.Companion.BookType
-import com.enoch02.database.model.SeriesItemMetadata
-import com.enoch02.database.model.SeriesProgressItem
-import com.enoch02.database.model.calculateSeriesProgress
-import com.enoch02.database.model.groupSeriesItems
-import com.enoch02.database.model.normalizeSeriesName
-import com.enoch02.database.model.suggestSeriesGroups
-import com.enoch02.database.model.toSeriesProgressItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,7 +12,38 @@ class SeriesGroupingTest {
     @Test
     fun normalizesSeriesNames() {
         assertEquals("saga deluxe", normalizeSeriesName("  Saga   DELUXE  "))
+        assertEquals("slam dunk", normalizeSeriesName("  Slam-Dunk!!  "))
+        assertEquals("cafe society", normalizeSeriesName("Café Society"))
+        assertEquals("the sandman preludes and nocturnes", normalizeSeriesName("The Sandman: Preludes and Nocturnes"))
         assertEquals("", normalizeSeriesName("   "))
+    }
+
+    @Test
+    fun groupsSimilarExplicitSeriesNames() {
+        val items = listOf(
+            item("1", "Sandman 1", seriesName = "The Sandman: Preludes and Nocturnes", seriesVolume = 1),
+            item("2", "Sandman 2", seriesName = "the sandman - preludes and nocturnes", seriesVolume = 2)
+        )
+
+        val group = groupSeriesItems(items, TestItem::metadata, TestItem::progress).groups.single()
+
+        assertEquals("the sandman preludes and nocturnes", group.normalizedName)
+        assertEquals(listOf("1", "2"), group.items.map { it.id })
+    }
+
+    @Test
+    fun keepsSimilarButDistinctExplicitSeriesSeparate() {
+        val items = listOf(
+            item("1", "Slam Dunk 1", seriesName = "Slam Dunk", seriesVolume = 1),
+            item("2", "Slam Dunk Deluxe 1", seriesName = "Slam Dunk Deluxe", seriesVolume = 1)
+        )
+
+        val result = groupSeriesItems(items, TestItem::metadata, TestItem::progress)
+
+        assertEquals(
+            setOf("Slam Dunk", "Slam Dunk Deluxe"),
+            result.groups.map { it.name }.toSet()
+        )
     }
 
     @Test
@@ -123,7 +147,7 @@ class SeriesGroupingTest {
     }
 
     @Test
-    fun suggestsFolderGroupForComicFormatsOnly() {
+    fun suggestsFolderGroupForSupportedFormats() {
         val items = listOf(
             item("1", "001", sourceFolder = "Comics/Saga", itemType = "CBZ"),
             item("2", "002", sourceFolder = "Comics/Saga", itemType = "CBZ"),
@@ -135,13 +159,128 @@ class SeriesGroupingTest {
 
         assertEquals(1, suggestions.size)
         assertEquals("Saga", suggestions.single().name)
-        assertEquals(setOf("1", "2"), suggestions.single().items.map { it.item.id }.toSet())
+        assertEquals(
+            setOf("1", "2", "3", "4"),
+            suggestions.single().items.map { it.item.id }.toSet()
+        )
     }
 
     @Test
     fun folderSuggestionRequiresAtLeastTwoItems() {
         val items = listOf(
             item("1", "001", sourceFolder = "Comics/Saga", itemType = "CBZ")
+        )
+
+        assertTrue(suggestSeriesGroups(items, TestItem::metadata).isEmpty())
+    }
+
+    @Test
+    fun rootFolderItemsAreNotSuggestedAsSeries() {
+        val items = listOf(
+            item("1", "random_comic", sourceFolder = "Books", itemType = "CBZ"),
+            item("2", "book1", sourceFolder = "Books", itemType = "PDF"),
+            item("3", "book2", sourceFolder = "Books", itemType = "PDF"),
+            item("4", "book3", sourceFolder = "Books", itemType = "EPUB")
+        )
+
+        assertTrue(suggestSeriesGroups(items, TestItem::metadata).isEmpty())
+    }
+
+    @Test
+    fun suggestsSeriesForImageFoldersInNestedSubfolders() {
+        val items = listOf(
+            item(
+                "1",
+                "Absolute Wonder Woman 001",
+                sourceFolder = "LiteraryLinc/Absolute Wonder Woman/Absolute Wonder Woman 001",
+                itemType = "IMAGE_FOLDER"
+            ),
+            item(
+                "2",
+                "Absolute Wonder Woman 002",
+                sourceFolder = "LiteraryLinc/Absolute Wonder Woman/Absolute Wonder Woman 002",
+                itemType = "IMAGE_FOLDER"
+            )
+        )
+
+        val suggestion = suggestSeriesGroups(items, TestItem::metadata).single()
+
+        assertEquals("Absolute Wonder Woman", suggestion.name)
+        assertEquals(setOf("1", "2"), suggestion.items.map { it.item.id }.toSet())
+    }
+
+    @Test
+    fun imageFoldersInRootFolderAreNotSuggestedAsSeries() {
+        val items = listOf(
+            item("1", "Issue 1", sourceFolder = "LiteraryLinc/Issue 1", itemType = "IMAGE_FOLDER"),
+            item("2", "Issue 2", sourceFolder = "LiteraryLinc/Issue 2", itemType = "IMAGE_FOLDER")
+        )
+
+        assertTrue(suggestSeriesGroups(items, TestItem::metadata).isEmpty())
+    }
+
+    @Test
+    fun imageFolderTypeIsCaseInsensitiveForGrouping() {
+        val items = listOf(
+            item("1", "Issue 1", sourceFolder = "Root/Saga/Issue 1", itemType = "image_folder"),
+            item("2", "Issue 2", sourceFolder = "Root/Saga/Issue 2", itemType = "Image_Folder")
+        )
+
+        val suggestion = suggestSeriesGroups(items, TestItem::metadata).single()
+
+        assertEquals("Saga", suggestion.name)
+    }
+
+    @Test
+    fun suggestsFolderSeriesOnlyForItemsInSubfolders() {
+        val items = listOf(
+            item("1", "book1", sourceFolder = "Books", itemType = "PDF"),
+            item("2", "book2", sourceFolder = "Books", itemType = "PDF"),
+            item("3", "Saga 1", sourceFolder = "Books/Saga", itemType = "PDF"),
+            item("4", "Saga 2", sourceFolder = "Books/Saga", itemType = "PDF")
+        )
+
+        val suggestions = suggestSeriesGroups(items, TestItem::metadata)
+
+        assertEquals(1, suggestions.size)
+        assertEquals("Saga", suggestions.single().name)
+        assertEquals(setOf("3", "4"), suggestions.single().items.map { it.item.id }.toSet())
+    }
+
+    @Test
+    fun suggestsSeriesFromBareIssueNumbers() {
+        val items = listOf(
+            item("1", "Absolute Wonder Woman 001"),
+            item("2", "Absolute Wonder Woman 002")
+        )
+
+        val suggestion = suggestSeriesGroups(items, TestItem::metadata).single()
+
+        assertEquals("absolute wonder woman", suggestion.normalizedName)
+        assertEquals("Absolute Wonder Woman", suggestion.name)
+        assertEquals(listOf("1", "2"), suggestion.items.map { it.item.id })
+        assertEquals(listOf(1, 2), suggestion.items.map { it.seriesVolume })
+    }
+
+    @Test
+    fun suggestsSeriesFromBareIssueNumbersWithReleaseTags() {
+        val items = listOf(
+            item("1", "Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)"),
+            item("2", "Absolute Wonder Woman 002 (2025) (Digital) (Pyrate-DCP)")
+        )
+
+        val suggestion = suggestSeriesGroups(items, TestItem::metadata).single()
+
+        assertEquals("absolute wonder woman", suggestion.normalizedName)
+        assertEquals("Absolute Wonder Woman", suggestion.name)
+        assertEquals(listOf(1, 2), suggestion.items.map { it.seriesVolume })
+    }
+
+    @Test
+    fun doesNotTreatFourDigitYearAsBareIssueNumber() {
+        val items = listOf(
+            item("1", "The Sandman 2024"),
+            item("2", "The Sandman 2025")
         )
 
         assertTrue(suggestSeriesGroups(items, TestItem::metadata).isEmpty())
@@ -157,6 +296,19 @@ class SeriesGroupingTest {
         val suggestion = suggestSeriesGroups(items, TestItem::metadata).single()
 
         assertEquals("saga", suggestion.normalizedName)
+        assertEquals(setOf("1", "2"), suggestion.items.map { it.item.id }.toSet())
+    }
+
+    @Test
+    fun mergesTitleAndFolderSuggestionsWithSimilarNames() {
+        val items = listOf(
+            item("1", "Slam-Dunk Vol. 1", sourceFolder = "Comics/Slam Dunk", itemType = "CBZ"),
+            item("2", "002", sourceFolder = "Comics/Slam Dunk", itemType = "CBZ")
+        )
+
+        val suggestion = suggestSeriesGroups(items, TestItem::metadata).single()
+
+        assertEquals("slam dunk", suggestion.normalizedName)
         assertEquals(setOf("1", "2"), suggestion.items.map { it.item.id }.toSet())
     }
 
