@@ -19,6 +19,12 @@ data class LLDocument(
     @ColumnInfo(defaultValue = "''")
     val seriesName: String = "",
     val seriesVolume: Int? = null,
+    @ColumnInfo(defaultValue = "'none'")
+    val seriesSource: String = SeriesSource.NONE.strName,
+    @ColumnInfo(defaultValue = "0")
+    val manualFields: Int = 0,
+    @ColumnInfo(defaultValue = "''")
+    val scanRootUri: String = "",
     @ColumnInfo(defaultValue = "''")
     val sourceFolder: String = "",
     val pages: Int = 0,

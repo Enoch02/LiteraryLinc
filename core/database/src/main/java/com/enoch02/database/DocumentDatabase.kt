@@ -13,11 +13,12 @@ import com.enoch02.database.model.LLDocument
 
 @Database(
     entities = [LLDocument::class],
-    version = 4,
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
-        AutoMigration(from = 3, to = 4, spec = ComicAutoTrackingMigrationSpec::class)
+        AutoMigration(from = 3, to = 4, spec = ComicAutoTrackingMigrationSpec::class),
+        AutoMigration(from = 4, to = 5, spec = DocumentSeriesMigrationSpec::class)
     ],
     exportSchema = true
 )
@@ -29,5 +30,17 @@ abstract class DocumentDatabase : RoomDatabase() {
 class ComicAutoTrackingMigrationSpec : AutoMigrationSpec {
     override fun onPostMigrate(db: SupportSQLiteDatabase) {
         db.execSQL("UPDATE documents SET autoTrackable = 1 WHERE UPPER(type) = 'CBZ'")
+    }
+}
+
+class DocumentSeriesMigrationSpec : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            UPDATE documents
+            SET seriesSource = 'metadata'
+            WHERE seriesName IS NOT NULL AND TRIM(seriesName) <> ''
+            """.trimIndent()
+        )
     }
 }

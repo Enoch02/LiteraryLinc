@@ -14,6 +14,10 @@ data class Book(
     @ColumnInfo(defaultValue = "''")
     val seriesName: String = "",
     val seriesVolume: Int? = null,
+    @ColumnInfo(defaultValue = "'none'")
+    val seriesSource: String = SeriesSource.NONE.strName,
+    @ColumnInfo(defaultValue = "0")
+    val manualFields: Int = 0,
     val pagesRead: Int = 0,
     val pageCount: Int = 0,
     val dateStarted: Long? = null,
