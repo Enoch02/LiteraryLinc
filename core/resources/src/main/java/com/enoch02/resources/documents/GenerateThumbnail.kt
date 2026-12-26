@@ -1,4 +1,4 @@
-package com.enoch02.resources.workers.file_scan.util
+package com.enoch02.resources.documents
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -19,7 +19,6 @@ import com.enoch02.resources.archive.copyWithLimit
 import com.enoch02.resources.archive.fallbackCopyLimit
 import com.enoch02.resources.archive.openZipFile
 import com.enoch02.resources.archive.selectCoverEntry
-import com.enoch02.resources.documents.listImageFolderFiles
 import nl.siegmann.epublib.epub.EpubReader
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile

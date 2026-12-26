@@ -15,9 +15,9 @@ import com.enoch02.resources.workers.CBR_CONVERSION_FAILED_COUNT_KEY
 import com.enoch02.resources.workers.CBR_CONVERSION_FAILURES_KEY
 import com.enoch02.resources.FILE_SCAN_NOTIFICATION_ID
 import com.enoch02.resources.workers.PROGRESS_KEY
-import com.enoch02.resources.workers.file_scan.util.CbrConversionSummary
-import com.enoch02.resources.workers.file_scan.util.addDocumentsToDb
-import com.enoch02.resources.workers.file_scan.util.hasHiddenFolderSegment
+import com.enoch02.resources.documents.CbrConversionSummary
+import com.enoch02.resources.documents.addDocumentsToDb
+import com.enoch02.resources.documents.hasHiddenFolderSegment
 import com.enoch02.resources.archive.convert.encodeConversionFailures
 import com.enoch02.settings.SettingsRepository
 import dagger.assisted.Assisted

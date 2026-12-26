@@ -1,4 +1,4 @@
-package com.enoch02.resources.workers.file_scan.util
+package com.enoch02.resources.documents
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

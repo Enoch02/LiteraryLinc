@@ -1,17 +1,5 @@
-package com.enoch02.resources
+package com.enoch02.resources.documents
 
-import com.enoch02.resources.workers.file_scan.util.DetectedDocumentFormat
-import com.enoch02.resources.workers.file_scan.util.DetectionSource
-import com.enoch02.resources.workers.file_scan.util.DocumentFormat
-import com.enoch02.resources.workers.file_scan.util.childFolderPath
-import com.enoch02.resources.workers.file_scan.util.detectDocumentFormat
-import com.enoch02.resources.workers.file_scan.util.documentNameWithoutExtension
-import com.enoch02.resources.workers.file_scan.util.isAutoTrackable
-import com.enoch02.resources.workers.file_scan.util.isCbzDocument
-import com.enoch02.resources.workers.file_scan.util.hasHiddenFolderSegment
-import com.enoch02.resources.workers.file_scan.util.isCbrConversionCandidate
-import com.enoch02.resources.workers.file_scan.util.isHiddenName
-import com.enoch02.resources.workers.file_scan.util.isSupportedDocument
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
