@@ -65,8 +65,8 @@ class BookDaoTest {
         bookDao.insertBook(book)
 
         bookDao.deleteBook(1)
-        val fetchedBook = bookDao.getBookById(1)
-        Assert.assertNull(fetchedBook)
+        val fetchedBooks = bookDao.getBooksNonFlow()
+        Assert.assertFalse(fetchedBooks.any { it.id == 1 })
     }
 
     @Test

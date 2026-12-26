@@ -14,9 +14,7 @@ import com.enoch02.resources.extensions.uniqueAdd
 import com.enoch02.resources.extensions.uniqueAddAll
 import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.series.SeriesGrouping
-import com.enoch02.series.SeriesGroupingPolicy
 import com.enoch02.series.SeriesRepository
-import com.enoch02.series.SeriesSuggestion
 import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -81,31 +79,8 @@ class BookListViewModel @Inject constructor(
         sorting: Sorting,
         status: StatusFilter
     ): Flow<SeriesGrouping<Book>> = seriesRepository.observeGroupedBooks(
-        books = getBooks(filter, sorting, status),
-        policy = SeriesGroupingPolicy.AUTO_FALLBACK
+        books = getBooks(filter, sorting, status)
     )
-
-    fun getGroupingSuggestions(
-        filter: Int,
-        status: StatusFilter
-    ): Flow<List<SeriesSuggestion<Book>>> {
-        val filteredBooks = filterStatus(status, filterBooks(filter))
-        return seriesRepository.observeBookSuggestions(filteredBooks)
-    }
-
-    fun getUngroupedBooks(filter: Int, status: StatusFilter): Flow<List<Book>> =
-        seriesRepository.observeUngroupedBooks(
-            filterStatus(status, filterBooks(filter))
-        )
-
-    fun applySeriesAssignments(
-        seriesName: String,
-        assignments: Map<Int, Int?>
-    ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            seriesRepository.applyBookSeriesAssignments(seriesName, assignments)
-        }
-    }
 
     private fun filterBooks(filter: Int): Flow<List<Book>> {
         return if (filter == 0) {

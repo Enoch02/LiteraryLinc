@@ -16,8 +16,8 @@ import com.enoch02.resources.createProgressNotificationChannel
 import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.resources.COVER_SCAN_NOTIFICATION_ID
 import com.enoch02.resources.workers.PROGRESS_KEY
+import com.enoch02.resources.documents.SeriesResolutionService
 import com.enoch02.resources.documents.generateThumbnail
-import com.enoch02.resources.archive.readComicSeriesMetadata
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 
@@ -29,7 +29,8 @@ class DocumentMaintenanceWorker @AssistedInject constructor(
     @Assisted parameters: WorkerParameters,
     private val bookCoverRepository: BookCoverRepository,
     private val documentDao: DocumentDao,
-    private val libraryDeletionRepository: LibraryDeletionRepository
+    private val libraryDeletionRepository: LibraryDeletionRepository,
+    private val seriesResolutionService: SeriesResolutionService
 ) : CoroutineWorker(ctx, parameters) {
     override suspend fun doWork(): Result {
         createProgressNotificationChannel(applicationContext)
@@ -65,38 +66,20 @@ class DocumentMaintenanceWorker @AssistedInject constructor(
             }
 
             documents.forEachIndexed { index, document ->
-                var updatedDocument = document
-                if (document.type.equals(
-                        "CBZ",
-                        ignoreCase = true
-                    ) && document.seriesName.isBlank()
-                ) {
-                    val comicSeries = document.contentUri?.let {
-                        readComicSeriesMetadata(applicationContext, it)
-                    }
-                    if (comicSeries != null) {
-                        updatedDocument = document.copy(
-                            seriesName = comicSeries.seriesName,
-                            seriesVolume = comicSeries.seriesVolume
-                        )
-                        documentDao.updateDocument(updatedDocument)
-                    }
-                }
-
                 if (!coversSnapshot.containsKey(document.cover)) {
-                    val bitmap = updatedDocument.contentUri?.generateThumbnail(
+                    val bitmap = document.contentUri?.generateThumbnail(
                         context = applicationContext,
-                        documentType = updatedDocument.type
+                        documentType = document.type
                     )
 
                     if (bitmap != null) {
                         try {
                             bookCoverRepository.saveCoverFromBitmap(
                                 bitmap = bitmap,
-                                name = updatedDocument.id
+                                name = document.id
                             )
                                 .onSuccess { name ->
-                                    documentDao.updateDocument(updatedDocument.copy(cover = name))
+                                    documentDao.updateDocument(document.copy(cover = name))
                                     Log.d(TAG, "getCovers: cover created for ${document.name}")
                                 }
                                 .onFailure { e ->
@@ -126,6 +109,7 @@ class DocumentMaintenanceWorker @AssistedInject constructor(
                 documentDao.getDocumentsNonFlow(),
                 applicationContext
             )
+            seriesResolutionService.resolveAndPersist(reconcileLinks = true)
             libraryDeletionRepository.deleteUnusedCovers()
                 .onFailure { e ->
                     Log.e(TAG, "doWork: could not remove unused covers: ${e.message}")

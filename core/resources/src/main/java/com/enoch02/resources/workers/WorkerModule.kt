@@ -4,6 +4,7 @@ import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.export_and_import.csv.CSVManager
 import com.enoch02.database.export_and_import.zipjson.ZipJsonBackupManager
+import com.enoch02.resources.documents.SeriesResolutionService
 import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.settings.SettingsRepository
 import dagger.Module
@@ -23,7 +24,8 @@ class WorkerModule {
         libraryDeletionRepository: Provider<LibraryDeletionRepository>,
         csvManager: Provider<CSVManager>,
         zipJsonBackupManager: Provider<ZipJsonBackupManager>,
-        settingsRepository: Provider<SettingsRepository>
+        settingsRepository: Provider<SettingsRepository>,
+        seriesResolutionService: Provider<SeriesResolutionService>
     ) =
         WorkerFactory(
             documentDao,
@@ -31,6 +33,7 @@ class WorkerModule {
             libraryDeletionRepository,
             csvManager,
             zipJsonBackupManager,
-            settingsRepository
+            settingsRepository,
+            seriesResolutionService
         )
 }

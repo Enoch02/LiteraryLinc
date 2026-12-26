@@ -62,14 +62,6 @@ object LLString {
     val seriesProgress = R.string.series_progress
     val seriesCompletedCount = R.string.series_completed_count
     val ungroupedBooks = R.string.ungrouped_books
-    val seriesSuggestions = R.string.series_suggestions
-    val seriesSuggestionsEmpty = R.string.series_suggestions_empty
-    val previewSeriesSuggestions = R.string.preview_series_suggestions
-    val addBookToSeries = R.string.add_book_to_series
-    val addBookToGroup = R.string.add_book_to_group
-    val removeFromGroup = R.string.remove_from_group
-    val seriesVolumeNumber = R.string.series_volume_number
-    val noBooksAvailable = R.string.no_books_available
     val apply = R.string.apply
     val seriesCompletedItems = R.string.series_completed_items
     val expandSeriesGroup = R.string.expand_series_group

@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.SeriesSource
+import com.enoch02.database.model.SharedMetadataField
+import com.enoch02.database.sync.BookDocumentDataManager
 import com.enoch02.resources.library.LibraryDeletionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +18,7 @@ import javax.inject.Inject
 @HiltViewModel
 class ModifyBookViewModel @Inject constructor(
     private val bookDao: BookDao,
+    private val bookDocumentDataManager: BookDocumentDataManager,
     private val bookCoverRepository: BookCoverRepository,
     private val libraryDeletionRepository: LibraryDeletionRepository
 ) : ViewModel() {
@@ -72,7 +76,18 @@ class ModifyBookViewModel @Inject constructor(
                 seriesName = seriesName,
                 seriesVolume = seriesVolume,
                 chaptersRead = chaptersRead,
-                totalChapters = totalChapters
+                totalChapters = totalChapters,
+                seriesSource = if (seriesName.isNotBlank()) {
+                    SeriesSource.MANUAL.strName
+                } else {
+                    SeriesSource.NONE.strName
+                },
+                manualFields = if (seriesName.isNotBlank()) {
+                    SharedMetadataField.SERIES_NAME.bit or
+                            SharedMetadataField.SERIES_VOLUME.bit
+                } else {
+                    0
+                }
             )
 
             bookDao.insertBook(newBook)
@@ -109,6 +124,7 @@ class ModifyBookViewModel @Inject constructor(
         totalChapters: String = "0"
     ): Result<Unit> {
         try {
+            val existingBook = bookDao.getBookById(id)
             val fileName = coverImageUri?.let { bookCoverRepository.copyCover(it) }
             val book = Book.createBook(
                 id = id,
@@ -132,10 +148,12 @@ class ModifyBookViewModel @Inject constructor(
                 seriesName = seriesName,
                 seriesVolume = seriesVolume,
                 chaptersRead = chaptersRead,
-                totalChapters = totalChapters
+                totalChapters = totalChapters,
+                seriesSource = existingBook.seriesSource,
+                manualFields = existingBook.manualFields
             )
 
-            bookDao.updateBook(book)
+            bookDocumentDataManager.updateBookFromBooklist(book)
             if (!coverImageName.isNullOrBlank() && coverImageName != book.coverImageName) {
                 libraryDeletionRepository.deleteCoverIfUnused(coverImageName)
             }

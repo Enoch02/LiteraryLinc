@@ -8,6 +8,7 @@ import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.export_and_import.csv.CSVManager
 import com.enoch02.database.export_and_import.zipjson.ZipJsonBackupManager
+import com.enoch02.resources.documents.SeriesResolutionService
 import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.resources.workers.backup_restore.BackupWorker
 import com.enoch02.resources.workers.backup_restore.RestoreWorker
@@ -24,7 +25,8 @@ class WorkerFactory(
     private val libraryDeletionRepository: Provider<LibraryDeletionRepository>,
     private val csvManager: Provider<CSVManager>,
     private val zipJsonBackupManager: Provider<ZipJsonBackupManager>,
-    private val settingsRepository: Provider<SettingsRepository>
+    private val settingsRepository: Provider<SettingsRepository>,
+    private val seriesResolutionService: Provider<SeriesResolutionService>
 ) : WorkerFactory() {
     override fun createWorker(
         appContext: Context,
@@ -37,7 +39,8 @@ class WorkerFactory(
                     appContext,
                     workerParameters,
                     documentDao.get(),
-                    settingsRepository.get()
+                    settingsRepository.get(),
+                    seriesResolutionService.get()
                 )
             }
 
@@ -48,6 +51,7 @@ class WorkerFactory(
                     bookCoverRepository.get(),
                     documentDao.get(),
                     libraryDeletionRepository.get(),
+                    seriesResolutionService.get()
                 )
             }
 

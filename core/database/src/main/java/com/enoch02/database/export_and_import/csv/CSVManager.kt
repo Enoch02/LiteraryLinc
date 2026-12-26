@@ -8,6 +8,8 @@ import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.export_and_import.BackupImportConflictMode
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.SeriesSource
+import com.enoch02.database.model.SharedMetadataField
 import com.enoch02.database.util.Base64Functions
 import com.enoch02.database.util.formatEpochAsString
 import com.enoch02.database.util.getEpochFromString
@@ -60,7 +62,9 @@ class CSVManager(
                         "Cover Image[Base64]",
                         "Notes",
                         "Status",
-                        "Linked file md5"
+                        "Linked file md5",
+                        "Series Source",
+                        "Manual Fields"
                     )
 
                     csvWriter.writeNext(header)
@@ -97,7 +101,9 @@ class CSVManager(
                             encodedImage,
                             it.notes,
                             it.status,
-                            it.documentMd5
+                            it.documentMd5,
+                            it.seriesSource,
+                            it.manualFields.toString()
                         )
 
                         csvWriter.writeNext(row)
@@ -242,6 +248,19 @@ class CSVManager(
             decodedImage = bitmap
         }
 
+        val seriesName = restoreObj.seriesName.trim()
+        val seriesSource = when {
+            restoreObj.seriesSource.isNotBlank() ->
+                SeriesSource.fromName(restoreObj.seriesSource).strName
+            seriesName.isNotBlank() -> SeriesSource.MANUAL.strName
+            else -> SeriesSource.NONE.strName
+        }
+        val manualFields = restoreObj.manualFields ?: if (seriesName.isNotBlank()) {
+            SharedMetadataField.SERIES_NAME.bit or SharedMetadataField.SERIES_VOLUME.bit
+        } else {
+            0
+        }
+
         val restoredBook = Book(
             id = if (overwrite || existingBook != null) existingBook?.id else null,
             title = restoreObj.title,
@@ -260,7 +279,7 @@ class CSVManager(
                     bitmap = bitmap,
                     name = restoreObj.documentMd5 ?: Uuid.random().toString()
                 )
-            } ?: existingBook?.coverImageName,
+            },
             notes = restoreObj.notes,
             status = restoreObj.status,
             volumesRead = restoreObj.volumesRead ?: 0,
@@ -268,8 +287,10 @@ class CSVManager(
             chaptersRead = restoreObj.chaptersRead ?: 0,
             totalChapters = restoreObj.totalChapters ?: 0,
             documentMd5 = restoreObj.documentMd5,
-            seriesName = restoreObj.seriesName,
-            seriesVolume = restoreObj.seriesVolume
+            seriesName = seriesName,
+            seriesVolume = restoreObj.seriesVolume,
+            seriesSource = seriesSource,
+            manualFields = manualFields
         )
 
         val mergedBook = if (existingBook != null && !overwrite) {
@@ -284,7 +305,7 @@ class CSVManager(
                 isbn = restoredBook.isbn.ifBlank { existingBook.isbn },
                 genre = restoredBook.genre.ifBlank { existingBook.genre },
                 type = restoredBook.type.ifBlank { existingBook.type },
-                coverImageName = restoredBook.coverImageName,
+                coverImageName = restoredBook.coverImageName ?: existingBook.coverImageName,
                 notes = restoredBook.notes.ifBlank { existingBook.notes },
                 status = restoredBook.status.ifBlank { existingBook.status },
                 volumesRead = restoreObj.volumesRead?.let { restoredBook.volumesRead } ?: existingBook.volumesRead,
@@ -293,7 +314,13 @@ class CSVManager(
                 totalChapters = restoreObj.totalChapters?.let { restoredBook.totalChapters } ?: existingBook.totalChapters,
                 documentMd5 = restoredBook.documentMd5 ?: existingBook.documentMd5,
                 seriesName = restoredBook.seriesName.ifBlank { existingBook.seriesName },
-                seriesVolume = restoreObj.seriesVolume ?: existingBook.seriesVolume
+                seriesVolume = restoreObj.seriesVolume ?: existingBook.seriesVolume,
+                seriesSource = if (restoredBook.seriesName.isNotBlank()) {
+                    restoredBook.seriesSource
+                } else {
+                    existingBook.seriesSource
+                },
+                manualFields = existingBook.manualFields or restoredBook.manualFields
             )
         } else {
             restoredBook
@@ -373,5 +400,11 @@ data class CSVRestoreObject(
     val status: String = "",
 
     @CsvBindByName(column = "Linked file md5")
-    val documentMd5: String? = null
+    val documentMd5: String? = null,
+
+    @CsvBindByName(column = "Series Source")
+    val seriesSource: String = "",
+
+    @CsvBindByName(column = "Manual Fields")
+    val manualFields: Int? = null
 )

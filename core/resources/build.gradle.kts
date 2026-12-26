@@ -28,6 +28,7 @@ dependencies {
     implementation(libs.junrar)
     implementation(libs.slf4j.android)
     implementation(project(":core:database"))
+    implementation(project(":core:series"))
     implementation(project(":core:coverfile"))
     implementation(project(":core:settings"))
     implementation(libs.androidx.documentfile)

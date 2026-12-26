@@ -14,6 +14,10 @@ data class Book(
     @ColumnInfo(defaultValue = "''")
     val seriesName: String = "",
     val seriesVolume: Int? = null,
+    @ColumnInfo(defaultValue = "'none'")
+    val seriesSource: String = SeriesSource.NONE.strName,
+    @ColumnInfo(defaultValue = "0")
+    val manualFields: Int = 0,
     val pagesRead: Int = 0,
     val pageCount: Int = 0,
     val dateStarted: Long? = null,
@@ -75,7 +79,9 @@ data class Book(
             seriesName: String = "",
             seriesVolume: String = "",
             chaptersRead: String = "0",
-            totalChapters: String = "0"
+            totalChapters: String = "0",
+            seriesSource: String = SeriesSource.NONE.strName,
+            manualFields: Int = 0
         ): Book {
             val normalizedDateStarted = dateStarted?.let(::normalizeDateToUtcStartOfDay)
             val normalizedDateCompleted = dateCompleted?.let(::normalizeDateToUtcStartOfDay)
@@ -190,6 +196,8 @@ data class Book(
                 author = author,
                 seriesName = seriesName.trim(),
                 seriesVolume = parsedSeriesVolume,
+                seriesSource = seriesSource,
+                manualFields = manualFields,
                 pagesRead = parsedPagesRead,
                 pageCount = parsedPageCount,
                 dateStarted = normalizedDateStarted,

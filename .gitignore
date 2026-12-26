@@ -21,6 +21,7 @@ mupdf-lib/build/
 /.idea/AndroidProjectSystem.xml
 /.idea/doNotAskNotifications.xml
 /.idea/deploymentTargetSelector.xml
+/.idea/androidTestResultsUserPreferences.xml
 /local-docs
 
 # build-logic outputs

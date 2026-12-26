@@ -6,6 +6,8 @@ import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.export_and_import.BackupImportConflictMode
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.SeriesSource
+import com.enoch02.database.model.SharedMetadataField
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -151,6 +153,8 @@ class ZipJsonBackupManager(
         .put("author", author)
         .put("seriesName", seriesName)
         .put("seriesVolume", seriesVolume)
+        .put("seriesSource", seriesSource)
+        .put("manualFields", manualFields)
         .put("pagesRead", pagesRead)
         .put("pageCount", pageCount)
         .put("dateStarted", dateStarted)
@@ -170,29 +174,50 @@ class ZipJsonBackupManager(
         .put("documentMd5", documentMd5)
         .put("coverEntry", coverEntry)
 
-    private fun JSONObject.toBook(): Book = Book(
-        title = getString("title"),
-        author = optString("author"),
-        seriesName = optString("seriesName"),
-        seriesVolume = nullableInt("seriesVolume"),
-        pagesRead = optInt("pagesRead"),
-        pageCount = optInt("pageCount"),
-        dateStarted = nullableLong("dateStarted"),
-        dateCompleted = nullableLong("dateCompleted"),
-        timesReread = optInt("timesReread"),
-        personalRating = optInt("personalRating"),
-        isbn = optString("isbn"),
-        genre = optString("genre"),
-        type = optString("type"),
-        coverImageName = optString("coverImageName").takeIf(String::isNotEmpty),
-        notes = optString("notes"),
-        status = optString("status"),
-        volumesRead = optInt("volumesRead"),
-        totalVolumes = optInt("totalVolumes"),
-        chaptersRead = optInt("chaptersRead"),
-        totalChapters = optInt("totalChapters"),
-        documentMd5 = optString("documentMd5").takeIf(String::isNotEmpty)
-    )
+    private fun JSONObject.toBook(): Book {
+        val seriesName = optString("seriesName")
+        val legacySeries = seriesName.isNotBlank()
+        val seriesSource = if (has("seriesSource")) {
+            SeriesSource.fromName(optString("seriesSource")).strName
+        } else if (legacySeries) {
+            SeriesSource.MANUAL.strName
+        } else {
+            SeriesSource.NONE.strName
+        }
+        val manualFields = if (has("manualFields")) {
+            optInt("manualFields")
+        } else if (legacySeries) {
+            SharedMetadataField.SERIES_NAME.bit or SharedMetadataField.SERIES_VOLUME.bit
+        } else {
+            0
+        }
+
+        return Book(
+            title = getString("title"),
+            author = optString("author"),
+            seriesName = seriesName,
+            seriesVolume = nullableInt("seriesVolume"),
+            seriesSource = seriesSource,
+            manualFields = manualFields,
+            pagesRead = optInt("pagesRead"),
+            pageCount = optInt("pageCount"),
+            dateStarted = nullableLong("dateStarted"),
+            dateCompleted = nullableLong("dateCompleted"),
+            timesReread = optInt("timesReread"),
+            personalRating = optInt("personalRating"),
+            isbn = optString("isbn"),
+            genre = optString("genre"),
+            type = optString("type"),
+            coverImageName = optString("coverImageName").takeIf(String::isNotEmpty),
+            notes = optString("notes"),
+            status = optString("status"),
+            volumesRead = optInt("volumesRead"),
+            totalVolumes = optInt("totalVolumes"),
+            chaptersRead = optInt("chaptersRead"),
+            totalChapters = optInt("totalChapters"),
+            documentMd5 = optString("documentMd5").takeIf(String::isNotEmpty)
+        )
+    }
 
     private fun JSONObject.nullableInt(key: String): Int? = if (isNull(key)) null else getInt(key)
     private fun JSONObject.nullableLong(key: String): Long? =
@@ -218,7 +243,13 @@ class ZipJsonBackupManager(
         totalChapters = incoming.totalChapters,
         documentMd5 = incoming.documentMd5 ?: documentMd5,
         seriesName = incoming.seriesName.ifBlank { seriesName },
-        seriesVolume = incoming.seriesVolume ?: seriesVolume
+        seriesVolume = incoming.seriesVolume ?: seriesVolume,
+        seriesSource = if (incoming.seriesName.isNotBlank()) {
+            incoming.seriesSource
+        } else {
+            seriesSource
+        },
+        manualFields = manualFields or incoming.manualFields
     )
 
     private fun progress(done: Int, total: Int): Int = if (total == 0) 100 else done * 100 / total

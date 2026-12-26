@@ -11,53 +11,50 @@ import org.junit.Test
 class SeriesGrouperTest {
 
     @Test
-    fun exactPolicyDoesNotRunFallbackSuggestions() {
+    fun groupsOnlyPersistedSeries() {
         val books = listOf(
             Book(id = 1, title = "Fallback Vol. 1"),
             Book(id = 2, title = "Fallback Vol. 2")
         )
 
-        val grouping = SeriesGrouper.groupBooks(books, SeriesGroupingPolicy.EXACT_ONLY)
+        val grouping = SeriesGrouper.groupBooks(books)
 
         assertTrue(grouping.groups.isEmpty())
         assertEquals(listOf(1, 2), grouping.ungrouped.map { it.id })
     }
 
     @Test
-    fun autoFallbackPolicyGroupsTitleSuggestions() {
+    fun groupsBooksByPersistedSeriesFields() {
         val books = listOf(
-            Book(id = 1, title = "Fallback Vol. 1"),
-            Book(id = 2, title = "Fallback Vol. 2")
+            Book(id = 1, title = "Saga 2", seriesName = "Saga", seriesVolume = 2),
+            Book(id = 2, title = "Saga 1", seriesName = "Saga", seriesVolume = 1)
         )
 
-        val grouping = SeriesGrouper.groupBooks(books, SeriesGroupingPolicy.AUTO_FALLBACK)
+        val grouping = SeriesGrouper.groupBooks(books)
 
         assertEquals(1, grouping.groups.size)
-        assertEquals("Fallback", grouping.groups.single().name)
-        assertEquals(listOf(1, 2), grouping.groups.single().items.map { it.id })
+        assertEquals("Saga", grouping.groups.single().name)
+        assertEquals(listOf(2, 1), grouping.groups.single().items.map { it.id })
         assertTrue(grouping.ungrouped.isEmpty())
     }
 
     @Test
-    fun autoFallbackPolicyGroupsSimilarIssueTitles() {
+    fun singlePersistedSeriesItemStaysUngrouped() {
         val books = listOf(
-            Book(id = 1, title = "Absolute Wonder Woman 001"),
-            Book(id = 2, title = "Absolute Wonder Woman 002")
+            Book(id = 1, title = "Solo", seriesName = "Solo", seriesVolume = 1)
         )
 
-        val grouping = SeriesGrouper.groupBooks(books, SeriesGroupingPolicy.AUTO_FALLBACK)
+        val grouping = SeriesGrouper.groupBooks(books)
 
-        assertEquals(1, grouping.groups.size)
-        assertEquals("Absolute Wonder Woman", grouping.groups.single().name)
-        assertEquals(listOf(1, 2), grouping.groups.single().items.map { it.id })
-        assertTrue(grouping.ungrouped.isEmpty())
+        assertTrue(grouping.groups.isEmpty())
+        assertEquals(listOf(1), grouping.ungrouped.map { it.id })
     }
 
     @Test
-    fun documentsUseAutoFallbackByDefault() {
+    fun groupsDocumentsByPersistedSeriesFields() {
         val documents = listOf(
-            document("1", "002", sourceFolder = "Comics/Saga"),
-            document("2", "001", sourceFolder = "Comics/Saga")
+            document("1", "002", seriesName = "Saga", seriesVolume = 2),
+            document("2", "001", seriesName = "Saga", seriesVolume = 1)
         )
 
         val grouping = SeriesGrouper.groupDocuments(documents)
@@ -65,60 +62,6 @@ class SeriesGrouperTest {
         assertEquals(1, grouping.groups.size)
         assertEquals("Saga", grouping.groups.single().name)
         assertEquals(listOf("2", "1"), grouping.groups.single().items.map { it.id })
-    }
-
-    @Test
-    fun bookSuggestionsUseLinkedDocumentSourceFolder() {
-        val books = listOf(
-            Book(id = 1, title = "001", type = "Comic", documentMd5 = "doc-1"),
-            Book(id = 2, title = "002", type = "Comic", documentMd5 = "doc-2")
-        )
-        val documents = listOf(
-            document("doc-1", "001", sourceFolder = "Comics/Saga", type = "CBZ"),
-            document("doc-2", "002", sourceFolder = "Comics/Saga", type = "CBZ")
-        )
-
-        val suggestion = SeriesGrouper.suggestBooks(books, documents).single()
-
-        assertEquals("Saga", suggestion.name)
-        assertEquals(listOf(1, 2), suggestion.items.map { it.item.id })
-    }
-
-    @Test
-    fun bookSuggestionsUseLinkedImageFolderMetadata() {
-        val books = listOf(
-            Book(
-                id = 1,
-                title = "Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)",
-                type = "Any",
-                documentMd5 = "doc-1"
-            ),
-            Book(
-                id = 2,
-                title = "Absolute Wonder Woman 002 (2025) (Digital) (Pyrate-DCP)",
-                type = "Any",
-                documentMd5 = "doc-2"
-            )
-        )
-        val documents = listOf(
-            document(
-                id = "doc-1",
-                name = "Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)",
-                sourceFolder = "LiteraryLinc/Absolute Wonder Woman/Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)",
-                type = "IMAGE_FOLDER"
-            ),
-            document(
-                id = "doc-2",
-                name = "Absolute Wonder Woman 002 (2025) (Digital) (Pyrate-DCP)",
-                sourceFolder = "LiteraryLinc/Absolute Wonder Woman/Absolute Wonder Woman 002 (2025) (Digital) (Pyrate-DCP)",
-                type = "IMAGE_FOLDER"
-            )
-        )
-
-        val suggestion = SeriesGrouper.suggestBooks(books, documents).single()
-
-        assertEquals("Absolute Wonder Woman", suggestion.name)
-        assertEquals(listOf(1, 2), suggestion.items.map { it.item.id })
     }
 
     @Test
@@ -138,12 +81,16 @@ class SeriesGrouperTest {
     private fun document(
         id: String,
         name: String,
+        seriesName: String = "",
+        seriesVolume: Int? = null,
         sourceFolder: String = "",
         type: String = "CBZ"
     ) = LLDocument(
         id = id,
         contentUri = null,
         name = name,
+        seriesName = seriesName,
+        seriesVolume = seriesVolume,
         sourceFolder = sourceFolder,
         lastRead = Date(),
         type = type

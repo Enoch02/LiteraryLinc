@@ -9,6 +9,7 @@ import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
+import com.enoch02.database.sync.BookDocumentDataManager
 import com.enoch02.resources.library.LibraryDeletionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import javax.inject.Inject
 @HiltViewModel
 class BookDetailViewModel @Inject constructor(
     private val bookDao: BookDao,
+    private val bookDocumentDataManager: BookDocumentDataManager,
     documentDao: DocumentDao,
     bookCoverRepository: BookCoverRepository,
     private val libraryDeletionRepository: LibraryDeletionRepository
@@ -55,7 +57,9 @@ class BookDetailViewModel @Inject constructor(
 
     fun linkDocumentToBook(book: Book, documentMd5: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            bookDao.updateBook(book.copy(documentMd5 = documentMd5))
+            val linkedBook = book.copy(documentMd5 = documentMd5)
+            bookDao.updateBook(linkedBook)
+            bookDocumentDataManager.reconcileExistingLink(linkedBook)
         }
     }
 

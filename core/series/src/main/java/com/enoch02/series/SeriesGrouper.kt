@@ -10,56 +10,13 @@ import com.enoch02.database.model.LLDocument
  * by [SeriesRepository].
  */
 object SeriesGrouper {
-    /** Groups [books] by series according to [policy]. */
-    fun groupBooks(
-        books: List<Book>,
-        policy: SeriesGroupingPolicy = SeriesGroupingPolicy.EXACT_ONLY
-    ): SeriesGrouping<Book> = groupSeriesItems(
-        items = books,
-        adapter = BookSeriesAdapter,
-        includeFallbackSuggestions = policy.includeFallbackSuggestions
-    )
+    /** Groups [books] by persisted series values. */
+    fun groupBooks(books: List<Book>): SeriesGrouping<Book> =
+        groupSeriesItems(books, BookSeriesAdapter)
 
-    /** Groups [documents] by series according to [policy]. */
-    fun groupDocuments(
-        documents: List<LLDocument>,
-        policy: SeriesGroupingPolicy = SeriesGroupingPolicy.AUTO_FALLBACK
-    ): SeriesGrouping<LLDocument> = groupSeriesItems(
-        items = documents,
-        adapter = DocumentSeriesAdapter,
-        includeFallbackSuggestions = policy.includeFallbackSuggestions
-    )
-
-    /**
-     * Builds grouping suggestions for [books] that have no explicit series.
-     *
-     * Linked [documents] supply the source folder and item type for each book when available.
-     */
-    fun suggestBooks(
-        books: List<Book>,
-        documents: List<LLDocument>
-    ): List<SeriesSuggestion<Book>> {
-        val documentById = documents.associateBy { it.id }
-        val ungroupedBooks = ungroupedBooks(books)
-
-        return suggestSeriesGroups(ungroupedBooks) { book ->
-            val linkedDocument = book.documentMd5?.let(documentById::get)
-            val metadata = BookSeriesAdapter.metadata(
-                book,
-                sourceFolder = linkedDocument?.sourceFolder.orEmpty()
-            )
-
-            if (linkedDocument == null || linkedDocument.type.isBlank()) {
-                metadata
-            } else {
-                metadata.copy(itemType = linkedDocument.type)
-            }
-        }
-    }
-
-    /** Returns the [books] that do not have an explicit series name. */
-    fun ungroupedBooks(books: List<Book>): List<Book> =
-        books.filter { it.seriesName.isBlank() }
+    /** Groups [documents] by persisted series values. */
+    fun groupDocuments(documents: List<LLDocument>): SeriesGrouping<LLDocument> =
+        groupSeriesItems(documents, DocumentSeriesAdapter)
 
     /**
      * Resolves the book series group identified by [seriesKey].

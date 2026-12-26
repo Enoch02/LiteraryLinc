@@ -11,7 +11,6 @@ import com.enoch02.database.model.LLDocument
 import com.enoch02.resources.archive.convert.CbrConversionFailure
 import com.enoch02.resources.archive.convert.CbrConversionManager
 import com.enoch02.resources.archive.convert.CbrConversionOutcome
-import com.enoch02.resources.archive.readComicSeriesMetadata
 import com.enoch02.resources.createProgressNotification
 import com.enoch02.resources.createProgressNotificationChannel
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +29,7 @@ private const val TAG = "DocumentScanner"
 private data class PendingDocument(
     val documentFile: DocumentFile,
     val sourceFolder: String,
+    val scanRootUri: String,
     val format: DocumentFormat,
     val folderImages: List<DocumentFile> = emptyList()
 )
@@ -37,7 +37,8 @@ private data class PendingDocument(
 private data class PendingCbr(
     val documentFile: DocumentFile,
     val parentFolder: DocumentFile,
-    val sourceFolder: String
+    val sourceFolder: String,
+    val scanRootUri: String
 )
 
 internal data class CbrConversionSummary(
@@ -117,6 +118,7 @@ internal suspend fun addDocumentsToDb(
 
     val pendingDocuments = mutableListOf<PendingDocument>()
     val cbrCandidates = mutableListOf<PendingCbr>()
+    val existingRootUpdates = mutableListOf<Pair<Uri, String>>()
     directoryUris.forEach { directoryUri ->
         val documentFile = DocumentFile.fromTreeUri(context, directoryUri)
         if (documentFile == null || !documentFile.isDirectory) {
@@ -128,10 +130,16 @@ internal suspend fun addDocumentsToDb(
             documentFile = documentFile,
             scanned = scanned,
             sourceFolder = childFolderPath("", documentFile.name),
+            scanRootUri = directoryUri.toString(),
             convertCbrToCbz = convertCbrToCbz,
             cbrCandidates = cbrCandidates,
-            destination = pendingDocuments
+            destination = pendingDocuments,
+            existingRootUpdates = existingRootUpdates
         )
+    }
+
+    existingRootUpdates.forEach { (uri, scanRootUri) ->
+        dao.updateScanRootUri(uri.toString(), scanRootUri)
     }
 
     if (pendingDocuments.isEmpty() && cbrCandidates.isEmpty()) {
@@ -159,7 +167,7 @@ internal suspend fun addDocumentsToDb(
     val coroutineContext = currentCoroutineContext()
     val checkActive = { coroutineContext.ensureActive() }
 
-    for ((documentFile, parentFolder, sourceFolder) in cbrCandidates) {
+    for ((documentFile, parentFolder, sourceFolder, scanRootUri) in cbrCandidates) {
         currentCoroutineContext().ensureActive()
         when (
             val outcome = conversionManager.convert(
@@ -174,6 +182,7 @@ internal suspend fun addDocumentsToDb(
                 pendingDocuments += PendingDocument(
                     documentFile = outcome.targetFile,
                     sourceFolder = sourceFolder,
+                    scanRootUri = scanRootUri,
                     format = DocumentFormat.CBZ
                 )
                 reportConversionProgress()
@@ -207,7 +216,7 @@ internal suspend fun addDocumentsToDb(
     val progressMutex = Mutex()
 
     coroutineScope {
-        for ((documentFile, sourceFolder, format, folderImages) in pendingDocuments) {
+        for ((documentFile, sourceFolder, scanRootUri, format, folderImages) in pendingDocuments) {
             launch(Dispatchers.IO) {
                 currentCoroutineContext().ensureActive()
                 semaphore.withPermit {
@@ -215,6 +224,7 @@ internal suspend fun addDocumentsToDb(
                         context = context,
                         documentFile = documentFile,
                         sourceFolder = sourceFolder,
+                        scanRootUri = scanRootUri,
                         format = format,
                         folderImages = folderImages,
                         dao = dao
@@ -244,9 +254,11 @@ private suspend fun collectDocuments(
     documentFile: DocumentFile,
     scanned: List<Uri?>,
     sourceFolder: String,
+    scanRootUri: String,
     convertCbrToCbz: Boolean,
     cbrCandidates: MutableList<PendingCbr>,
-    destination: MutableList<PendingDocument>
+    destination: MutableList<PendingDocument>,
+    existingRootUpdates: MutableList<Pair<Uri, String>>
 ) {
     currentCoroutineContext().ensureActive()
     if (isHiddenName(documentFile.name)) {
@@ -260,17 +272,18 @@ private suspend fun collectDocuments(
         detectDocumentFormat(it.type, it.name) != null
     }
 
-    if (
-        directImages.isNotEmpty() &&
-        !hasDirectSupportedDocument &&
-        !(scanned.contains(documentFile.uri) && documentFile.exists())
-    ) {
-        destination += PendingDocument(
-            documentFile = documentFile,
-            sourceFolder = sourceFolder,
-            format = DocumentFormat.IMAGE_FOLDER,
-            folderImages = directImages
-        )
+    if (directImages.isNotEmpty() && !hasDirectSupportedDocument) {
+        if (scanned.contains(documentFile.uri) && documentFile.exists()) {
+            existingRootUpdates += documentFile.uri to scanRootUri
+        } else {
+            destination += PendingDocument(
+                documentFile = documentFile,
+                sourceFolder = sourceFolder,
+                scanRootUri = scanRootUri,
+                format = DocumentFormat.IMAGE_FOLDER,
+                folderImages = directImages
+            )
+        }
     }
 
     for (file in files) {
@@ -279,16 +292,21 @@ private suspend fun collectDocuments(
                 cbrCandidates += PendingCbr(
                     documentFile = file,
                     parentFolder = documentFile,
-                    sourceFolder = sourceFolder
+                    sourceFolder = sourceFolder,
+                    scanRootUri = scanRootUri
                 )
                 continue
             }
-            if (scanned.contains(file.uri) && file.exists()) continue
+            if (scanned.contains(file.uri) && file.exists()) {
+                existingRootUpdates += file.uri to scanRootUri
+                continue
+            }
             val detectedFormat = detectDocumentFormat(file.type, file.name)
             if (detectedFormat != null) {
                 destination += PendingDocument(
                     documentFile = file,
                     sourceFolder = sourceFolder,
+                    scanRootUri = scanRootUri,
                     format = detectedFormat.format
                 )
             }
@@ -297,9 +315,11 @@ private suspend fun collectDocuments(
                 documentFile = file,
                 scanned = scanned,
                 sourceFolder = childFolderPath(sourceFolder, file.name),
+                scanRootUri = scanRootUri,
                 convertCbrToCbz = convertCbrToCbz,
                 cbrCandidates = cbrCandidates,
-                destination = destination
+                destination = destination,
+                existingRootUpdates = existingRootUpdates
             )
         }
     }
@@ -309,6 +329,7 @@ private suspend fun addDocumentToDb(
     context: Context,
     documentFile: DocumentFile,
     sourceFolder: String,
+    scanRootUri: String,
     format: DocumentFormat,
     folderImages: List<DocumentFile>,
     dao: DocumentDao
@@ -317,6 +338,7 @@ private suspend fun addDocumentToDb(
         addImageFolderToDb(
             documentFile = documentFile,
             sourceFolder = sourceFolder,
+            scanRootUri = scanRootUri,
             folderImages = folderImages,
             dao = dao
         )
@@ -335,21 +357,14 @@ private suspend fun addDocumentToDb(
         return
     }
 
-    val comicSeries = if (format == DocumentFormat.CBZ) {
-        readComicSeriesMetadata(context, fileUri)
-    } else {
-        null
-    }
-
     dao.insertDocument(
         LLDocument(
             id = documentId,
             contentUri = fileUri,
             name = documentName,
             author = metadata?.author ?: "",
-            seriesName = comicSeries?.seriesName.orEmpty(),
-            seriesVolume = comicSeries?.seriesVolume,
             sourceFolder = sourceFolder,
+            scanRootUri = scanRootUri,
             pages = metadata?.pages ?: 0,
             currentPage = 0,
             sizeInMb = metadata?.sizeInMb ?: 0.0,
@@ -363,6 +378,7 @@ private suspend fun addDocumentToDb(
 private suspend fun addImageFolderToDb(
     documentFile: DocumentFile,
     sourceFolder: String,
+    scanRootUri: String,
     folderImages: List<DocumentFile>,
     dao: DocumentDao
 ) {
@@ -383,6 +399,7 @@ private suspend fun addImageFolderToDb(
             contentUri = documentFile.uri,
             name = folderName,
             sourceFolder = sourceFolder,
+            scanRootUri = scanRootUri,
             pages = folderImages.size,
             currentPage = 0,
             sizeInMb = (sizeInMb * 100).roundToInt() / 100.0,

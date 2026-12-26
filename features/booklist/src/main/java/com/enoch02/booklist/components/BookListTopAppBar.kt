@@ -3,7 +3,6 @@ package com.enoch02.booklist.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.ViewList
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Search
@@ -23,7 +22,6 @@ fun BookListTopAppBar(
     groupBySeries: Boolean,
     onChangeBookListMode: (mode: BookViewMode) -> Unit,
     onToggleGroupBySeries: () -> Unit,
-    onShowSeriesSuggestions: () -> Unit,
     onShowSortOption: (show: Boolean) -> Unit,
     onSearch: () -> Unit,
 ) {
@@ -57,17 +55,7 @@ fun BookListTopAppBar(
                 }
             )
 
-            if (groupBySeries) {
-                IconButton(
-                    onClick = onShowSeriesSuggestions,
-                    content = {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = stringResource(LLString.previewSeriesSuggestions)
-                        )
-                    }
-                )
-            } else {
+            if (!groupBySeries) {
                 IconButton(
                     onClick = {
                         when (bookViewMode) {
