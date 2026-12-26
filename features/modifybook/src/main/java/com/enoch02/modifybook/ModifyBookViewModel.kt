@@ -4,11 +4,16 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
+import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.SeriesSource
 import com.enoch02.database.model.SharedMetadataField
 import com.enoch02.database.sync.BookDocumentDataManager
+import com.enoch02.database.sync.ManualSeriesAssignment
 import com.enoch02.resources.library.LibraryDeletionRepository
+import com.enoch02.series.BookTitleSeriesGenerator
+import com.enoch02.series.SeriesGenerationAnchor
+import com.enoch02.series.SeriesGenerationProposal
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -18,6 +23,7 @@ import javax.inject.Inject
 @HiltViewModel
 class ModifyBookViewModel @Inject constructor(
     private val bookDao: BookDao,
+    private val documentDao: DocumentDao,
     private val bookDocumentDataManager: BookDocumentDataManager,
     private val bookCoverRepository: BookCoverRepository,
     private val libraryDeletionRepository: LibraryDeletionRepository
@@ -31,6 +37,32 @@ class ModifyBookViewModel @Inject constructor(
     }
 
     suspend fun getCover(coverName: String): String? = covers.first()[coverName]
+
+    suspend fun generateSeriesPreview(
+        bookId: Int,
+        title: String,
+        author: String,
+        seriesName: String,
+        seriesVolume: Int?
+    ): SeriesGenerationProposal? = withContext(Dispatchers.IO) {
+        generateSeriesProposal(
+            anchor = SeriesGenerationAnchor(
+                bookId = bookId,
+                title = title,
+                author = author,
+                seriesName = seriesName,
+                seriesVolume = seriesVolume
+            ),
+            loadBooks = { bookDao.getBooksNonFlow() },
+            loadLinkedDocumentIds = { documentDao.getDocumentIds() }
+        )
+    }
+
+    suspend fun applyGeneratedSeries(
+        assignments: List<ManualSeriesAssignment>
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching { bookDocumentDataManager.assignSeriesManually(assignments) }
+    }
 
     suspend fun addBook(
         title: String,
@@ -164,3 +196,13 @@ class ModifyBookViewModel @Inject constructor(
         return Result.success(Unit)
     }
 }
+
+internal suspend fun generateSeriesProposal(
+    anchor: SeriesGenerationAnchor,
+    loadBooks: suspend () -> List<Book>,
+    loadLinkedDocumentIds: suspend () -> List<String>
+): SeriesGenerationProposal? = BookTitleSeriesGenerator.generateForBook(
+    anchor = anchor,
+    allBooks = loadBooks(),
+    linkedDocumentIds = loadLinkedDocumentIds().toSet()
+)

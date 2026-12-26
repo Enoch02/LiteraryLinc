@@ -26,6 +26,9 @@ interface DocumentDao {
     @Query(value = "SELECT * FROM documents")
     suspend fun getDocumentsNonFlow(): List<LLDocument>
 
+    @Query(value = "SELECT id FROM documents")
+    suspend fun getDocumentIds(): List<String>
+
     @Query(value = "SELECT cover FROM documents")
     suspend fun getCoverNames(): List<String>
 
