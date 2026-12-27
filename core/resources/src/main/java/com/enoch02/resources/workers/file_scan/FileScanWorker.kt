@@ -27,6 +27,10 @@ class FileScanWorker @AssistedInject constructor(
 ) : CoroutineWorker(ctx, parameters) {
     override suspend fun doWork(): Result {
         return withContext(Dispatchers.IO) {
+            enterScanForeground(
+                notificationId = FILE_SCAN_NOTIFICATION_ID,
+                title = "Loading Documents"
+            )
             val convertCbrToCbz = settingsRepository
                 .getPreference(SettingsRepository.BooleanPreferenceType.CONVERT_CBR_TO_CBZ)
                 .first()

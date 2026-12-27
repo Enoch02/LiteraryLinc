@@ -39,6 +39,10 @@ class CbrConversionWorker @AssistedInject constructor(
                 .first()
             if (!convertCbrToCbz) return@withContext Result.success()
 
+            enterScanForeground(
+                notificationId = CBR_CONVERSION_NOTIFICATION_ID,
+                title = "Converting CBR Files"
+            )
             val summary = scanDocuments(
                 context = applicationContext,
                 documentDao = documentDao,
