@@ -76,6 +76,7 @@ class WorkManagerDocumentScanRepository(
     override fun cancelWork() {
         workManager.cancelWorkById(FILE_SCAN_WORKER_ID)
         workManager.cancelWorkById(COVER_SCAN_WORKER_ID)
+        workManager.cancelWorkById(CBR_CONVERSION_WORKER_ID)
     }
 
     override fun cancelPeriodicScan() {
