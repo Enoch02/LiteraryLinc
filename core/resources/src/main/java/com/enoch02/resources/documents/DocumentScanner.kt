@@ -11,6 +11,8 @@ import com.enoch02.database.model.LLDocument
 import com.enoch02.resources.archive.convert.CbrConversionFailure
 import com.enoch02.resources.archive.convert.CbrConversionManager
 import com.enoch02.resources.archive.convert.CbrConversionOutcome
+import com.enoch02.resources.archive.convert.cleanStaleCbrCacheFiles
+import com.enoch02.resources.archive.convert.deleteStaleCbrStagedTempFile
 import com.enoch02.resources.createProgressNotification
 import com.enoch02.resources.createProgressNotificationChannel
 import kotlinx.coroutines.Dispatchers
@@ -115,6 +117,11 @@ internal suspend fun addDocumentsToDb(
     onProgress: suspend (Int) -> Unit = {}
 ): CbrConversionSummary {
     currentCoroutineContext().ensureActive()
+    val reclaimedBytes = cleanStaleCbrCacheFiles(context.cacheDir)
+
+    if (reclaimedBytes > 0L) {
+        Log.i(TAG, "Removed stale CBR cache files: $reclaimedBytes bytes")
+    }
 
     val pendingDocuments = mutableListOf<PendingDocument>()
     val cbrCandidates = mutableListOf<PendingCbr>()
@@ -288,6 +295,10 @@ private suspend fun collectDocuments(
 
     for (file in files) {
         if (file.isFile) {
+            if (deleteStaleCbrStagedTempFile(file)) {
+                continue
+            }
+
             if (convertCbrToCbz && isCbrConversionCandidate(file.type, file.name)) {
                 cbrCandidates += PendingCbr(
                     documentFile = file,

@@ -17,8 +17,6 @@ import java.util.concurrent.CancellationException
 
 internal const val MAX_REPORTED_CBR_CONVERSION_FAILURES = 20
 private const val COPY_BUFFER_BYTES = 64 * 1024
-private const val TEMP_SOURCE_PREFIX = "cbr-convert-"
-private const val TEMP_SOURCE_SUFFIX = ".cbr"
 private const val CBZ_MIME_TYPE = "application/vnd.comicbook+zip"
 private const val TEMP_MIME_TYPE = "application/octet-stream"
 private const val FAILURE_DELIMITER = '|'
@@ -85,7 +83,7 @@ internal fun targetCbzName(sourceName: String?): String? {
 }
 
 internal fun temporaryCbzName(targetName: String): String =
-    "${targetName.removeSuffix(".cbz")}.cbr-convert.tmp"
+    "${targetName.removeSuffix(".cbz")}$CBR_TEMP_STAGED_SUFFIX"
 
 internal fun hasNameCollision(existingNames: Iterable<String?>, targetName: String): Boolean =
     existingNames.any { existing -> existing?.equals(targetName, ignoreCase = true) == true }
@@ -233,7 +231,11 @@ internal class CbrConversionManager(
 
         try {
             val tempSource = try {
-                File.createTempFile(TEMP_SOURCE_PREFIX, TEMP_SOURCE_SUFFIX, context.cacheDir)
+                File.createTempFile(
+                    CBR_TEMP_SOURCE_PREFIX,
+                    CBR_TEMP_SOURCE_SUFFIX,
+                    context.cacheDir
+                )
             } catch (error: Exception) {
                 error.rethrowIfCancellation()
                 return failed(classifyCbrStorageFailure(error))
