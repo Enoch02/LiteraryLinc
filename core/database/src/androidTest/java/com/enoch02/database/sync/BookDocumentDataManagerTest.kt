@@ -48,7 +48,12 @@ class BookDocumentDataManagerTest {
         ).allowMainThreadQueries().build()
         bookDao = bookDatabase.getBookDao()
         documentDao = documentDatabase.getDocumentDao()
-        manager = BookDocumentDataManager(bookDao, documentDao)
+        manager = BookDocumentDataManager(
+            bookDatabase,
+            bookDao,
+            documentDatabase,
+            documentDao
+        )
     }
 
     @After
@@ -233,6 +238,40 @@ class BookDocumentDataManagerTest {
         assertEquals(SeriesSource.MANUAL.strName, clearedBook.seriesSource)
         assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
         assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
+    }
+
+    @Test
+    fun assignSeriesManuallyRollsBackBooksWhenAnAssignmentFails() = runBlocking {
+        val first = insertBook(book(title = "First Book"))
+        val second = insertBook(book(title = "Second Book"))
+        bookDatabase.openHelper.writableDatabase.execSQL(
+            """
+            CREATE TRIGGER fail_series_update
+            BEFORE UPDATE ON books
+            WHEN NEW.title = 'Second Book'
+            BEGIN
+                SELECT RAISE(ABORT, 'forced series update failure');
+            END
+            """.trimIndent()
+        )
+
+        val failure = runCatching {
+            manager.assignSeriesManually(
+                listOf(
+                    ManualSeriesAssignment(first.id!!, "Saga", 1),
+                    ManualSeriesAssignment(second.id!!, "Saga", 2)
+                )
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("book ${second.id}"))
+        val persistedFirst = bookDao.getBookById(first.id!!)
+        assertEquals("", persistedFirst.seriesName)
+        assertNull(persistedFirst.seriesEntry)
+        val persistedSecond = bookDao.getBookById(second.id!!)
+        assertEquals("", persistedSecond.seriesName)
+        assertNull(persistedSecond.seriesEntry)
     }
 
     @Test
