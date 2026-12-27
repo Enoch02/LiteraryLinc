@@ -78,6 +78,8 @@ object LLString {
     val startingEntry = R.string.starting_entry
     val assignSeriesClearHint = R.string.assign_series_clear_hint
     val assignSeriesInvalidEntry = R.string.assign_series_invalid_entry
+    val assignSeriesEntryOverflow = R.string.assign_series_entry_overflow
+    val assignSeriesFailed = R.string.assign_series_failed
     val groupBySeries = R.string.group_by_series
     val toggleGroupBySeriesDesc = R.string.toggle_group_by_series_desc
     val seriesProgress = R.string.series_progress

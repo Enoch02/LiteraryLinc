@@ -26,6 +26,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,11 +81,23 @@ fun BookListScreen(
     val groupBySeries by viewModel.groupBySeries.collectAsStateWithLifecycle()
     val statusFilter by viewModel.statusFilter.collectAsStateWithLifecycle()
     val selectedBookTypes by viewModel.selectedBookTypes.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val assignSeriesFailedMessage = stringResource(LLString.assignSeriesFailed)
     val tabLabels = Book.Companion.BookType.entries.map { it.strName }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabLabels.size })
     var showBookListSortOptions by rememberSaveable { mutableStateOf(false) }
     var isSearching by rememberSaveable { mutableStateOf(false) }
     var showAssignSeriesDialog by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                BookListEvent.AssignSeriesFailed -> {
+                    snackbarHostState.showSnackbar(assignSeriesFailedMessage)
+                }
+            }
+        }
+    }
 
     val onBookClick: (Int) -> Unit = { id ->
         val selectedBooks = viewModel.selectedBooks
@@ -100,6 +114,7 @@ fun BookListScreen(
 
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             if (statusFilter != null) {
                 BookListTopAppBar(
