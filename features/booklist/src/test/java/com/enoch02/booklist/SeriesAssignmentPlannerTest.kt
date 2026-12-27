@@ -110,6 +110,35 @@ class SeriesAssignmentPlannerTest {
     }
 
     @Test
+    fun appliesSharedBookTypeToAssignmentsForNonBlankSeries() {
+        val books = listOf(
+            book(id = 1, title = "Saga Vol 1"),
+            book(id = 2, title = "Saga Vol 2")
+        )
+
+        val assignments = SeriesAssignmentPlanner.plan(
+            books = books,
+            seriesName = "Saga",
+            sequential = false,
+            bookType = "Manga"
+        )
+
+        assertEquals(listOf("Manga", "Manga"), assignments.map { it.bookType })
+    }
+
+    @Test
+    fun doesNotAssignBookTypeWhenClearingSeries() {
+        val assignments = SeriesAssignmentPlanner.plan(
+            books = listOf(book(id = 1, title = "Saga Vol 1")),
+            seriesName = "   ",
+            sequential = false,
+            bookType = "Manga"
+        )
+
+        assertEquals(listOf(null), assignments.map { it.bookType })
+    }
+
+    @Test
     fun returnsEmptyListWhenNoBooksAreSelected() {
         val assignments = SeriesAssignmentPlanner.plan(
             books = emptyList(),

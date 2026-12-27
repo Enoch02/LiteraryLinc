@@ -53,9 +53,10 @@ class BookDocumentDataManager @Inject constructor(
     suspend fun assignSeriesManually(
         bookId: Int,
         seriesName: String,
-        seriesEntry: Int?
+        seriesEntry: Int?,
+        bookType: String? = null
     ) = assignSeriesManually(
-        listOf(ManualSeriesAssignment(bookId, seriesName, seriesEntry))
+        listOf(ManualSeriesAssignment(bookId, seriesName, seriesEntry, bookType))
     )
 
     /** Assigns series values to multiple books and their linked documents. */
@@ -65,7 +66,8 @@ class BookDocumentDataManager @Inject constructor(
             val assignedBook = BookDocumentSync.applyManualSeriesAssignment(
                 existingBook,
                 seriesName = assignment.seriesName,
-                seriesEntry = assignment.seriesEntry
+                seriesEntry = assignment.seriesEntry,
+                bookType = assignment.bookType
             )
             bookDao.updateBook(assignedBook)
 

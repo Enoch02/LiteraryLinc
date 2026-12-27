@@ -9,7 +9,8 @@ object SeriesAssignmentPlanner {
         books: List<Book>,
         seriesName: String,
         sequential: Boolean,
-        startingEntry: Int = 1
+        startingEntry: Int = 1,
+        bookType: String? = null
     ): List<ManualSeriesAssignment> {
         if (sequential) {
             require(startingEntry >= 0) { "Starting entry must be non-negative" }
@@ -38,7 +39,8 @@ object SeriesAssignmentPlanner {
             ManualSeriesAssignment(
                 bookId = book.id!!,
                 seriesName = normalizedName,
-                seriesEntry = entry
+                seriesEntry = entry,
+                bookType = bookType?.takeIf { normalizedName.isNotBlank() && it.isNotBlank() }
             )
         }
     }

@@ -9,6 +9,7 @@ import com.enoch02.database.LiteraryLincDatabase
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.Book.Companion.BookType
 import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.SeriesSource
 import com.enoch02.database.model.SharedMetadataField
@@ -179,8 +180,13 @@ class BookDocumentDataManagerTest {
 
         manager.assignSeriesManually(
             listOf(
-                ManualSeriesAssignment(linkedBook.id!!, "  Saga  ", 2),
-                ManualSeriesAssignment(unlinkedBook.id!!, "Saga", 1),
+                ManualSeriesAssignment(
+                    linkedBook.id!!,
+                    "  Saga  ",
+                    2,
+                    BookType.MANGA.strName
+                ),
+                ManualSeriesAssignment(unlinkedBook.id!!, "Saga", 1, BookType.MANGA.strName),
                 ManualSeriesAssignment(9_999, "Saga", 3)
             )
         )
@@ -188,6 +194,7 @@ class BookDocumentDataManagerTest {
         val persistedLinkedBook = bookDao.getBookById(linkedBook.id)
         assertEquals("Saga", persistedLinkedBook.seriesName)
         assertEquals(2, persistedLinkedBook.seriesEntry)
+        assertEquals(BookType.MANGA.strName, persistedLinkedBook.type)
         assertEquals(SeriesSource.MANUAL.strName, persistedLinkedBook.seriesSource)
         assertTrue(persistedLinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
         assertTrue(persistedLinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
@@ -195,6 +202,7 @@ class BookDocumentDataManagerTest {
         val persistedDocument = documentDao.getDocument(DOC_ID)!!
         assertEquals("Saga", persistedDocument.seriesName)
         assertEquals(2, persistedDocument.seriesEntry)
+        assertEquals("CBZ", persistedDocument.type)
         assertEquals(SeriesSource.MANUAL.strName, persistedDocument.seriesSource)
         assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
         assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
@@ -202,17 +210,26 @@ class BookDocumentDataManagerTest {
         val persistedUnlinkedBook = bookDao.getBookById(unlinkedBook.id)
         assertEquals("Saga", persistedUnlinkedBook.seriesName)
         assertEquals(1, persistedUnlinkedBook.seriesEntry)
+        assertEquals(BookType.MANGA.strName, persistedUnlinkedBook.type)
         assertEquals(SeriesSource.MANUAL.strName, persistedUnlinkedBook.seriesSource)
         assertTrue(persistedUnlinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
         assertTrue(persistedUnlinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
 
         manager.assignSeriesManually(
-            listOf(ManualSeriesAssignment(unlinkedBook.id, "   ", 7))
+            listOf(
+                ManualSeriesAssignment(
+                    unlinkedBook.id,
+                    "   ",
+                    7,
+                    BookType.NOVEL.strName
+                )
+            )
         )
 
         val clearedBook = bookDao.getBookById(unlinkedBook.id)
         assertEquals("", clearedBook.seriesName)
         assertNull(clearedBook.seriesEntry)
+        assertEquals(BookType.MANGA.strName, clearedBook.type)
         assertEquals(SeriesSource.MANUAL.strName, clearedBook.seriesSource)
         assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
         assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))

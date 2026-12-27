@@ -183,13 +183,19 @@ object BookDocumentSync {
     fun applyManualSeriesAssignment(
         book: Book,
         seriesName: String,
-        seriesEntry: Int?
+        seriesEntry: Int?,
+        bookType: String? = null
     ): Book {
         val normalizedName = seriesName.trim()
 
         return book.copy(
             seriesName = normalizedName,
             seriesEntry = if (normalizedName.isBlank()) null else seriesEntry,
+            type = if (normalizedName.isNotBlank() && !bookType.isNullOrBlank()) {
+                bookType.trim()
+            } else {
+                book.type
+            },
             manualFields = book.manualFields
                 .withManualField(SharedMetadataField.SERIES_NAME)
                 .withManualField(SharedMetadataField.SERIES_ENTRY),
@@ -269,5 +275,6 @@ data class ReconciledLink(
 data class ManualSeriesAssignment(
     val bookId: Int,
     val seriesName: String,
-    val seriesEntry: Int?
+    val seriesEntry: Int?,
+    val bookType: String? = null
 )

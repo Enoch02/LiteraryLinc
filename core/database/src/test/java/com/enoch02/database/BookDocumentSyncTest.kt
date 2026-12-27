@@ -1,6 +1,7 @@
 package com.enoch02.database
 
 import com.enoch02.database.model.Book
+import com.enoch02.database.model.Book.Companion.BookType
 import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.SeriesSource
 import com.enoch02.database.model.SharedMetadataField
@@ -193,6 +194,26 @@ class BookDocumentSyncTest {
         assertEquals(SeriesSource.MANUAL.strName, clearedDocument.seriesSource)
         assertTrue(clearedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
         assertTrue(clearedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
+    }
+
+    @Test
+    fun manualSeriesAssignmentAppliesBookTypeOnlyWhenSeriesRemainsNonBlank() {
+        val assigned = BookDocumentSync.applyManualSeriesAssignment(
+            book = book(seriesName = "Old Series", seriesEntry = 4),
+            seriesName = "  Saga  ",
+            seriesEntry = 2,
+            bookType = BookType.MANGA.strName
+        )
+
+        assertEquals(BookType.MANGA.strName, assigned.type)
+
+        val clearedBook = BookDocumentSync.applyManualSeriesAssignment(
+            book = assigned,
+            seriesName = "   ",
+            seriesEntry = 9,
+            bookType = BookType.NOVEL.strName
+        )
+        assertEquals(BookType.MANGA.strName, clearedBook.type)
     }
 
     @Test
