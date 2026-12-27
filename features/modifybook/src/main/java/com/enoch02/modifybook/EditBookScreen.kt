@@ -461,15 +461,20 @@ fun EditBookScreen(
             proposal = proposal,
             isApplying = isApplyingSeries,
             onDismiss = { seriesProposal = null },
-            onConfirm = { confirmedSeriesName, assignments ->
+            onConfirm = { _, assignments ->
                 coroutineScope.launch {
                     isApplyingSeries = true
                     try {
                         val result = viewModel.applyGeneratedSeries(assignments)
                         if (result.isSuccess) {
-                            seriesName = confirmedSeriesName
-                            assignments.firstOrNull { it.bookId == id }?.let { assignment ->
-                                seriesEntry = assignment.seriesEntry?.toString().orEmpty()
+                            val refreshedBook = viewModel.getBook(id)
+                            book = refreshedBook
+
+                            if (assignments.any { it.bookId == id }) {
+                                val formState = generatedSeriesFormState(refreshedBook)
+                                seriesName = formState.seriesName
+                                seriesEntry = formState.seriesEntry
+                                type = formState.bookType
                             }
                             seriesProposal = null
                         } else {
@@ -531,3 +536,17 @@ fun EditBookScreen(
         )
     }
 }
+
+internal data class GeneratedSeriesFormState(
+    val book: Book,
+    val seriesName: String,
+    val seriesEntry: String,
+    val bookType: String
+)
+
+internal fun generatedSeriesFormState(persistedBook: Book) = GeneratedSeriesFormState(
+    book = persistedBook,
+    seriesName = persistedBook.seriesName,
+    seriesEntry = persistedBook.seriesEntry?.toString().orEmpty(),
+    bookType = persistedBook.type
+)
