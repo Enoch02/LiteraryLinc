@@ -9,6 +9,8 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.resources.PERIODIC_FILE_SCAN_NOTIFICATION_ID
+import com.enoch02.resources.documents.SCAN_SOFT_DEADLINE_MILLIS
+import com.enoch02.resources.documents.ScanDeadline
 import com.enoch02.resources.documents.scanDocuments
 import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.settings.SettingsRepository
@@ -41,8 +43,10 @@ class PeriodicFileScanWorker @AssistedInject constructor(
                 convertCbrToCbz = false,
                 reportProgress = { progress ->
                     setProgress(workDataOf(PROGRESS_KEY to progress))
-                }
+                },
+                deadline = ScanDeadline.afterMillis(SCAN_SOFT_DEADLINE_MILLIS)
             )
+            if (summary.timedOut) return@withContext Result.retry()
             if (convertCbrToCbz) {
                 CbrConversionWorker.enqueue(applicationContext)
             }

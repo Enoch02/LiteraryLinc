@@ -13,6 +13,8 @@ import com.enoch02.resources.CBR_CONVERSION_NOTIFICATION_ID
 import com.enoch02.resources.LLString
 import com.enoch02.resources.documents.CBR_CONVERSION_UNIQUE_WORK_NAME
 import com.enoch02.resources.documents.CBR_CONVERSION_WORKER_ID
+import com.enoch02.resources.documents.SCAN_SOFT_DEADLINE_MILLIS
+import com.enoch02.resources.documents.ScanDeadline
 import com.enoch02.resources.documents.SeriesResolutionService
 import com.enoch02.resources.documents.scanDocuments
 import com.enoch02.resources.makeStatusNotification
@@ -50,8 +52,10 @@ class CbrConversionWorker @AssistedInject constructor(
                 convertCbrToCbz = true,
                 reportProgress = { progress ->
                     setProgress(workDataOf(PROGRESS_KEY to progress))
-                }
+                },
+                deadline = ScanDeadline.afterMillis(SCAN_SOFT_DEADLINE_MILLIS)
             )
+            if (summary.timedOut) return@withContext Result.retry()
             seriesResolutionService.resolveAndPersist()
 
             if (summary.failedCount > 0) {
