@@ -11,7 +11,7 @@ data class SharedMetadata(
     val title: String,
     val author: String,
     val seriesName: String,
-    val seriesVolume: Int?,
+    val seriesEntry: Int?,
     val cover: String
 )
 
@@ -19,7 +19,7 @@ fun Book.toSharedMetadata(): SharedMetadata = SharedMetadata(
     title = title,
     author = author,
     seriesName = seriesName,
-    seriesVolume = seriesVolume,
+    seriesEntry = seriesEntry,
     cover = coverImageName.orEmpty()
 )
 
@@ -27,7 +27,7 @@ fun LLDocument.toSharedMetadata(): SharedMetadata = SharedMetadata(
     title = name,
     author = author,
     seriesName = seriesName,
-    seriesVolume = seriesVolume,
+    seriesEntry = seriesEntry,
     cover = cover
 )
 
@@ -36,12 +36,12 @@ fun changedSharedFields(old: SharedMetadata, new: SharedMetadata): Set<SharedMet
         if (old.title != new.title) add(SharedMetadataField.TITLE)
         if (old.author != new.author) add(SharedMetadataField.AUTHOR)
         if (old.seriesName != new.seriesName) add(SharedMetadataField.SERIES_NAME)
-        if (old.seriesVolume != new.seriesVolume) add(SharedMetadataField.SERIES_VOLUME)
+        if (old.seriesEntry != new.seriesEntry) add(SharedMetadataField.SERIES_ENTRY)
         if (old.cover != new.cover) add(SharedMetadataField.COVER)
     }
 
 fun Set<SharedMetadataField>.containsSeriesField(): Boolean =
-    SharedMetadataField.SERIES_NAME in this || SharedMetadataField.SERIES_VOLUME in this
+    SharedMetadataField.SERIES_NAME in this || SharedMetadataField.SERIES_ENTRY in this
 
 object BookDocumentSync {
     fun bookEdited(existing: Book, edited: Book): Pair<Book, Set<SharedMetadataField>> {
@@ -72,7 +72,7 @@ object BookDocumentSync {
         var title = document.name
         var author = document.author
         var seriesName = document.seriesName
-        var seriesVolume = document.seriesVolume
+        var seriesEntry = document.seriesEntry
         var cover = document.cover
 
         changedFields.forEach { field ->
@@ -81,7 +81,7 @@ object BookDocumentSync {
                 SharedMetadataField.TITLE -> title = editedBook.title
                 SharedMetadataField.AUTHOR -> author = editedBook.author
                 SharedMetadataField.SERIES_NAME -> seriesName = editedBook.seriesName
-                SharedMetadataField.SERIES_VOLUME -> seriesVolume = editedBook.seriesVolume
+                SharedMetadataField.SERIES_ENTRY -> seriesEntry = editedBook.seriesEntry
                 SharedMetadataField.COVER -> cover = editedBook.coverImageName.orEmpty()
             }
         }
@@ -90,7 +90,7 @@ object BookDocumentSync {
             name = title,
             author = author,
             seriesName = seriesName,
-            seriesVolume = seriesVolume,
+            seriesEntry = seriesEntry,
             cover = cover,
             manualFields = manualFields,
             seriesSource = if (changedFields.containsSeriesField()) {
@@ -107,7 +107,7 @@ object BookDocumentSync {
     ): LLDocument {
         val manualFields = existing.manualFields
         val seriesManual = manualFields.hasManualField(SharedMetadataField.SERIES_NAME) ||
-                manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME)
+                manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY)
 
         return incoming.copy(
             name = if (manualFields.hasManualField(SharedMetadataField.TITLE)) {
@@ -125,10 +125,10 @@ object BookDocumentSync {
             } else {
                 incoming.seriesName
             },
-            seriesVolume = if (manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME)) {
-                existing.seriesVolume
+            seriesEntry = if (manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY)) {
+                existing.seriesEntry
             } else {
-                incoming.seriesVolume
+                incoming.seriesEntry
             },
             cover = if (manualFields.hasManualField(SharedMetadataField.COVER)) {
                 existing.cover
@@ -157,8 +157,8 @@ object BookDocumentSync {
         if (!book.manualFields.hasManualField(SharedMetadataField.SERIES_NAME)) {
             updated = updated.copy(seriesName = metadata.seriesName)
         }
-        if (!book.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME)) {
-            updated = updated.copy(seriesVolume = metadata.seriesVolume)
+        if (!book.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY)) {
+            updated = updated.copy(seriesEntry = metadata.seriesEntry)
         }
         if (!book.manualFields.hasManualField(SharedMetadataField.COVER) &&
             metadata.cover.isNotBlank()
@@ -167,7 +167,7 @@ object BookDocumentSync {
         }
 
         val seriesManual = book.manualFields.hasManualField(SharedMetadataField.SERIES_NAME) ||
-                book.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME)
+                book.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY)
         if (!seriesManual) {
             updated = updated.copy(seriesSource = document.seriesSource)
         }
@@ -183,16 +183,16 @@ object BookDocumentSync {
     fun applyManualSeriesAssignment(
         book: Book,
         seriesName: String,
-        seriesVolume: Int?
+        seriesEntry: Int?
     ): Book {
         val normalizedName = seriesName.trim()
 
         return book.copy(
             seriesName = normalizedName,
-            seriesVolume = if (normalizedName.isBlank()) null else seriesVolume,
+            seriesEntry = if (normalizedName.isBlank()) null else seriesEntry,
             manualFields = book.manualFields
                 .withManualField(SharedMetadataField.SERIES_NAME)
-                .withManualField(SharedMetadataField.SERIES_VOLUME),
+                .withManualField(SharedMetadataField.SERIES_ENTRY),
             seriesSource = SeriesSource.MANUAL.strName
         )
     }
@@ -200,15 +200,15 @@ object BookDocumentSync {
     fun applyManualSeriesAssignment(
         document: LLDocument,
         seriesName: String,
-        seriesVolume: Int?
+        seriesEntry: Int?
     ): LLDocument {
         val normalizedName = seriesName.trim()
         return document.copy(
             seriesName = normalizedName,
-            seriesVolume = if (normalizedName.isBlank()) null else seriesVolume,
+            seriesEntry = if (normalizedName.isBlank()) null else seriesEntry,
             manualFields = document.manualFields
                 .withManualField(SharedMetadataField.SERIES_NAME)
-                .withManualField(SharedMetadataField.SERIES_VOLUME),
+                .withManualField(SharedMetadataField.SERIES_ENTRY),
             seriesSource = SeriesSource.MANUAL.strName
         )
     }
@@ -225,13 +225,13 @@ object BookDocumentSync {
                 SharedMetadataField.TITLE -> bookMetadata.title.isNotBlank()
                 SharedMetadataField.AUTHOR -> bookMetadata.author.isNotBlank()
                 SharedMetadataField.SERIES_NAME -> bookMetadata.seriesName.isNotBlank()
-                SharedMetadataField.SERIES_VOLUME -> bookMetadata.seriesVolume != null
+                SharedMetadataField.SERIES_ENTRY -> bookMetadata.seriesEntry != null
                 SharedMetadataField.COVER -> bookMetadata.cover.isNotBlank()
             }
             if (bookHasValue) {
                 manualFields = manualFields.withManualField(field)
                 if (field == SharedMetadataField.SERIES_NAME ||
-                    field == SharedMetadataField.SERIES_VOLUME
+                    field == SharedMetadataField.SERIES_ENTRY
                 ) {
                     changedSeries = true
                 }
@@ -269,5 +269,5 @@ data class ReconciledLink(
 data class ManualSeriesAssignment(
     val bookId: Int,
     val seriesName: String,
-    val seriesVolume: Int?
+    val seriesEntry: Int?
 )

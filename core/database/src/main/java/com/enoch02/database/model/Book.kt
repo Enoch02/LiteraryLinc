@@ -13,7 +13,8 @@ data class Book(
     val author: String = "",
     @ColumnInfo(defaultValue = "''")
     val seriesName: String = "",
-    val seriesVolume: Int? = null,
+    @ColumnInfo(name = "seriesVolume")
+    val seriesEntry: Int? = null,
     @ColumnInfo(defaultValue = "'none'")
     val seriesSource: String = SeriesSource.NONE.strName,
     @ColumnInfo(defaultValue = "0")
@@ -77,7 +78,7 @@ data class Book(
             totalVolumes: String,
             documentMd5: String? = null,
             seriesName: String = "",
-            seriesVolume: String = "",
+            seriesEntry: String = "",
             chaptersRead: String = "0",
             totalChapters: String = "0",
             seriesSource: String = SeriesSource.NONE.strName,
@@ -146,11 +147,11 @@ data class Book(
                 ?: throw IllegalArgumentException("Chapters Read must be a whole number")
             val parsedTotalChapters = totalChapters.toIntOrNull()
                 ?: throw IllegalArgumentException("Total Chapters must be a whole number")
-            val parsedSeriesVolume = if (seriesVolume.isBlank()) {
+            val parsedSeriesEntry = if (seriesEntry.isBlank()) {
                 null
             } else {
-                seriesVolume.trim().toIntOrNull()
-                    ?: throw IllegalArgumentException("Series Volume must be a whole number")
+                seriesEntry.trim().toIntOrNull()
+                    ?: throw IllegalArgumentException("Series Entry must be a whole number")
             }
 
             if (parsedPagesRead < 0) {
@@ -177,8 +178,8 @@ data class Book(
             if (parsedPersonalRating < 0) {
                 throw IllegalArgumentException("Personal Rating can not be negative")
             }
-            if (parsedSeriesVolume != null && parsedSeriesVolume < 0) {
-                throw IllegalArgumentException("Series Volume can not be negative")
+            if (parsedSeriesEntry != null && parsedSeriesEntry < 0) {
+                throw IllegalArgumentException("Series Entry can not be negative")
             }
             if (parsedPagesRead > parsedPageCount) {
                 throw IllegalArgumentException("Pages read can not be greater than the page count")
@@ -195,7 +196,7 @@ data class Book(
                 title = title,
                 author = author,
                 seriesName = seriesName.trim(),
-                seriesVolume = parsedSeriesVolume,
+                seriesEntry = parsedSeriesEntry,
                 seriesSource = seriesSource,
                 manualFields = manualFields,
                 pagesRead = parsedPagesRead,

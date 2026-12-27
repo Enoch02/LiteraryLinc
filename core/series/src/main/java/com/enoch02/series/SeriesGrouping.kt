@@ -9,7 +9,7 @@ import java.util.Locale
 data class SeriesItemMetadata(
     val title: String,
     val seriesName: String = "",
-    val seriesVolume: Int? = null,
+    val seriesEntry: Int? = null,
     val sourceFolder: String = "",
     val itemType: String = ""
 )
@@ -158,14 +158,14 @@ private fun <T> selectDisplayName(
 }
 
 private fun <T> seriesItemComparator(): Comparator<Pair<T, SeriesItemMetadata>> =
-    compareBy<Pair<T, SeriesItemMetadata>> { it.second.seriesVolume ?: Int.MAX_VALUE }
+    compareBy<Pair<T, SeriesItemMetadata>> { it.second.seriesEntry ?: Int.MAX_VALUE }
         .thenBy { it.second.title.lowercase(Locale.ROOT) }
 
 fun Book.toSeriesMetadata(sourceFolder: String = ""): SeriesItemMetadata =
     SeriesItemMetadata(
         title = title,
         seriesName = seriesName,
-        seriesVolume = seriesVolume,
+        seriesEntry = seriesEntry,
         sourceFolder = sourceFolder,
         itemType = type
     )
@@ -184,7 +184,7 @@ fun LLDocument.toSeriesMetadata(): SeriesItemMetadata =
     SeriesItemMetadata(
         title = name,
         seriesName = seriesName,
-        seriesVolume = seriesVolume,
+        seriesEntry = seriesEntry,
         sourceFolder = sourceFolder,
         itemType = type
     )

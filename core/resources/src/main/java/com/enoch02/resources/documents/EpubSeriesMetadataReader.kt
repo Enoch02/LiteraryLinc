@@ -47,10 +47,10 @@ private fun parseEpubSeriesMetadataDocument(root: XmlNode): DocumentSeriesMetada
         val seriesName = collection.text.trim()
         if (seriesName.isNotBlank()) {
             val collectionId = collection.attr("id").trim()
-            val volume = parseSeriesVolume(
+            val entry = parseSeriesEntry(
                 refinedById[collectionId]?.get("group-position")
             )
-            return DocumentSeriesMetadata(seriesName = seriesName, seriesVolume = volume)
+            return DocumentSeriesMetadata(seriesName = seriesName, seriesEntry = entry)
         }
     }
 
@@ -63,7 +63,7 @@ private fun parseEpubSeriesMetadataDocument(root: XmlNode): DocumentSeriesMetada
         .orEmpty()
     if (calibreSeries.isBlank()) return null
 
-    val calibreVolume = metaNodes
+    val calibreEntry = metaNodes
         .firstOrNull { meta ->
             meta.attr("name").trim()
                 .equals("calibre:series_index", ignoreCase = true)
@@ -72,7 +72,7 @@ private fun parseEpubSeriesMetadataDocument(root: XmlNode): DocumentSeriesMetada
 
     return DocumentSeriesMetadata(
         seriesName = calibreSeries,
-        seriesVolume = parseSeriesVolume(calibreVolume)
+        seriesEntry = parseSeriesEntry(calibreEntry)
     )
 }
 

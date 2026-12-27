@@ -199,7 +199,7 @@ class BookListViewModel @Inject constructor(
     fun assignSeriesToSelectedBooks(
         seriesName: String,
         sequential: Boolean = false,
-        startingVolume: Int = 1
+        startingEntry: Int = 1
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             val selectedIds = _selectedBooks.toList()
@@ -212,7 +212,7 @@ class BookListViewModel @Inject constructor(
                     books = books.filter { it.id in selectedIdSet },
                     seriesName = seriesName,
                     sequential = sequential,
-                    startingVolume = startingVolume
+                    startingEntry = startingEntry
                 )
                 bookDocumentDataManager.assignSeriesManually(assignments)
             }.onSuccess {

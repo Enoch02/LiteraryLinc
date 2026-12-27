@@ -62,17 +62,17 @@ class BookDocumentDataManagerTest {
             book(
                 title = "Old Title",
                 seriesName = "Old Series",
-                seriesVolume = 1,
+                seriesEntry = 1,
                 documentMd5 = DOC_ID
             )
         )
         documentDao.insertDocument(
-            document(title = "Old Title", seriesName = "Old Series", seriesVolume = 1)
+            document(title = "Old Title", seriesName = "Old Series", seriesEntry = 1)
         )
         val edited = book.copy(
             title = "New Title",
             seriesName = "New Series",
-            seriesVolume = 2,
+            seriesEntry = 2,
             status = "Completed"
         )
 
@@ -81,7 +81,7 @@ class BookDocumentDataManagerTest {
         val persistedBook = bookDao.getBookById(book.id!!)
         assertTrue(persistedBook.manualFields.hasManualField(SharedMetadataField.TITLE))
         assertTrue(persistedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
-        assertTrue(persistedBook.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+        assertTrue(persistedBook.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
         assertFalse(persistedBook.manualFields.hasManualField(SharedMetadataField.AUTHOR))
         assertEquals(SeriesSource.MANUAL.strName, persistedBook.seriesSource)
         assertEquals("New Title", persistedBook.title)
@@ -90,7 +90,7 @@ class BookDocumentDataManagerTest {
         val persistedDocument = documentDao.getDocument(DOC_ID)!!
         assertEquals("New Title", persistedDocument.name)
         assertEquals("New Series", persistedDocument.seriesName)
-        assertEquals(2, persistedDocument.seriesVolume)
+        assertEquals(2, persistedDocument.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, persistedDocument.seriesSource)
         assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.TITLE))
 
@@ -107,14 +107,14 @@ class BookDocumentDataManagerTest {
             book(
                 title = "Book Title",
                 seriesName = "Saga",
-                seriesVolume = 1,
+                seriesEntry = 1,
                 documentMd5 = DOC_ID
             ).copy(seriesSource = SeriesSource.FOLDER.strName)
         )
         val originalDocument = document(
             title = "Book Title",
             seriesName = "Saga",
-            seriesVolume = 1
+            seriesEntry = 1
         )
         documentDao.insertDocument(originalDocument)
 
@@ -146,18 +146,18 @@ class BookDocumentDataManagerTest {
         val persistedBook = bookDao.getBookById(book.id)
         assertEquals(firstBook, persistedBook)
         assertEquals("Saga", persistedBook.seriesName)
-        assertEquals(3, persistedBook.seriesVolume)
+        assertEquals(3, persistedBook.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, persistedBook.seriesSource)
         assertTrue(persistedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
-        assertTrue(persistedBook.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+        assertTrue(persistedBook.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
 
         val persistedDocument = documentDao.getDocument(DOC_ID)!!
         assertEquals(firstDocument, persistedDocument)
         assertEquals("Saga", persistedDocument.seriesName)
-        assertEquals(3, persistedDocument.seriesVolume)
+        assertEquals(3, persistedDocument.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, persistedDocument.seriesSource)
         assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
-        assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+        assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
     }
 
     @Test
@@ -172,7 +172,7 @@ class BookDocumentDataManagerTest {
             book(
                 title = "Unlinked Book",
                 seriesName = "Old Series",
-                seriesVolume = 5
+                seriesEntry = 5
             )
         )
         documentDao.insertDocument(document(title = "Linked Book"))
@@ -187,24 +187,24 @@ class BookDocumentDataManagerTest {
 
         val persistedLinkedBook = bookDao.getBookById(linkedBook.id)
         assertEquals("Saga", persistedLinkedBook.seriesName)
-        assertEquals(2, persistedLinkedBook.seriesVolume)
+        assertEquals(2, persistedLinkedBook.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, persistedLinkedBook.seriesSource)
         assertTrue(persistedLinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
-        assertTrue(persistedLinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+        assertTrue(persistedLinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
 
         val persistedDocument = documentDao.getDocument(DOC_ID)!!
         assertEquals("Saga", persistedDocument.seriesName)
-        assertEquals(2, persistedDocument.seriesVolume)
+        assertEquals(2, persistedDocument.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, persistedDocument.seriesSource)
         assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
-        assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+        assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
 
         val persistedUnlinkedBook = bookDao.getBookById(unlinkedBook.id)
         assertEquals("Saga", persistedUnlinkedBook.seriesName)
-        assertEquals(1, persistedUnlinkedBook.seriesVolume)
+        assertEquals(1, persistedUnlinkedBook.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, persistedUnlinkedBook.seriesSource)
         assertTrue(persistedUnlinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
-        assertTrue(persistedUnlinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+        assertTrue(persistedUnlinkedBook.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
 
         manager.assignSeriesManually(
             listOf(ManualSeriesAssignment(unlinkedBook.id, "   ", 7))
@@ -212,10 +212,10 @@ class BookDocumentDataManagerTest {
 
         val clearedBook = bookDao.getBookById(unlinkedBook.id)
         assertEquals("", clearedBook.seriesName)
-        assertNull(clearedBook.seriesVolume)
+        assertNull(clearedBook.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, clearedBook.seriesSource)
         assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
-        assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+        assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
     }
 
     @Test
@@ -233,7 +233,7 @@ class BookDocumentDataManagerTest {
                 title = "Document Title",
                 author = "Document Author",
                 seriesName = "Document Series",
-                seriesVolume = 4
+                seriesEntry = 4
             ).copy(seriesSource = SeriesSource.METADATA.strName)
         )
 
@@ -245,7 +245,7 @@ class BookDocumentDataManagerTest {
         assertEquals("Book Title", persistedBook.title)
         assertEquals("Document Author", persistedBook.author)
         assertEquals("Document Series", persistedBook.seriesName)
-        assertEquals(4, persistedBook.seriesVolume)
+        assertEquals(4, persistedBook.seriesEntry)
         assertEquals(SeriesSource.METADATA.strName, persistedBook.seriesSource)
     }
 
@@ -255,10 +255,10 @@ class BookDocumentDataManagerTest {
             book(
                 title = "Linked Book",
                 seriesName = "Manual Series",
-                seriesVolume = 3,
+                seriesEntry = 3,
                 manualFields = SharedMetadataField.TITLE.bit or
                         SharedMetadataField.SERIES_NAME.bit or
-                        SharedMetadataField.SERIES_VOLUME.bit,
+                        SharedMetadataField.SERIES_ENTRY.bit,
                 documentMd5 = DOC_ID
             ).copy(seriesSource = SeriesSource.MANUAL.strName)
         )
@@ -266,17 +266,17 @@ class BookDocumentDataManagerTest {
             document(
                 title = "Edited Title",
                 seriesName = "Manual Series",
-                seriesVolume = 3,
+                seriesEntry = 3,
                 manualFields = SharedMetadataField.TITLE.bit or
                         SharedMetadataField.SERIES_NAME.bit or
-                        SharedMetadataField.SERIES_VOLUME.bit
+                        SharedMetadataField.SERIES_ENTRY.bit
             ).copy(seriesSource = SeriesSource.MANUAL.strName)
         )
         val incoming = document(
             title = "Scan Title",
             author = "New Author",
             seriesName = "Metadata Series",
-            seriesVolume = 9
+            seriesEntry = 9
         ).copy(seriesSource = SeriesSource.METADATA.strName)
 
         val first = manager.saveDocumentAfterAutomaticUpdate(incoming)
@@ -286,7 +286,7 @@ class BookDocumentDataManagerTest {
         assertEquals("Edited Title", first.name)
         assertEquals("New Author", first.author)
         assertEquals("Manual Series", first.seriesName)
-        assertEquals(3, first.seriesVolume)
+        assertEquals(3, first.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, first.seriesSource)
         assertEquals(first, second)
         assertEquals(first, documentDao.getDocument(DOC_ID))
@@ -295,12 +295,12 @@ class BookDocumentDataManagerTest {
         assertEquals(bookAfterFirst, persistedBook)
         assertEquals("Linked Book", persistedBook.title)
         assertEquals("Manual Series", persistedBook.seriesName)
-        assertEquals(3, persistedBook.seriesVolume)
+        assertEquals(3, persistedBook.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, persistedBook.seriesSource)
         assertEquals(
             SharedMetadataField.TITLE.bit or
                     SharedMetadataField.SERIES_NAME.bit or
-                    SharedMetadataField.SERIES_VOLUME.bit,
+                    SharedMetadataField.SERIES_ENTRY.bit,
             persistedBook.manualFields
         )
     }
@@ -312,7 +312,7 @@ class BookDocumentDataManagerTest {
                 title = "Book Title",
                 author = "",
                 seriesName = "Book Series",
-                seriesVolume = null,
+                seriesEntry = null,
                 documentMd5 = DOC_ID
             )
         )
@@ -321,7 +321,7 @@ class BookDocumentDataManagerTest {
                 title = "Document Title",
                 author = "Document Author",
                 seriesName = "Document Series",
-                seriesVolume = 2
+                seriesEntry = 2
             )
         )
 
@@ -330,7 +330,7 @@ class BookDocumentDataManagerTest {
         assertEquals("Book Title", reconciled.title)
         assertEquals("Document Author", reconciled.author)
         assertEquals("Book Series", reconciled.seriesName)
-        assertEquals(2, reconciled.seriesVolume)
+        assertEquals(2, reconciled.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, reconciled.seriesSource)
         assertTrue(reconciled.manualFields.hasManualField(SharedMetadataField.TITLE))
         assertTrue(reconciled.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
@@ -342,7 +342,7 @@ class BookDocumentDataManagerTest {
         val persistedDocument = documentDao.getDocument(DOC_ID)!!
         assertEquals("Book Title", persistedDocument.name)
         assertEquals("Book Series", persistedDocument.seriesName)
-        assertEquals(2, persistedDocument.seriesVolume)
+        assertEquals(2, persistedDocument.seriesEntry)
         assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.TITLE))
         assertTrue(persistedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
         assertEquals(SeriesSource.MANUAL.strName, persistedDocument.seriesSource)
@@ -360,7 +360,7 @@ class BookDocumentDataManagerTest {
             book(
                 title = "First Book",
                 seriesName = "",
-                seriesVolume = null,
+                seriesEntry = null,
                 documentMd5 = "doc-1"
             )
         )
@@ -368,7 +368,7 @@ class BookDocumentDataManagerTest {
             book(
                 title = "",
                 seriesName = "",
-                seriesVolume = null,
+                seriesEntry = null,
                 documentMd5 = "doc-2"
             )
         )
@@ -377,7 +377,7 @@ class BookDocumentDataManagerTest {
             document(
                 title = "First Document",
                 seriesName = "First Series",
-                seriesVolume = 1,
+                seriesEntry = 1,
                 id = "doc-1"
             )
         )
@@ -385,7 +385,7 @@ class BookDocumentDataManagerTest {
             document(
                 title = "Second Document",
                 seriesName = "Second Series",
-                seriesVolume = 2,
+                seriesEntry = 2,
                 id = "doc-2"
             )
         )
@@ -395,13 +395,13 @@ class BookDocumentDataManagerTest {
         val persistedFirst = bookDao.getBookById(first.id!!)
         assertEquals("First Book", persistedFirst.title)
         assertEquals("First Series", persistedFirst.seriesName)
-        assertEquals(1, persistedFirst.seriesVolume)
+        assertEquals(1, persistedFirst.seriesEntry)
         assertTrue(persistedFirst.manualFields.hasManualField(SharedMetadataField.TITLE))
 
         val persistedSecond = bookDao.getBookById(second.id!!)
         assertEquals("Second Document", persistedSecond.title)
         assertEquals("Second Series", persistedSecond.seriesName)
-        assertEquals(2, persistedSecond.seriesVolume)
+        assertEquals(2, persistedSecond.seriesEntry)
         assertFalse(persistedSecond.manualFields.hasManualField(SharedMetadataField.TITLE))
 
         val unlinked = bookDao.getBookByTitle("Unlinked Book")!!
@@ -428,14 +428,14 @@ class BookDocumentDataManagerTest {
         title: String = "Book",
         author: String = "",
         seriesName: String = "",
-        seriesVolume: Int? = null,
+        seriesEntry: Int? = null,
         manualFields: Int = 0,
         documentMd5: String? = null
     ) = Book(
         title = title,
         author = author,
         seriesName = seriesName,
-        seriesVolume = seriesVolume,
+        seriesEntry = seriesEntry,
         manualFields = manualFields,
         documentMd5 = documentMd5
     )
@@ -444,7 +444,7 @@ class BookDocumentDataManagerTest {
         title: String = "Document",
         author: String = "",
         seriesName: String = "",
-        seriesVolume: Int? = null,
+        seriesEntry: Int? = null,
         cover: String = "",
         manualFields: Int = 0,
         id: String = DOC_ID
@@ -454,7 +454,7 @@ class BookDocumentDataManagerTest {
         name = title,
         author = author,
         seriesName = seriesName,
-        seriesVolume = seriesVolume,
+        seriesEntry = seriesEntry,
         cover = cover,
         manualFields = manualFields,
         lastRead = Date(),

@@ -169,11 +169,11 @@ fun BookListScreen(
     if (showAssignSeriesDialog) {
         AssignSeriesDialog(
             onDismiss = { showAssignSeriesDialog = false },
-            onConfirm = { seriesName, sequential, startingVolume ->
+            onConfirm = { seriesName, sequential, startingEntry ->
                 viewModel.assignSeriesToSelectedBooks(
                     seriesName = seriesName,
                     sequential = sequential,
-                    startingVolume = startingVolume
+                    startingEntry = startingEntry
                 )
                 showAssignSeriesDialog = false
             }

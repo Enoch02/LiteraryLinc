@@ -48,10 +48,10 @@ fun GenerateSeriesPreviewDialog(
             proposal.items.forEach { item -> put(item.bookId, true) }
         }
     }
-    val volumes = remember(proposal) {
+    val entries = remember(proposal) {
         mutableStateMapOf<Int, String>().apply {
             proposal.items.forEach { item ->
-                put(item.bookId, item.volume?.toString().orEmpty())
+                put(item.bookId, item.entry?.toString().orEmpty())
             }
         }
     }
@@ -63,31 +63,31 @@ fun GenerateSeriesPreviewDialog(
     }
 
     val nameRequiredMessage = stringResource(LLString.generateSeriesSeriesNameRequired)
-    val invalidVolumeMessage = stringResource(LLString.generateSeriesInvalidVolume)
+    val invalidEntryMessage = stringResource(LLString.generateSeriesInvalidEntry)
     val confirmNote = stringResource(LLString.generateSeriesConfirmNote)
     val currentBookLabel = stringResource(LLString.generateSeriesCurrentBook)
     val seriesNameLabel = stringResource(LLString.seriesName)
-    val volumeLabel = stringResource(LLString.volume)
+    val entryLabel = stringResource(LLString.entry)
 
     val confirm = {
         val trimmedName = sharedSeriesName.trim()
         val includedItems = proposal.items.filter { item -> included[item.bookId] == true }
-        val hasInvalidVolume = includedItems.any { item ->
-            val text = volumes[item.bookId].orEmpty().trim()
+        val hasInvalidEntry = includedItems.any { item ->
+            val text = entries[item.bookId].orEmpty().trim()
             text.isNotEmpty() && (text.toIntOrNull()?.takeIf { it >= 0 } == null)
         }
 
         when {
             trimmedName.isBlank() -> errorMessage = nameRequiredMessage
-            hasInvalidVolume -> errorMessage = invalidVolumeMessage
+            hasInvalidEntry -> errorMessage = invalidEntryMessage
             else -> {
                 errorMessage = null
                 val assignments = includedItems.map { item ->
-                    val volumeText = volumes[item.bookId].orEmpty().trim()
+                    val entryText = entries[item.bookId].orEmpty().trim()
                     ManualSeriesAssignment(
                         bookId = item.bookId,
                         seriesName = trimmedName,
-                        seriesVolume = volumeText.toIntOrNull()
+                        seriesEntry = entryText.toIntOrNull()
                     )
                 }
                 onConfirm(trimmedName, assignments)
@@ -167,12 +167,12 @@ fun GenerateSeriesPreviewDialog(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         OutlinedTextField(
-                            value = volumes[item.bookId].orEmpty(),
+                            value = entries[item.bookId].orEmpty(),
                             onValueChange = { input ->
-                                volumes[item.bookId] = input.filter(Char::isDigit)
+                                entries[item.bookId] = input.filter(Char::isDigit)
                                 errorMessage = null
                             },
-                            label = { Text(text = volumeLabel) },
+                            label = { Text(text = entryLabel) },
                             singleLine = true,
                             enabled = isIncluded && !isApplying,
                             keyboardOptions = KeyboardOptions(

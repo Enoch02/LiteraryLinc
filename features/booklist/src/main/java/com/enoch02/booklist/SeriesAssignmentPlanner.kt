@@ -9,10 +9,10 @@ object SeriesAssignmentPlanner {
         books: List<Book>,
         seriesName: String,
         sequential: Boolean,
-        startingVolume: Int = 1
+        startingEntry: Int = 1
     ): List<ManualSeriesAssignment> {
         if (sequential) {
-            require(startingVolume >= 0) { "Starting volume must be non-negative" }
+            require(startingEntry >= 0) { "Starting entry must be non-negative" }
         }
 
         val normalizedName = seriesName.trim()
@@ -30,15 +30,15 @@ object SeriesAssignmentPlanner {
             )
 
         return orderedBooks.mapIndexed { index, book ->
-            val volume = when {
+            val entry = when {
                 normalizedName.isBlank() -> null
-                sequential -> startingVolume + index
-                else -> book.seriesVolume
+                sequential -> startingEntry + index
+                else -> book.seriesEntry
             }
             ManualSeriesAssignment(
                 bookId = book.id!!,
                 seriesName = normalizedName,
-                seriesVolume = volume
+                seriesEntry = entry
             )
         }
     }

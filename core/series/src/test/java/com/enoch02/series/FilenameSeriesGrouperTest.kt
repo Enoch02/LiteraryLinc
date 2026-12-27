@@ -35,7 +35,7 @@ class FilenameSeriesGrouperTest {
             assertEquals("Scott Pilgrim", resolved.name)
             assertEquals(SeriesSource.FILENAME, resolved.source)
         }
-        assertEquals(mapOf("1" to 5, "2" to 6, "3" to 2, "4" to 4), grouped.mapValues { it.value.volume })
+        assertEquals(mapOf("1" to 5, "2" to 6, "3" to 2, "4" to 4), grouped.mapValues { it.value.entry })
     }
 
     @Test
@@ -53,7 +53,7 @@ class FilenameSeriesGrouperTest {
             assertEquals("Wonder Woman", resolved.name)
             assertEquals(SeriesSource.FILENAME, resolved.source)
         }
-        assertEquals(mapOf("1" to 1, "2" to 2, "3" to 3), grouped.mapValues { it.value.volume })
+        assertEquals(mapOf("1" to 1, "2" to 2, "3" to 3), grouped.mapValues { it.value.entry })
     }
 
     @Test
@@ -130,7 +130,7 @@ class FilenameSeriesGrouperTest {
         }
         assertEquals(
             mapOf("1" to 2, "2" to 3, "3" to 8),
-            grouped.mapValues { it.value.volume }
+            grouped.mapValues { it.value.entry }
         )
     }
 

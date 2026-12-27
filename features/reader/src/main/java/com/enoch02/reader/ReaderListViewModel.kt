@@ -334,7 +334,7 @@ class ReaderListViewModel @Inject constructor(
                     title = document.name,
                     author = document.author,
                     seriesName = document.seriesName,
-                    seriesVolume = document.seriesVolume,
+                    seriesEntry = document.seriesEntry,
                     seriesSource = document.seriesSource,
                     pagesRead = pagesRead,
                     pageCount = document.pages,

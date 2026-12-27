@@ -67,7 +67,7 @@ class CSVRestoreObjectTest {
 
         assertEquals(1, restoreObjects.size)
         assertEquals("", restoreObjects.first().seriesName)
-        assertEquals(null, restoreObjects.first().seriesVolume)
+        assertEquals(null, restoreObjects.first().seriesEntry)
     }
 
     @Test
@@ -82,7 +82,7 @@ class CSVRestoreObjectTest {
 
         assertEquals(1, restoreObjects.size)
         assertEquals("Saga", restoreObjects.first().seriesName)
-        assertEquals(2, restoreObjects.first().seriesVolume)
+        assertEquals(2, restoreObjects.first().seriesEntry)
     }
 
     @Test

@@ -30,7 +30,7 @@ class ModifyBookViewModelTest {
 
         assertEquals("Saga", proposal.seriesName)
         assertEquals(listOf(2, 1), proposal.items.map { it.bookId })
-        assertEquals(listOf(1, 2), proposal.items.map { it.volume })
+        assertEquals(listOf(1, 2), proposal.items.map { it.entry })
     }
 
     @Test

@@ -14,35 +14,35 @@ data class SeriesResolutionInput(
     val sourceFolder: String = "",
     val scanRootUri: String = "",
     val metadataSeriesName: String = "",
-    val metadataSeriesVolume: Int? = null,
+    val metadataSeriesEntry: Int? = null,
     val currentSeriesName: String = "",
-    val currentSeriesVolume: Int? = null,
+    val currentSeriesEntry: Int? = null,
     val currentSeriesSource: String = SeriesSource.NONE.strName,
     val manualFields: Int = 0
 )
 
 data class ResolvedSeries(
     val name: String = "",
-    val volume: Int? = null,
+    val entry: Int? = null,
     val source: SeriesSource = SeriesSource.NONE
 )
 
 private val imageFolderType = normalizeSeriesName(DOCUMENT_TYPE_IMAGE_FOLDER)
 private val trailingBracketGroupsPattern = Regex("""(?:\s*[(\[][^)\]]*[\)\]])+\s*$""")
 private val bracketGroupPattern = Regex("""[(\[]([^)\]]*)[)\]]""")
-private val parentheticalVolumePattern = Regex(
+private val parentheticalEntryPattern = Regex(
     """^(?:(\d{1,3})|(?:(?:vol(?:ume)?|book|part|chapter|issue|v)\.?\s*|#\s*)(\d{1,3})(?:\s+.*)?)$""",
     RegexOption.IGNORE_CASE
 )
-private val volumeFolderPattern = Regex(
+private val entryFolderPattern = Regex(
     """^(?:(?:vol(?:ume)?|book|part|chapter|issue)\.?\s*|v\s*|#\s*)?(\d{1,3})$""",
     RegexOption.IGNORE_CASE
 )
-private val trailingMarkerVolumePattern = Regex(
+private val trailingMarkerEntryPattern = Regex(
     """(?:^|[\s_\-])(?:vol(?:ume)?|book|part|chapter|issue|v|#)\.?\s*(\d{1,3})$""",
     RegexOption.IGNORE_CASE
 )
-private val trailingBareVolumePattern = Regex("""^(.*?)[\s_\-]+(\d{1,3})$""")
+private val trailingBareEntryPattern = Regex("""^(.*?)[\s_\-]+(\d{1,3})$""")
 
 /**
  * Resolves and persists series metadata from a single authoritative source.
@@ -78,7 +78,7 @@ object SeriesResolver {
         if (input.isManual()) {
             return ResolvedSeries(
                 name = input.currentSeriesName.trim(),
-                volume = input.currentSeriesVolume,
+                entry = input.currentSeriesEntry,
                 source = if (input.currentSeriesName.isNotBlank()) {
                     SeriesSource.MANUAL
                 } else {
@@ -91,7 +91,7 @@ object SeriesResolver {
         if (metadataName.isNotBlank()) {
             return ResolvedSeries(
                 name = metadataName,
-                volume = input.effectiveMetadataSeriesVolume(),
+                entry = input.effectiveMetadataSeriesEntry(),
                 source = SeriesSource.METADATA
             )
         }
@@ -99,7 +99,7 @@ object SeriesResolver {
         inheritedMetadata[input.directoryKey()]?.let { inheritedName ->
             return ResolvedSeries(
                 name = inheritedName,
-                volume = null,
+                entry = null,
                 source = SeriesSource.METADATA
             )
         }
@@ -151,13 +151,13 @@ object SeriesResolver {
         val ancestorFolders = folders.dropLast(1)
         if (ancestorFolders.isEmpty()) return null
 
-        var volume = parseVolumeFromName(ownFolder)
+        var entry = parseEntryFromName(ownFolder)
         var seriesName: String? = null
 
         for (segment in ancestorFolders.asReversed()) {
-            val folderVolume = parsePureVolumeFolder(segment)
-            if (folderVolume != null) {
-                if (volume == null) volume = folderVolume
+            val folderEntry = parsePureEntryFolder(segment)
+            if (folderEntry != null) {
+                if (entry == null) entry = folderEntry
             } else {
                 seriesName = segment
                 break
@@ -167,22 +167,22 @@ object SeriesResolver {
         val name = seriesName?.trim().takeUnless { it.isNullOrBlank() } ?: return null
         return ResolvedSeries(
             name = name,
-            volume = volume,
+            entry = entry,
             source = SeriesSource.FOLDER
         )
     }
 
     private fun resolveFileFolder(folders: List<String>): ResolvedSeries? {
-        var volume: Int? = null
+        var entry: Int? = null
 
         for (segment in folders.asReversed()) {
-            val folderVolume = parsePureVolumeFolder(segment)
-            if (folderVolume != null) {
-                if (volume == null) volume = folderVolume
+            val folderEntry = parsePureEntryFolder(segment)
+            if (folderEntry != null) {
+                if (entry == null) entry = folderEntry
             } else {
                 return ResolvedSeries(
                     name = segment.trim(),
-                    volume = volume,
+                    entry = entry,
                     source = SeriesSource.FOLDER
                 )
             }
@@ -193,7 +193,7 @@ object SeriesResolver {
 
     private fun SeriesResolutionInput.isManual(): Boolean =
         manualFields.hasManualField(SharedMetadataField.SERIES_NAME) ||
-                manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME) ||
+                manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY) ||
                 SeriesSource.fromName(currentSeriesSource) == SeriesSource.MANUAL
 
     private fun SeriesResolutionInput.isImageFolder(): Boolean =
@@ -209,11 +209,11 @@ object SeriesResolver {
         }
     }
 
-    private fun SeriesResolutionInput.effectiveMetadataSeriesVolume(): Int? =
-        metadataSeriesVolume ?: if (
+    private fun SeriesResolutionInput.effectiveMetadataSeriesEntry(): Int? =
+        metadataSeriesEntry ?: if (
             SeriesSource.fromName(currentSeriesSource) == SeriesSource.METADATA
         ) {
-            currentSeriesVolume
+            currentSeriesEntry
         } else {
             null
         }
@@ -237,15 +237,15 @@ internal fun relativeFolderSegments(sourceFolder: String): List<String> =
         .filter { it.isNotBlank() }
         .drop(1)
 
-internal fun parsePureVolumeFolder(folderName: String): Int? =
-    volumeFolderPattern.matchEntire(folderName.trim())?.groupValues?.get(1)?.toIntOrNull()
+internal fun parsePureEntryFolder(folderName: String): Int? =
+    entryFolderPattern.matchEntire(folderName.trim())?.groupValues?.get(1)?.toIntOrNull()
 
 internal fun stripTrailingReleaseTags(name: String): String {
     val trimmed = name.trim()
     val groupsMatch = trailingBracketGroupsPattern.find(trimmed) ?: return trimmed
     val prefix = trimmed.substring(0, groupsMatch.range.first).trimEnd()
     val keptGroups = bracketGroupPattern.findAll(groupsMatch.value)
-        .filter { parseParentheticalVolumeContent(it.groupValues[1]) != null }
+        .filter { parseParentheticalEntryContent(it.groupValues[1]) != null }
         .map { it.value }
         .toList()
     return if (keptGroups.isEmpty()) {
@@ -255,27 +255,27 @@ internal fun stripTrailingReleaseTags(name: String): String {
     }
 }
 
-private fun parseTrailingParentheticalVolume(name: String): Int? {
+private fun parseTrailingParentheticalEntry(name: String): Int? {
     val groupsMatch = trailingBracketGroupsPattern.find(name.trim()) ?: return null
     return bracketGroupPattern.findAll(groupsMatch.value)
-        .mapNotNull { parseParentheticalVolumeContent(it.groupValues[1]) }
+        .mapNotNull { parseParentheticalEntryContent(it.groupValues[1]) }
         .firstOrNull()
 }
 
-private fun parseParentheticalVolumeContent(content: String): Int? {
-    val match = parentheticalVolumePattern.matchEntire(content.trim()) ?: return null
+private fun parseParentheticalEntryContent(content: String): Int? {
+    val match = parentheticalEntryPattern.matchEntire(content.trim()) ?: return null
     return match.groupValues[1].ifBlank { match.groupValues[2] }.toIntOrNull()
 }
 
-internal fun parseVolumeFromName(name: String): Int? {
+internal fun parseEntryFromName(name: String): Int? {
     val withoutReleaseTags = stripTrailingReleaseTags(name)
-    parseTrailingParentheticalVolume(withoutReleaseTags)?.let { volume ->
-        return volume
+    parseTrailingParentheticalEntry(withoutReleaseTags)?.let { entry ->
+        return entry
     }
-    trailingMarkerVolumePattern.find(withoutReleaseTags)?.let { match ->
+    trailingMarkerEntryPattern.find(withoutReleaseTags)?.let { match ->
         return match.groupValues[1].toIntOrNull()
     }
-    return trailingBareVolumePattern.matchEntire(withoutReleaseTags)
+    return trailingBareEntryPattern.matchEntire(withoutReleaseTags)
         ?.groupValues
         ?.get(2)
         ?.toIntOrNull()
@@ -298,7 +298,7 @@ internal fun chooseDeterministicName(names: List<String>): String =
 
 fun LLDocument.toSeriesResolutionInput(
     metadataSeriesName: String = "",
-    metadataSeriesVolume: Int? = null
+    metadataSeriesEntry: Int? = null
 ): SeriesResolutionInput = SeriesResolutionInput(
     id = id,
     name = name,
@@ -306,9 +306,9 @@ fun LLDocument.toSeriesResolutionInput(
     sourceFolder = sourceFolder,
     scanRootUri = scanRootUri,
     metadataSeriesName = metadataSeriesName,
-    metadataSeriesVolume = metadataSeriesVolume,
+    metadataSeriesEntry = metadataSeriesEntry,
     currentSeriesName = seriesName,
-    currentSeriesVolume = seriesVolume,
+    currentSeriesEntry = seriesEntry,
     currentSeriesSource = seriesSource,
     manualFields = manualFields
 )

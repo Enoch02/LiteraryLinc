@@ -18,9 +18,9 @@ interface BookDao {
     suspend fun updateBook(book: Book)
 
     @Query(
-        value = "UPDATE books SET seriesName = :seriesName, seriesVolume = :seriesVolume WHERE id = :id"
+        value = "UPDATE books SET seriesName = :seriesName, seriesVolume = :seriesEntry WHERE id = :id"
     )
-    suspend fun updateBookSeries(id: Int, seriesName: String, seriesVolume: Int?)
+    suspend fun updateBookSeries(id: Int, seriesName: String, seriesEntry: Int?)
 
     @Query(value = "DELETE FROM books WHERE id = :id")
     suspend fun deleteBook(id: Int)

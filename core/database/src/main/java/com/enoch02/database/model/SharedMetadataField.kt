@@ -5,7 +5,7 @@ enum class SharedMetadataField(val bit: Int) {
     TITLE(1 shl 0),
     AUTHOR(1 shl 1),
     SERIES_NAME(1 shl 2),
-    SERIES_VOLUME(1 shl 3),
+    SERIES_ENTRY(1 shl 3),
     COVER(1 shl 4)
 }
 

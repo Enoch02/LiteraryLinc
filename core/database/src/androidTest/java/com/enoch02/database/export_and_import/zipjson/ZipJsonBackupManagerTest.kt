@@ -68,12 +68,12 @@ class ZipJsonBackupManagerTest {
     fun roundTripPreservesSeriesProvenance() = runBlocking {
         val manualFields = SharedMetadataField.TITLE.bit or
                 SharedMetadataField.SERIES_NAME.bit or
-                SharedMetadataField.SERIES_VOLUME.bit
+                SharedMetadataField.SERIES_ENTRY.bit
         sourceDao.insertBook(
             book(
                 title = "Manual Series Book",
                 seriesName = "Manual Series",
-                seriesVolume = 2,
+                seriesEntry = 2,
                 seriesSource = SeriesSource.MANUAL.strName,
                 manualFields = manualFields
             )
@@ -82,7 +82,7 @@ class ZipJsonBackupManagerTest {
             book(
                 title = "Automatic Series Book",
                 seriesName = "Automatic Series",
-                seriesVolume = 1,
+                seriesEntry = 1,
                 seriesSource = SeriesSource.FOLDER.strName
             )
         )
@@ -98,7 +98,7 @@ class ZipJsonBackupManagerTest {
         val manual = targetDao.getBookByTitle("Manual Series Book")
         assertNotNull(manual)
         assertEquals("Manual Series", manual?.seriesName)
-        assertEquals(2, manual?.seriesVolume)
+        assertEquals(2, manual?.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, manual?.seriesSource)
         assertEquals(manualFields, manual?.manualFields)
         val automatic = targetDao.getBookByTitle("Automatic Series Book")
@@ -126,7 +126,7 @@ class ZipJsonBackupManagerTest {
         val manual = targetDao.getBookByTitle("Legacy Manual")
         assertEquals(SeriesSource.MANUAL.strName, manual?.seriesSource)
         assertEquals(
-            SharedMetadataField.SERIES_NAME.bit or SharedMetadataField.SERIES_VOLUME.bit,
+            SharedMetadataField.SERIES_NAME.bit or SharedMetadataField.SERIES_ENTRY.bit,
             manual?.manualFields
         )
         val plain = targetDao.getBookByTitle("Legacy Plain")
@@ -140,7 +140,7 @@ class ZipJsonBackupManagerTest {
             book(
                 title = "Shared Title",
                 seriesName = "Old Series",
-                seriesVolume = 1,
+                seriesEntry = 1,
                 seriesSource = SeriesSource.FOLDER.strName,
                 manualFields = SharedMetadataField.TITLE.bit
             )
@@ -150,7 +150,7 @@ class ZipJsonBackupManagerTest {
                 title = "Shared Title",
                 author = "New Author",
                 seriesName = "New Series",
-                seriesVolume = 2,
+                seriesEntry = 2,
                 seriesSource = SeriesSource.MANUAL.strName,
                 manualFields = SharedMetadataField.SERIES_NAME.bit
             )
@@ -166,7 +166,7 @@ class ZipJsonBackupManagerTest {
         val merged = targetDao.getBookByTitle("Shared Title")
         assertEquals("New Author", merged?.author)
         assertEquals("New Series", merged?.seriesName)
-        assertEquals(2, merged?.seriesVolume)
+        assertEquals(2, merged?.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, merged?.seriesSource)
         assertEquals(
             SharedMetadataField.TITLE.bit or SharedMetadataField.SERIES_NAME.bit,
@@ -180,10 +180,10 @@ class ZipJsonBackupManagerTest {
             book(
                 title = "Shared Title",
                 seriesName = "Kept Series",
-                seriesVolume = 2,
+                seriesEntry = 2,
                 seriesSource = SeriesSource.MANUAL.strName,
                 manualFields = SharedMetadataField.SERIES_NAME.bit or
-                        SharedMetadataField.SERIES_VOLUME.bit
+                        SharedMetadataField.SERIES_ENTRY.bit
             )
         )
         sourceDao.insertBook(
@@ -206,11 +206,11 @@ class ZipJsonBackupManagerTest {
         val merged = targetDao.getBookByTitle("Shared Title")
         assertEquals("New Author", merged?.author)
         assertEquals("Kept Series", merged?.seriesName)
-        assertEquals(2, merged?.seriesVolume)
+        assertEquals(2, merged?.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, merged?.seriesSource)
         assertEquals(
             SharedMetadataField.SERIES_NAME.bit or
-                    SharedMetadataField.SERIES_VOLUME.bit or
+                    SharedMetadataField.SERIES_ENTRY.bit or
                     SharedMetadataField.TITLE.bit,
             merged?.manualFields
         )
@@ -230,7 +230,7 @@ class ZipJsonBackupManagerTest {
             book(
                 title = "Overwritten Title",
                 seriesName = "Automatic Series",
-                seriesVolume = 3,
+                seriesEntry = 3,
                 seriesSource = SeriesSource.METADATA.strName
             )
         )
@@ -244,7 +244,7 @@ class ZipJsonBackupManagerTest {
         assertTrue(result.isSuccess)
         val overwritten = targetDao.getBookByTitle("Overwritten Title")
         assertEquals("Automatic Series", overwritten?.seriesName)
-        assertEquals(3, overwritten?.seriesVolume)
+        assertEquals(3, overwritten?.seriesEntry)
         assertEquals(SeriesSource.METADATA.strName, overwritten?.seriesSource)
         assertEquals(0, overwritten?.manualFields)
     }
@@ -321,7 +321,7 @@ class ZipJsonBackupManagerTest {
         title: String,
         author: String = "",
         seriesName: String = "",
-        seriesVolume: Int? = null,
+        seriesEntry: Int? = null,
         seriesSource: String = SeriesSource.NONE.strName,
         manualFields: Int = 0,
         coverImageName: String? = null
@@ -329,7 +329,7 @@ class ZipJsonBackupManagerTest {
         title = title,
         author = author,
         seriesName = seriesName,
-        seriesVolume = seriesVolume,
+        seriesEntry = seriesEntry,
         seriesSource = seriesSource,
         manualFields = manualFields,
         coverImageName = coverImageName

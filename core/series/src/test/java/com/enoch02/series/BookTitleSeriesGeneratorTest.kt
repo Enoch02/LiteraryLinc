@@ -36,7 +36,7 @@ class BookTitleSeriesGeneratorTest {
 
         assertEquals("Saga", proposal.seriesName)
         assertEquals(listOf(2, 1, 3), proposal.items.map { it.bookId })
-        assertEquals(listOf(1, 2, 3), proposal.items.map { it.volume })
+        assertEquals(listOf(1, 2, 3), proposal.items.map { it.entry })
         assertTrue(proposal.items.first { it.isCurrentBook }.bookId == 1)
         assertTrue(proposal.items.filterNot { it.isCurrentBook }.none { it.bookId == 4 })
     }
@@ -61,7 +61,7 @@ class BookTitleSeriesGeneratorTest {
                 title = "Saga: Deluxe Edition",
                 author = "Fiona Staples",
                 seriesName = "Saga Deluxe",
-                seriesVolume = 2
+                seriesEntry = 2
             ),
             allBooks = allBooks,
             linkedDocumentIds = setOf("current-doc")
@@ -69,7 +69,7 @@ class BookTitleSeriesGeneratorTest {
 
         assertEquals("Saga Deluxe", proposal.seriesName)
         assertEquals(listOf(11, 10, 12), proposal.items.map { it.bookId })
-        assertEquals(listOf(1, 2, 3), proposal.items.map { it.volume })
+        assertEquals(listOf(1, 2, 3), proposal.items.map { it.entry })
     }
 
     @Test
@@ -83,7 +83,7 @@ class BookTitleSeriesGeneratorTest {
             anchor = SeriesGenerationAnchor(
                 bookId = 1,
                 title = "Saga",
-                seriesVolume = 4
+                seriesEntry = 4
             ),
             allBooks = allBooks,
             linkedDocumentIds = setOf("current-doc")
@@ -91,7 +91,7 @@ class BookTitleSeriesGeneratorTest {
 
         assertEquals("Saga", proposal.seriesName)
         assertEquals(listOf(2, 1), proposal.items.map { it.bookId })
-        assertEquals(listOf(1, 4), proposal.items.map { it.volume })
+        assertEquals(listOf(1, 4), proposal.items.map { it.entry })
     }
 
     @Test
@@ -110,7 +110,7 @@ class BookTitleSeriesGeneratorTest {
 
         assertEquals("Album A", proposal.seriesName)
         assertEquals(listOf(1, 2), proposal.items.map { it.bookId })
-        assertEquals(listOf(1, 2), proposal.items.map { it.volume })
+        assertEquals(listOf(1, 2), proposal.items.map { it.entry })
     }
 
     @Test
@@ -129,7 +129,7 @@ class BookTitleSeriesGeneratorTest {
 
         assertEquals("Saga", proposal.seriesName)
         assertEquals(listOf(2, 1, 3), proposal.items.map { it.bookId })
-        assertEquals(listOf(1, 2, 3), proposal.items.map { it.volume })
+        assertEquals(listOf(1, 2, 3), proposal.items.map { it.entry })
     }
 
     @Test
@@ -160,7 +160,7 @@ class BookTitleSeriesGeneratorTest {
 
         assertEquals("1984", proposal.seriesName)
         assertEquals(listOf(75, 77, 132, 48), proposal.items.map { it.bookId })
-        assertEquals(listOf(2, 3, 8, null), proposal.items.map { it.volume })
+        assertEquals(listOf(2, 3, 8, null), proposal.items.map { it.entry })
         assertTrue(proposal.items.last().isCurrentBook)
     }
 
@@ -204,13 +204,13 @@ class BookTitleSeriesGeneratorTest {
         author: String = "",
         documentMd5: String? = null,
         seriesName: String = "",
-        seriesVolume: Int? = null
+        seriesEntry: Int? = null
     ) = Book(
         id = id,
         title = title,
         author = author,
         documentMd5 = documentMd5,
         seriesName = seriesName,
-        seriesVolume = seriesVolume
+        seriesEntry = seriesEntry
     )
 }

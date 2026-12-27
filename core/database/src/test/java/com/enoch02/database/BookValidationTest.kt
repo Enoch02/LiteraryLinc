@@ -22,7 +22,7 @@ class BookValidationTest {
         chaptersRead: String = "0",
         totalChapters: String = "0",
         seriesName: String = "",
-        seriesVolume: String = ""
+        seriesEntry: String = ""
     ): Book {
         return Book.createBook(
             title = "Test",
@@ -44,7 +44,7 @@ class BookValidationTest {
             chaptersRead = chaptersRead,
             totalChapters = totalChapters,
             seriesName = seriesName,
-            seriesVolume = seriesVolume
+            seriesEntry = seriesEntry
         )
     }
 
@@ -150,36 +150,36 @@ class BookValidationTest {
 
     @Test
     fun seriesFieldsAreParsedAndTrimmed() {
-        val book = createBook(seriesName = "  Saga  ", seriesVolume = " 12 ")
+        val book = createBook(seriesName = "  Saga  ", seriesEntry = " 12 ")
 
         assertEquals("Saga", book.seriesName)
-        assertEquals(12, book.seriesVolume)
+        assertEquals(12, book.seriesEntry)
     }
 
     @Test
     fun blankSeriesFieldsAreAccepted() {
-        val book = createBook(seriesName = "", seriesVolume = "")
+        val book = createBook(seriesName = "", seriesEntry = "")
 
         assertEquals("", book.seriesName)
-        assertEquals(null, book.seriesVolume)
+        assertEquals(null, book.seriesEntry)
     }
 
     @Test
-    fun malformedSeriesVolumeIsRejected() {
+    fun malformedSeriesEntryIsRejected() {
         val exception = assertThrows(IllegalArgumentException::class.java) {
-            createBook(seriesVolume = "two")
+            createBook(seriesEntry = "two")
         }
 
-        assertEquals("Series Volume must be a whole number", exception.message)
+        assertEquals("Series Entry must be a whole number", exception.message)
     }
 
     @Test
-    fun negativeSeriesVolumeIsRejected() {
+    fun negativeSeriesEntryIsRejected() {
         val exception = assertThrows(IllegalArgumentException::class.java) {
-            createBook(seriesVolume = "-1")
+            createBook(seriesEntry = "-1")
         }
 
-        assertEquals("Series Volume can not be negative", exception.message)
+        assertEquals("Series Entry can not be negative", exception.message)
     }
 
     @Test

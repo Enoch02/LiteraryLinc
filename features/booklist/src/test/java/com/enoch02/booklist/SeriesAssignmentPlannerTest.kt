@@ -9,11 +9,11 @@ import org.junit.Test
 class SeriesAssignmentPlannerTest {
 
     @Test
-    fun ordersNaturallyAndPreservesExistingVolumes() {
+    fun ordersNaturallyAndPreservesExistingEntries() {
         val books = listOf(
-            book(id = 3, title = "Saga Vol 10", seriesVolume = 10),
-            book(id = 1, title = "Saga Vol 2", seriesVolume = 7),
-            book(id = 2, title = "Saga Vol 1", seriesVolume = null)
+            book(id = 3, title = "Saga Vol 10", seriesEntry = 10),
+            book(id = 1, title = "Saga Vol 2", seriesEntry = 7),
+            book(id = 2, title = "Saga Vol 1", seriesEntry = null)
         )
 
         val assignments = SeriesAssignmentPlanner.plan(
@@ -24,11 +24,11 @@ class SeriesAssignmentPlannerTest {
 
         assertEquals(listOf(2, 1, 3), assignments.map { it.bookId })
         assertEquals(listOf("Saga", "Saga", "Saga"), assignments.map { it.seriesName })
-        assertEquals(listOf(null, 7, 10), assignments.map { it.seriesVolume })
+        assertEquals(listOf(null, 7, 10), assignments.map { it.seriesEntry })
     }
 
     @Test
-    fun numbersVolumesSequentiallyInNaturalTitleOrder() {
+    fun numbersEntriesSequentiallyInNaturalTitleOrder() {
         val books = listOf(
             book(id = 3, title = "Saga Vol 10"),
             book(id = 1, title = "Saga Vol 2"),
@@ -39,15 +39,15 @@ class SeriesAssignmentPlannerTest {
             books = books,
             seriesName = "Saga",
             sequential = true,
-            startingVolume = 1
+            startingEntry = 1
         )
 
         assertEquals(listOf(2, 1, 3), assignments.map { it.bookId })
-        assertEquals(listOf(1, 2, 3), assignments.map { it.seriesVolume })
+        assertEquals(listOf(1, 2, 3), assignments.map { it.seriesEntry })
     }
 
     @Test
-    fun supportsCustomSequentialStartingVolume() {
+    fun supportsCustomSequentialStartingEntry() {
         val books = listOf(
             book(id = 1, title = "Saga Vol 1"),
             book(id = 2, title = "Saga Vol 2")
@@ -57,10 +57,10 @@ class SeriesAssignmentPlannerTest {
             books = books,
             seriesName = "Saga",
             sequential = true,
-            startingVolume = 5
+            startingEntry = 5
         )
 
-        assertEquals(listOf(5, 6), assignments.map { it.seriesVolume })
+        assertEquals(listOf(5, 6), assignments.map { it.seriesEntry })
     }
 
     @Test
@@ -80,33 +80,33 @@ class SeriesAssignmentPlannerTest {
     }
 
     @Test
-    fun rejectsNegativeStartingVolumeWhenNumberingSequentially() {
+    fun rejectsNegativeStartingEntryWhenNumberingSequentially() {
         assertThrows(IllegalArgumentException::class.java) {
             SeriesAssignmentPlanner.plan(
                 books = listOf(book(id = 1, title = "Saga Vol 1")),
                 seriesName = "Saga",
                 sequential = true,
-                startingVolume = -1
+                startingEntry = -1
             )
         }
     }
 
     @Test
-    fun blankSeriesNameClearsVolumes() {
+    fun blankSeriesNameClearsEntries() {
         val books = listOf(
-            book(id = 1, title = "Saga Vol 1", seriesVolume = 3),
-            book(id = 2, title = "Saga Vol 2", seriesVolume = null)
+            book(id = 1, title = "Saga Vol 1", seriesEntry = 3),
+            book(id = 2, title = "Saga Vol 2", seriesEntry = null)
         )
 
         val assignments = SeriesAssignmentPlanner.plan(
             books = books,
             seriesName = "   ",
             sequential = true,
-            startingVolume = 1
+            startingEntry = 1
         )
 
         assertEquals(listOf("", ""), assignments.map { it.seriesName })
-        assertTrue(assignments.all { it.seriesVolume == null })
+        assertTrue(assignments.all { it.seriesEntry == null })
     }
 
     @Test
@@ -115,7 +115,7 @@ class SeriesAssignmentPlannerTest {
             books = emptyList(),
             seriesName = "Saga",
             sequential = true,
-            startingVolume = 1
+            startingEntry = 1
         )
 
         assertTrue(assignments.isEmpty())
@@ -124,10 +124,10 @@ class SeriesAssignmentPlannerTest {
     private fun book(
         id: Int,
         title: String,
-        seriesVolume: Int? = null
+        seriesEntry: Int? = null
     ) = Book(
         id = id,
         title = title,
-        seriesVolume = seriesVolume
+        seriesEntry = seriesEntry
     )
 }

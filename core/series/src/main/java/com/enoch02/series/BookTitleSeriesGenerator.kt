@@ -8,14 +8,14 @@ data class SeriesGenerationAnchor(
     val title: String,
     val author: String = "",
     val seriesName: String = "",
-    val seriesVolume: Int? = null
+    val seriesEntry: Int? = null
 )
 
 data class GeneratedSeriesItem(
     val bookId: Int,
     val title: String,
     val author: String,
-    val volume: Int?,
+    val entry: Int?,
     val isCurrentBook: Boolean
 )
 
@@ -27,7 +27,7 @@ data class SeriesGenerationProposal(
 /**
  * Proposes a series for the current book using unlinked booklist titles.
  *
- * Title matching reuses the filename logic and volume rules, while unlinked
+ * Title matching reuses the filename logic and entry rules, while unlinked
  * candidates are limited to books without an existing readers document row.
  */
 object BookTitleSeriesGenerator {
@@ -38,7 +38,7 @@ object BookTitleSeriesGenerator {
     ): SeriesGenerationProposal? {
         val anchorTokens = FilenameSeriesGrouper.tokenize(anchor.title)
         val hintedBase = FilenameSeriesGrouper.tokenize(anchor.seriesName)
-            .let(FilenameSeriesGrouper::trimTrailingVolumeMarkers)
+            .let(FilenameSeriesGrouper::trimTrailingEntryMarkers)
         val candidates = unlinkedCandidates(anchor.bookId, allBooks, linkedDocumentIds)
 
         val selection = if (hintedBase.isNotEmpty()) {
@@ -53,7 +53,7 @@ object BookTitleSeriesGenerator {
                     bookId = anchor.bookId,
                     title = anchor.title,
                     author = anchor.author,
-                    volume = selection.anchorVolume,
+                    entry = selection.anchorEntry,
                     isCurrentBook = true
                 )
             )
@@ -63,13 +63,13 @@ object BookTitleSeriesGenerator {
                         bookId = match.book.id!!,
                         title = match.book.title,
                         author = match.book.author,
-                        volume = match.volume,
+                        entry = match.entry,
                         isCurrentBook = false
                     )
                 )
             }
         }.sortedWith(
-            compareBy<GeneratedSeriesItem> { it.volume ?: Int.MAX_VALUE }
+            compareBy<GeneratedSeriesItem> { it.entry ?: Int.MAX_VALUE }
                 .thenBy { it.title.lowercase(Locale.ROOT) }
                 .thenBy { it.bookId }
         )
@@ -82,18 +82,18 @@ object BookTitleSeriesGenerator {
 
     private data class CandidateMatch(
         val book: Book,
-        val volume: Int
+        val entry: Int
     )
 
     private data class Selection(
         val seriesName: String,
-        val anchorVolume: Int?,
+        val anchorEntry: Int?,
         val matches: List<CandidateMatch>
     )
 
     private data class InferredMatch(
         val book: Book,
-        val volume: Int,
+        val entry: Int,
         val baseKey: String,
         val baseSize: Int,
         val baseDisplays: List<String>
@@ -118,20 +118,20 @@ object BookTitleSeriesGenerator {
         val matches = candidates.mapNotNull { book ->
             val tokens = FilenameSeriesGrouper.tokenize(book.title)
             if (!tokens.startsWithTokens(base)) return@mapNotNull null
-            val volume = FilenameSeriesGrouper.parseVolumeFromTokens(tokens.drop(base.size))
+            val entry = FilenameSeriesGrouper.parseEntryFromTokens(tokens.drop(base.size))
                 ?: return@mapNotNull null
-            CandidateMatch(book = book, volume = volume)
+            CandidateMatch(book = book, entry = entry)
         }
         if (matches.isEmpty()) return null
 
-        val anchorVolume = anchor.seriesVolume ?: if (anchorTokens.startsWithTokens(base)) {
-            FilenameSeriesGrouper.parseVolumeFromTokens(anchorTokens.drop(base.size))
+        val anchorEntry = anchor.seriesEntry ?: if (anchorTokens.startsWithTokens(base)) {
+            FilenameSeriesGrouper.parseEntryFromTokens(anchorTokens.drop(base.size))
         } else {
             null
         }
         return Selection(
             seriesName = anchor.seriesName.trim(),
-            anchorVolume = anchorVolume,
+            anchorEntry = anchorEntry,
             matches = matches
         )
     }
@@ -145,14 +145,14 @@ object BookTitleSeriesGenerator {
             val tokens = FilenameSeriesGrouper.tokenize(book.title)
             val base = FilenameSeriesGrouper.commonBaseTokens(anchorTokens, tokens)
                 ?: return@mapNotNull null
-            val volume = FilenameSeriesGrouper.parseVolumeFromTokens(tokens.drop(base.size))
+            val entry = FilenameSeriesGrouper.parseEntryFromTokens(tokens.drop(base.size))
                 ?: return@mapNotNull null
             val anchorSuffix = anchorTokens.drop(base.size)
-            val parsedAnchorVolume = FilenameSeriesGrouper.parseVolumeFromTokens(anchorSuffix)
+            val parsedAnchorEntry = FilenameSeriesGrouper.parseEntryFromTokens(anchorSuffix)
 
             if (
-                parsedAnchorVolume == null &&
-                anchor.seriesVolume == null &&
+                parsedAnchorEntry == null &&
+                anchor.seriesEntry == null &&
                 anchorSuffix.isNotEmpty()
             ) {
                 return@mapNotNull null
@@ -160,7 +160,7 @@ object BookTitleSeriesGenerator {
 
             InferredMatch(
                 book = book,
-                volume = volume,
+                entry = entry,
                 baseKey = base.joinToString(" ") { it.normalized },
                 baseSize = base.size,
                 baseDisplays = listOf(
@@ -181,14 +181,14 @@ object BookTitleSeriesGenerator {
             .key
         val selectedMatches = matchesByBase.getValue(selectedBaseKey)
         val baseSize = selectedMatches.first().baseSize
-        val anchorVolume = FilenameSeriesGrouper.parseVolumeFromTokens(
+        val anchorEntry = FilenameSeriesGrouper.parseEntryFromTokens(
             anchorTokens.drop(baseSize)
-        ) ?: anchor.seriesVolume
+        ) ?: anchor.seriesEntry
 
         return Selection(
             seriesName = chooseDeterministicName(selectedMatches.flatMap { it.baseDisplays }),
-            anchorVolume = anchorVolume,
-            matches = selectedMatches.map { CandidateMatch(it.book, it.volume) }
+            anchorEntry = anchorEntry,
+            matches = selectedMatches.map { CandidateMatch(it.book, it.entry) }
         )
     }
 

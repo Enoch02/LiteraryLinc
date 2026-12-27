@@ -152,7 +152,7 @@ class ZipJsonBackupManager(
         .put("title", title)
         .put("author", author)
         .put("seriesName", seriesName)
-        .put("seriesVolume", seriesVolume)
+        .put("seriesVolume", seriesEntry)
         .put("seriesSource", seriesSource)
         .put("manualFields", manualFields)
         .put("pagesRead", pagesRead)
@@ -187,7 +187,7 @@ class ZipJsonBackupManager(
         val manualFields = if (has("manualFields")) {
             optInt("manualFields")
         } else if (legacySeries) {
-            SharedMetadataField.SERIES_NAME.bit or SharedMetadataField.SERIES_VOLUME.bit
+            SharedMetadataField.SERIES_NAME.bit or SharedMetadataField.SERIES_ENTRY.bit
         } else {
             0
         }
@@ -196,7 +196,7 @@ class ZipJsonBackupManager(
             title = getString("title"),
             author = optString("author"),
             seriesName = seriesName,
-            seriesVolume = nullableInt("seriesVolume"),
+            seriesEntry = nullableInt("seriesVolume"),
             seriesSource = seriesSource,
             manualFields = manualFields,
             pagesRead = optInt("pagesRead"),
@@ -243,7 +243,7 @@ class ZipJsonBackupManager(
         totalChapters = incoming.totalChapters,
         documentMd5 = incoming.documentMd5 ?: documentMd5,
         seriesName = incoming.seriesName.ifBlank { seriesName },
-        seriesVolume = incoming.seriesVolume ?: seriesVolume,
+        seriesEntry = incoming.seriesEntry ?: seriesEntry,
         seriesSource = if (incoming.seriesName.isNotBlank()) {
             incoming.seriesSource
         } else {

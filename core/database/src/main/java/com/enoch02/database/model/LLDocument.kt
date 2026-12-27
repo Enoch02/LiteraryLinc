@@ -18,7 +18,8 @@ data class LLDocument(
     val author: String = "",
     @ColumnInfo(defaultValue = "''")
     val seriesName: String = "",
-    val seriesVolume: Int? = null,
+    @ColumnInfo(name = "seriesVolume")
+    val seriesEntry: Int? = null,
     @ColumnInfo(defaultValue = "'none'")
     val seriesSource: String = SeriesSource.NONE.strName,
     @ColumnInfo(defaultValue = "0")

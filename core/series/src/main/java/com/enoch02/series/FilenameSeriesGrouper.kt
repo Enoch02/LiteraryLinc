@@ -8,7 +8,7 @@ import java.util.Locale
 
 private val extensionPattern = Regex("""\.(?:cbz|pdf|epub|cbr)$""", RegexOption.IGNORE_CASE)
 private val tokenPattern = Regex("""\p{L}+|\p{N}+""")
-internal val volumeMarkerTokens = setOf(
+internal val entryMarkerTokens = setOf(
     "vol",
     "volume",
     "book",
@@ -31,10 +31,10 @@ private data class PairCandidate(
 )
 
 /**
- * Groups ungrouped files in the same directory by a common filename prefix and parsed volumes.
+ * Groups ungrouped files in the same directory by a common filename prefix and parsed entries.
  *
  * Matching is intentionally conservative: files must share a token prefix, both names must
- * yield a volume, and at least two files must remain in the same directory group.
+ * yield an entry, and at least two files must remain in the same directory group.
  */
 object FilenameSeriesGrouper {
     fun group(inputs: List<SeriesResolutionInput>): Map<String, ResolvedSeries> {
@@ -94,13 +94,13 @@ object FilenameSeriesGrouper {
 
                 members.forEach { (input, _) ->
                     val tokens = tokenized.getValue(input.id)
-                    val volume = parseVolumeFromTokens(tokens.drop(firstCandidate.baseSize))
+                    val entry = parseEntryFromTokens(tokens.drop(firstCandidate.baseSize))
                         ?: return@forEach
                     put(
                         input.id,
                         ResolvedSeries(
                             name = displayName,
-                            volume = volume,
+                            entry = entry,
                             source = SeriesSource.FILENAME
                         )
                     )
@@ -115,8 +115,8 @@ object FilenameSeriesGrouper {
     ): PairCandidate? {
         val baseTokens = commonBaseTokens(firstTokens, secondTokens) ?: return null
 
-        parseVolumeFromTokens(firstTokens.drop(baseTokens.size)) ?: return null
-        parseVolumeFromTokens(secondTokens.drop(baseTokens.size)) ?: return null
+        parseEntryFromTokens(firstTokens.drop(baseTokens.size)) ?: return null
+        parseEntryFromTokens(secondTokens.drop(baseTokens.size)) ?: return null
 
         return PairCandidate(
             baseKey = baseTokens.joinToString(" ") { it.normalized },
@@ -158,13 +158,13 @@ object FilenameSeriesGrouper {
         val sharedPrefixSize = commonPrefixSize(first, second)
         if (sharedPrefixSize == 0) return null
 
-        val baseTokens = trimTrailingVolumeMarkers(first.take(sharedPrefixSize))
+        val baseTokens = trimTrailingEntryMarkers(first.take(sharedPrefixSize))
         return baseTokens.takeIf { it.isNotEmpty() }
     }
 
-    internal fun trimTrailingVolumeMarkers(tokens: List<NameToken>): List<NameToken> {
+    internal fun trimTrailingEntryMarkers(tokens: List<NameToken>): List<NameToken> {
         val baseTokens = tokens.toMutableList()
-        while (baseTokens.isNotEmpty() && baseTokens.last().normalized in volumeMarkerTokens) {
+        while (baseTokens.isNotEmpty() && baseTokens.last().normalized in entryMarkerTokens) {
             baseTokens.removeAt(baseTokens.lastIndex)
         }
         return baseTokens
@@ -182,18 +182,18 @@ object FilenameSeriesGrouper {
         }.toList()
     }
 
-    internal fun parseVolumeFromTokens(tokens: List<NameToken>): Int? {
+    internal fun parseEntryFromTokens(tokens: List<NameToken>): Int? {
         val firstToken = tokens.firstOrNull()?.normalized
 
         if (firstToken != null && firstToken.isDigitsUpToThree()) {
             val nextToken = tokens.getOrNull(1)?.normalized
-            if (nextToken == null || nextToken in volumeMarkerTokens) {
+            if (nextToken == null || nextToken in entryMarkerTokens) {
                 return firstToken.toIntOrNull()
             }
         }
 
         tokens.forEachIndexed { index, token ->
-            if (token.normalized in volumeMarkerTokens && index + 1 < tokens.size) {
+            if (token.normalized in entryMarkerTokens && index + 1 < tokens.size) {
                 val valueToken = tokens[index + 1].normalized
                 if (valueToken.isDigitsUpToThree()) {
                     return valueToken.toIntOrNull()
@@ -210,7 +210,7 @@ object FilenameSeriesGrouper {
 
     private fun SeriesResolutionInput.isManual(): Boolean =
         manualFields.hasManualField(SharedMetadataField.SERIES_NAME) ||
-                manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME) ||
+                manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY) ||
                 SeriesSource.fromName(currentSeriesSource) == SeriesSource.MANUAL
 
     private fun SeriesResolutionInput.isImageFolder(): Boolean =

@@ -82,7 +82,7 @@ fun EditBookScreen(
     var title by rememberSaveable { mutableStateOf("") }
     var author by rememberSaveable { mutableStateOf("") }
     var seriesName by rememberSaveable { mutableStateOf("") }
-    var seriesVolume by rememberSaveable { mutableStateOf("") }
+    var seriesEntry by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf(BookType.ANY.strName) }
     var status by rememberSaveable { mutableStateOf(BookStatus.PLANNING.strName) }
     var pagesRead by rememberSaveable { mutableStateOf("0") }
@@ -116,7 +116,7 @@ fun EditBookScreen(
         title = book.title
         author = book.author
         seriesName = book.seriesName
-        seriesVolume = book.seriesVolume?.toString().orEmpty()
+        seriesEntry = book.seriesEntry?.toString().orEmpty()
         type = book.type
         status = book.status
         pagesRead = book.pagesRead.toString()
@@ -173,7 +173,7 @@ fun EditBookScreen(
                             totalVolumes = progressValueOrZero(totalVolumes, volumesVisible(type)),
                             documentMd5 = book.documentMd5,
                             seriesName = seriesName,
-                            seriesVolume = seriesVolume,
+                            seriesEntry = seriesEntry,
                             chaptersRead = progressValueOrZero(chaptersRead, chaptersVisible(type)),
                             totalChapters = progressValueOrZero(
                                 totalChapters,
@@ -252,9 +252,9 @@ fun EditBookScreen(
 
                     item {
                         FormIntField(
-                            label = stringResource(LLString.seriesVolume),
-                            value = seriesVolume,
-                            onValueChange = { seriesVolume = it },
+                            label = stringResource(LLString.seriesEntry),
+                            value = seriesEntry,
+                            onValueChange = { seriesEntry = it },
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
                     }
@@ -270,7 +270,7 @@ fun EditBookScreen(
                                             title = title,
                                             author = author,
                                             seriesName = seriesName,
-                                            seriesVolume = seriesVolume.toIntOrNull()
+                                            seriesEntry = seriesEntry.toIntOrNull()
                                         )
                                         if (proposal == null) {
                                             snackbarHostState.showSnackbar(noMatchMessage)
@@ -431,7 +431,7 @@ fun EditBookScreen(
                         if (result.isSuccess) {
                             seriesName = confirmedSeriesName
                             assignments.firstOrNull { it.bookId == id }?.let { assignment ->
-                                seriesVolume = assignment.seriesVolume?.toString().orEmpty()
+                                seriesEntry = assignment.seriesEntry?.toString().orEmpty()
                             }
                             seriesProposal = null
                         } else {

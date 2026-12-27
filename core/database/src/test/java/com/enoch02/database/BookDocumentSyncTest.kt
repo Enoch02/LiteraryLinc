@@ -17,28 +17,28 @@ class BookDocumentSyncTest {
 
     @Test
     fun bookEditMarksChangedFieldsManualAndUpdatesDocument() {
-        val existingBook = book(seriesName = "Old Series", seriesVolume = 1)
+        val existingBook = book(seriesName = "Old Series", seriesEntry = 1)
         val editedBook = existingBook.copy(
             title = "New Title",
             seriesName = "New Series",
-            seriesVolume = 2
+            seriesEntry = 2
         )
 
         val (book, changed) = BookDocumentSync.bookEdited(existingBook, editedBook)
         val document = BookDocumentSync.applyBookEditToDocument(
             editedBook = book,
-            document = document(seriesName = "Old Series", seriesVolume = 1),
+            document = document(seriesName = "Old Series", seriesEntry = 1),
             changedFields = changed
         )
 
         assertTrue(book.manualFields.hasManualField(SharedMetadataField.TITLE))
         assertTrue(book.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
-        assertTrue(book.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+        assertTrue(book.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
         assertFalse(book.manualFields.hasManualField(SharedMetadataField.AUTHOR))
         assertEquals(SeriesSource.MANUAL.strName, book.seriesSource)
         assertEquals("New Title", document.name)
         assertEquals("New Series", document.seriesName)
-        assertEquals(2, document.seriesVolume)
+        assertEquals(2, document.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, document.seriesSource)
         assertTrue(document.manualFields.hasManualField(SharedMetadataField.TITLE))
     }
@@ -48,16 +48,16 @@ class BookDocumentSyncTest {
         val existing = document(
             title = "Edited Title",
             seriesName = "Manual Series",
-            seriesVolume = 3,
+            seriesEntry = 3,
             manualFields = SharedMetadataField.TITLE.bit or
                     SharedMetadataField.SERIES_NAME.bit or
-                    SharedMetadataField.SERIES_VOLUME.bit
+                    SharedMetadataField.SERIES_ENTRY.bit
         ).copy(seriesSource = SeriesSource.MANUAL.strName)
         val incoming = document(
             title = "Scan Title",
             author = "New Author",
             seriesName = "Metadata Series",
-            seriesVolume = 9
+            seriesEntry = 9
         ).copy(seriesSource = SeriesSource.METADATA.strName)
 
         val merged = BookDocumentSync.mergeAutomaticDocumentUpdate(existing, incoming)
@@ -65,7 +65,7 @@ class BookDocumentSyncTest {
         assertEquals("Edited Title", merged.name)
         assertEquals("New Author", merged.author)
         assertEquals("Manual Series", merged.seriesName)
-        assertEquals(3, merged.seriesVolume)
+        assertEquals(3, merged.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, merged.seriesSource)
     }
 
@@ -74,16 +74,16 @@ class BookDocumentSyncTest {
         val book = book(
             title = "My Title",
             seriesName = "My Series",
-            seriesVolume = 1,
+            seriesEntry = 1,
             manualFields = SharedMetadataField.TITLE.bit or
                     SharedMetadataField.SERIES_NAME.bit or
-                    SharedMetadataField.SERIES_VOLUME.bit
+                    SharedMetadataField.SERIES_ENTRY.bit
         ).copy(seriesSource = SeriesSource.MANUAL.strName)
         val document = document(
             title = "Document Title",
             author = "Document Author",
             seriesName = "Document Series",
-            seriesVolume = 5
+            seriesEntry = 5
         ).copy(seriesSource = SeriesSource.METADATA.strName)
 
         val synced = BookDocumentSync.syncDocumentToBook(document, book)
@@ -91,7 +91,7 @@ class BookDocumentSyncTest {
         assertEquals("My Title", synced.title)
         assertEquals("Document Author", synced.author)
         assertEquals("My Series", synced.seriesName)
-        assertEquals(1, synced.seriesVolume)
+        assertEquals(1, synced.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, synced.seriesSource)
     }
 
@@ -133,13 +133,13 @@ class BookDocumentSyncTest {
             title = "Existing Title",
             author = "Existing Author",
             seriesName = "",
-            seriesVolume = null
+            seriesEntry = null
         )
         val document = document(
             title = "",
             author = "",
             seriesName = "Document Series",
-            seriesVolume = 4,
+            seriesEntry = 4,
             cover = "doc-cover.jpg"
         ).copy(seriesSource = SeriesSource.METADATA.strName)
 
@@ -148,51 +148,51 @@ class BookDocumentSyncTest {
         assertEquals("Existing Title", synced.title)
         assertEquals("Existing Author", synced.author)
         assertEquals("Document Series", synced.seriesName)
-        assertEquals(4, synced.seriesVolume)
+        assertEquals(4, synced.seriesEntry)
         assertEquals("doc-cover.jpg", synced.coverImageName)
         assertEquals(SeriesSource.METADATA.strName, synced.seriesSource)
     }
 
     @Test
     fun manualSeriesAssignmentForcesSeriesBitsEvenWhenValuesMatch() {
-        val book = book(seriesName = "Saga", seriesVolume = 1)
+        val book = book(seriesName = "Saga", seriesEntry = 1)
         val assigned = BookDocumentSync.applyManualSeriesAssignment(book, "Saga", 1)
 
         assertEquals("Saga", assigned.seriesName)
-        assertEquals(1, assigned.seriesVolume)
+        assertEquals(1, assigned.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, assigned.seriesSource)
         assertTrue(assigned.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
-        assertTrue(assigned.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+        assertTrue(assigned.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
     }
 
     @Test
     fun manualSeriesAssignmentTrimsNameAndClearsVolumeWhenBlank() {
         val assigned = BookDocumentSync.applyManualSeriesAssignment(
-            book(seriesName = "Old Series", seriesVolume = 4),
+            book(seriesName = "Old Series", seriesEntry = 4),
             "  Saga  ",
             2
         )
 
         assertEquals("Saga", assigned.seriesName)
-        assertEquals(2, assigned.seriesVolume)
+        assertEquals(2, assigned.seriesEntry)
 
         val clearedBook = BookDocumentSync.applyManualSeriesAssignment(assigned, "   ", 9)
         assertEquals("", clearedBook.seriesName)
-        assertNull(clearedBook.seriesVolume)
+        assertNull(clearedBook.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, clearedBook.seriesSource)
         assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
-        assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+        assertTrue(clearedBook.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
 
         val clearedDocument = BookDocumentSync.applyManualSeriesAssignment(
-            document(seriesName = "Old Series", seriesVolume = 4),
+            document(seriesName = "Old Series", seriesEntry = 4),
             "   ",
             9
         )
         assertEquals("", clearedDocument.seriesName)
-        assertNull(clearedDocument.seriesVolume)
+        assertNull(clearedDocument.seriesEntry)
         assertEquals(SeriesSource.MANUAL.strName, clearedDocument.seriesSource)
         assertTrue(clearedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
-        assertTrue(clearedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+        assertTrue(clearedDocument.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
     }
 
     @Test
@@ -210,19 +210,19 @@ class BookDocumentSyncTest {
         val book = book(
             title = "Book Title",
             seriesName = "",
-            seriesVolume = null
+            seriesEntry = null
         )
         val document = document(
             title = "Document Title",
             seriesName = "Document Series",
-            seriesVolume = 2
+            seriesEntry = 2
         )
 
         val reconciled = BookDocumentSync.reconcileExistingLink(book, document)
 
         assertTrue(reconciled.manualFields.hasManualField(SharedMetadataField.TITLE))
         assertFalse(reconciled.manualFields.hasManualField(SharedMetadataField.SERIES_NAME))
-        assertFalse(reconciled.manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME))
+        assertFalse(reconciled.manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY))
     }
 
     @Test
@@ -231,13 +231,13 @@ class BookDocumentSyncTest {
             title = "Book Title",
             author = "",
             seriesName = "Book Series",
-            seriesVolume = null
+            seriesEntry = null
         )
         val document = document(
             title = "Document Title",
             author = "Document Author",
             seriesName = "Document Series",
-            seriesVolume = 2
+            seriesEntry = 2
         )
 
         val reconciled = BookDocumentSync.reconcileLink(book, document)
@@ -245,7 +245,7 @@ class BookDocumentSyncTest {
         assertEquals("Book Title", reconciled.book.title)
         assertEquals("Document Author", reconciled.book.author)
         assertEquals("Book Series", reconciled.book.seriesName)
-        assertEquals(2, reconciled.book.seriesVolume)
+        assertEquals(2, reconciled.book.seriesEntry)
         assertEquals("Book Title", reconciled.document.name)
         assertEquals("Book Series", reconciled.document.seriesName)
         assertTrue(
@@ -260,14 +260,14 @@ class BookDocumentSyncTest {
         title: String = "Book",
         author: String = "",
         seriesName: String = "",
-        seriesVolume: Int? = null,
+        seriesEntry: Int? = null,
         manualFields: Int = 0
     ) = Book(
         id = 1,
         title = title,
         author = author,
         seriesName = seriesName,
-        seriesVolume = seriesVolume,
+        seriesEntry = seriesEntry,
         manualFields = manualFields,
         documentMd5 = "doc-1"
     )
@@ -276,7 +276,7 @@ class BookDocumentSyncTest {
         title: String = "Document",
         author: String = "",
         seriesName: String = "",
-        seriesVolume: Int? = null,
+        seriesEntry: Int? = null,
         cover: String = "",
         manualFields: Int = 0
     ) = LLDocument(
@@ -285,7 +285,7 @@ class BookDocumentSyncTest {
         name = title,
         author = author,
         seriesName = seriesName,
-        seriesVolume = seriesVolume,
+        seriesEntry = seriesEntry,
         cover = cover,
         manualFields = manualFields,
         lastRead = Date(),

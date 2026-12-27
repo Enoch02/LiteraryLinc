@@ -49,7 +49,7 @@ class SeriesResolutionService @Inject constructor(
                 bookDocumentDataManager.saveDocumentAfterAutomaticUpdate(
                     document.copy(
                         seriesName = resolved.name,
-                        seriesVolume = resolved.volume,
+                        seriesEntry = resolved.entry,
                         seriesSource = resolved.source.strName
                     )
                 )
@@ -76,7 +76,7 @@ internal fun resolveDocumentSeries(
         val metadata = metadataByDocumentId[document.id]
         document.toSeriesResolutionInput(
             metadataSeriesName = metadata?.seriesName.orEmpty(),
-            metadataSeriesVolume = metadata?.seriesVolume
+            metadataSeriesEntry = metadata?.seriesEntry
         )
     }
     val resolvedById = SeriesResolver.resolve(inputs)
@@ -85,7 +85,7 @@ internal fun resolveDocumentSeries(
         if (document.isSeriesManual()) return@mapNotNull null
         val resolved = resolvedById[document.id] ?: return@mapNotNull null
         val changed = document.seriesName != resolved.name ||
-                document.seriesVolume != resolved.volume ||
+                document.seriesEntry != resolved.entry ||
                 document.seriesSource != resolved.source.strName
         if (changed) document to resolved else null
     }
@@ -93,5 +93,5 @@ internal fun resolveDocumentSeries(
 
 private fun LLDocument.isSeriesManual(): Boolean =
     manualFields.hasManualField(SharedMetadataField.SERIES_NAME) ||
-            manualFields.hasManualField(SharedMetadataField.SERIES_VOLUME) ||
+            manualFields.hasManualField(SharedMetadataField.SERIES_ENTRY) ||
             SeriesSource.fromName(seriesSource) == SeriesSource.MANUAL

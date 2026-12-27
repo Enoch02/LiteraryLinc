@@ -17,13 +17,13 @@ class SeriesResolverTest {
                     id = "1",
                     sourceFolder = "Root/Folder Series/Volume 2",
                     metadataSeriesName = "Metadata Series",
-                    metadataSeriesVolume = 4
+                    metadataSeriesEntry = 4
                 )
             )
         ).getValue("1")
 
         assertEquals("Metadata Series", resolved.name)
-        assertEquals(4, resolved.volume)
+        assertEquals(4, resolved.entry)
         assertEquals(SeriesSource.METADATA, resolved.source)
     }
 
@@ -40,7 +40,7 @@ class SeriesResolverTest {
         ).getValue("1")
 
         assertEquals("Series", resolved.name)
-        assertEquals(1, resolved.volume)
+        assertEquals(1, resolved.entry)
         assertEquals(SeriesSource.FOLDER, resolved.source)
     }
 
@@ -57,7 +57,7 @@ class SeriesResolverTest {
         ).getValue("1")
 
         assertEquals("Absolute Wonder Woman", resolved.name)
-        assertEquals(1, resolved.volume)
+        assertEquals(1, resolved.entry)
         assertEquals(SeriesSource.FOLDER, resolved.source)
     }
 
@@ -125,9 +125,9 @@ class SeriesResolverTest {
         )
 
         assertEquals("Wonder Woman", results.getValue("1").name)
-        assertEquals(1, results.getValue("1").volume)
+        assertEquals(1, results.getValue("1").entry)
         assertEquals(SeriesSource.FILENAME, results.getValue("1").source)
-        assertEquals(2, results.getValue("2").volume)
+        assertEquals(2, results.getValue("2").entry)
     }
 
     @Test
@@ -160,7 +160,7 @@ class SeriesResolverTest {
                     id = "1",
                     sourceFolder = "Root/Folder Series",
                     metadataSeriesName = "Metadata Series",
-                    metadataSeriesVolume = 1
+                    metadataSeriesEntry = 1
                 ),
                 input(
                     id = "2",
@@ -210,7 +210,7 @@ class SeriesResolverTest {
                     sourceFolder = "Root/Folder Series",
                     metadataSeriesName = "Metadata Series",
                     currentSeriesName = "Manual Series",
-                    currentSeriesVolume = 7,
+                    currentSeriesEntry = 7,
                     currentSeriesSource = SeriesSource.MANUAL.strName,
                     manualFields = SharedMetadataField.SERIES_NAME.bit
                 )
@@ -218,7 +218,7 @@ class SeriesResolverTest {
         ).getValue("1")
 
         assertEquals("Manual Series", resolved.name)
-        assertEquals(7, resolved.volume)
+        assertEquals(7, resolved.entry)
         assertEquals(SeriesSource.MANUAL, resolved.source)
     }
 
@@ -241,25 +241,25 @@ class SeriesResolverTest {
 
     @Test
     fun parsesVolumeFolderAndNameFormats() {
-        assertEquals(1, parsePureVolumeFolder("Volume 1"))
-        assertEquals(2, parsePureVolumeFolder("Vol. 2"))
-        assertEquals(3, parsePureVolumeFolder("v3"))
-        assertEquals(4, parsePureVolumeFolder("#4"))
-        assertEquals(5, parsePureVolumeFolder("005"))
-        assertEquals(null, parsePureVolumeFolder("Absolute Wonder Woman 001"))
+        assertEquals(1, parsePureEntryFolder("Volume 1"))
+        assertEquals(2, parsePureEntryFolder("Vol. 2"))
+        assertEquals(3, parsePureEntryFolder("v3"))
+        assertEquals(4, parsePureEntryFolder("#4"))
+        assertEquals(5, parsePureEntryFolder("005"))
+        assertEquals(null, parsePureEntryFolder("Absolute Wonder Woman 001"))
         assertEquals(
             1,
-            parseVolumeFromName("Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)")
+            parseEntryFromName("Absolute Wonder Woman 001 (2024) (Digital) (Pyrate-DCP)")
         )
     }
 
     @Test
     fun parsesParentheticalVolumeFormatsAndStripsReleaseTags() {
-        assertEquals(2, parseVolumeFromName("Saga (2)"))
-        assertEquals(4, parseVolumeFromName("Saga (Book 4 of the Trilogy Series)"))
-        assertEquals(8, parseVolumeFromName("Saga (8) (Book 1 of the Chronicles Series)"))
-        assertEquals(2, parseVolumeFromName("Saga (2) (Digital)"))
-        assertNull(parseVolumeFromName("Saga (2024) (Digital)"))
+        assertEquals(2, parseEntryFromName("Saga (2)"))
+        assertEquals(4, parseEntryFromName("Saga (Book 4 of the Trilogy Series)"))
+        assertEquals(8, parseEntryFromName("Saga (8) (Book 1 of the Chronicles Series)"))
+        assertEquals(2, parseEntryFromName("Saga (2) (Digital)"))
+        assertNull(parseEntryFromName("Saga (2024) (Digital)"))
     }
 
     private fun input(
@@ -269,9 +269,9 @@ class SeriesResolverTest {
         sourceFolder: String = "",
         scanRootUri: String = "content://tree/root",
         metadataSeriesName: String = "",
-        metadataSeriesVolume: Int? = null,
+        metadataSeriesEntry: Int? = null,
         currentSeriesName: String = "",
-        currentSeriesVolume: Int? = null,
+        currentSeriesEntry: Int? = null,
         currentSeriesSource: String = SeriesSource.NONE.strName,
         manualFields: Int = 0
     ) = SeriesResolutionInput(
@@ -281,9 +281,9 @@ class SeriesResolverTest {
         sourceFolder = sourceFolder,
         scanRootUri = scanRootUri,
         metadataSeriesName = metadataSeriesName,
-        metadataSeriesVolume = metadataSeriesVolume,
+        metadataSeriesEntry = metadataSeriesEntry,
         currentSeriesName = currentSeriesName,
-        currentSeriesVolume = currentSeriesVolume,
+        currentSeriesEntry = currentSeriesEntry,
         currentSeriesSource = currentSeriesSource,
         manualFields = manualFields
     )

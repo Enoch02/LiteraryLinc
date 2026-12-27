@@ -43,7 +43,7 @@ class ModifyBookViewModel @Inject constructor(
         title: String,
         author: String,
         seriesName: String,
-        seriesVolume: Int?
+        seriesEntry: Int?
     ): SeriesGenerationProposal? = withContext(Dispatchers.IO) {
         generateSeriesProposal(
             anchor = SeriesGenerationAnchor(
@@ -51,7 +51,7 @@ class ModifyBookViewModel @Inject constructor(
                 title = title,
                 author = author,
                 seriesName = seriesName,
-                seriesVolume = seriesVolume
+                seriesEntry = seriesEntry
             ),
             loadBooks = { bookDao.getBooksNonFlow() },
             loadLinkedDocumentIds = { documentDao.getDocumentIds() }
@@ -82,7 +82,7 @@ class ModifyBookViewModel @Inject constructor(
         volumesRead: String,
         totalVolumes: String,
         seriesName: String = "",
-        seriesVolume: String = "",
+        seriesEntry: String = "",
         chaptersRead: String = "0",
         totalChapters: String = "0"
     ): Result<Unit> {
@@ -106,7 +106,7 @@ class ModifyBookViewModel @Inject constructor(
                 volumesRead = volumesRead,
                 totalVolumes = totalVolumes,
                 seriesName = seriesName,
-                seriesVolume = seriesVolume,
+                seriesEntry = seriesEntry,
                 chaptersRead = chaptersRead,
                 totalChapters = totalChapters,
                 seriesSource = if (seriesName.isNotBlank()) {
@@ -116,7 +116,7 @@ class ModifyBookViewModel @Inject constructor(
                 },
                 manualFields = if (seriesName.isNotBlank()) {
                     SharedMetadataField.SERIES_NAME.bit or
-                            SharedMetadataField.SERIES_VOLUME.bit
+                            SharedMetadataField.SERIES_ENTRY.bit
                 } else {
                     0
                 }
@@ -151,7 +151,7 @@ class ModifyBookViewModel @Inject constructor(
         totalVolumes: String,
         documentMd5: String?,
         seriesName: String = "",
-        seriesVolume: String = "",
+        seriesEntry: String = "",
         chaptersRead: String = "0",
         totalChapters: String = "0"
     ): Result<Unit> {
@@ -178,7 +178,7 @@ class ModifyBookViewModel @Inject constructor(
                 totalVolumes = totalVolumes,
                 documentMd5 = documentMd5,
                 seriesName = seriesName,
-                seriesVolume = seriesVolume,
+                seriesEntry = seriesEntry,
                 chaptersRead = chaptersRead,
                 totalChapters = totalChapters,
                 seriesSource = existingBook.seriesSource,

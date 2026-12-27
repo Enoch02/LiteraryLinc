@@ -21,8 +21,8 @@ class SeriesGroupingTest {
     @Test
     fun groupsSimilarExplicitSeriesNames() {
         val items = listOf(
-            item("1", "Sandman 1", seriesName = "The Sandman: Preludes and Nocturnes", seriesVolume = 1),
-            item("2", "Sandman 2", seriesName = "the sandman - preludes and nocturnes", seriesVolume = 2)
+            item("1", "Sandman 1", seriesName = "The Sandman: Preludes and Nocturnes", seriesEntry = 1),
+            item("2", "Sandman 2", seriesName = "the sandman - preludes and nocturnes", seriesEntry = 2)
         )
 
         val group = groupSeriesItems(items, TestItem::metadata, TestItem::progress).groups.single()
@@ -34,10 +34,10 @@ class SeriesGroupingTest {
     @Test
     fun keepsSimilarButDistinctExplicitSeriesSeparate() {
         val items = listOf(
-            item("1", "Slam Dunk 1", seriesName = "Slam Dunk", seriesVolume = 1),
-            item("2", "Slam Dunk 2", seriesName = "Slam Dunk", seriesVolume = 2),
-            item("3", "Slam Dunk Deluxe 1", seriesName = "Slam Dunk Deluxe", seriesVolume = 1),
-            item("4", "Slam Dunk Deluxe 2", seriesName = "Slam Dunk Deluxe", seriesVolume = 2)
+            item("1", "Slam Dunk 1", seriesName = "Slam Dunk", seriesEntry = 1),
+            item("2", "Slam Dunk 2", seriesName = "Slam Dunk", seriesEntry = 2),
+            item("3", "Slam Dunk Deluxe 1", seriesName = "Slam Dunk Deluxe", seriesEntry = 1),
+            item("4", "Slam Dunk Deluxe 2", seriesName = "Slam Dunk Deluxe", seriesEntry = 2)
         )
 
         val result = groupSeriesItems(items, TestItem::metadata, TestItem::progress)
@@ -51,8 +51,8 @@ class SeriesGroupingTest {
     @Test
     fun groupsExplicitSeriesAndCombinesProgress() {
         val items = listOf(
-            item("1", "Saga 2", seriesName = "Saga", seriesVolume = 2, read = 50, total = 100),
-            item("2", "Saga 1", seriesName = "  SAGA  ", seriesVolume = 1, read = 100, total = 100, done = true),
+            item("1", "Saga 2", seriesName = "Saga", seriesEntry = 2, read = 50, total = 100),
+            item("2", "Saga 1", seriesName = "  SAGA  ", seriesEntry = 1, read = 100, total = 100, done = true),
             item("3", "Standalone", read = 10, total = 20)
         )
 
@@ -73,7 +73,7 @@ class SeriesGroupingTest {
 
     @Test
     fun keepsSinglePersistedSeriesEntryUngrouped() {
-        val items = listOf(item("1", "Saga", seriesName = "Saga", seriesVolume = 1))
+        val items = listOf(item("1", "Saga", seriesName = "Saga", seriesEntry = 1))
 
         val result = groupSeriesItems(items, TestItem::metadata, TestItem::progress)
 
@@ -118,7 +118,7 @@ class SeriesGroupingTest {
         val items = listOf(
             item("1", "Saga Vol. 1", itemType = "CBZ"),
             item("2", "Saga Vol. 2", itemType = "CBZ"),
-            item("3", "Other", seriesName = "Other", seriesVolume = 1, itemType = "CBZ"),
+            item("3", "Other", seriesName = "Other", seriesEntry = 1, itemType = "CBZ"),
             item("4", "Loose Item", itemType = "PDF")
         )
 
@@ -134,9 +134,9 @@ class SeriesGroupingTest {
 
     @Test
     fun displayNameIsDeterministicForVariantPersistedNames() {
-        val variantA = item("1", "Slam Dunk 1", seriesName = "Slam-Dunk", seriesVolume = 1)
-        val variantB = item("2", "Slam Dunk 2", seriesName = "slam dunk", seriesVolume = 2)
-        val variantC = item("3", "Slam Dunk 3", seriesName = "Slam-Dunk", seriesVolume = 3)
+        val variantA = item("1", "Slam Dunk 1", seriesName = "Slam-Dunk", seriesEntry = 1)
+        val variantB = item("2", "Slam Dunk 2", seriesName = "slam dunk", seriesEntry = 2)
+        val variantC = item("3", "Slam Dunk 3", seriesName = "Slam-Dunk", seriesEntry = 3)
 
         val forward = groupSeriesItems(
             listOf(variantA, variantB, variantC),
@@ -230,20 +230,20 @@ class SeriesGroupingTest {
         id: String,
         title: String,
         seriesName: String = "",
-        seriesVolume: Int? = null,
+        seriesEntry: Int? = null,
         sourceFolder: String = "",
         itemType: String = "CBZ",
         read: Int = 0,
         total: Int = 0,
         done: Boolean = false
-    ) = TestItem(id, title, seriesName, seriesVolume, sourceFolder, itemType, read, total, done)
+    ) = TestItem(id, title, seriesName, seriesEntry, sourceFolder, itemType, read, total, done)
 }
 
 private data class TestItem(
     val id: String,
     val title: String,
     val seriesName: String = "",
-    val seriesVolume: Int? = null,
+    val seriesEntry: Int? = null,
     val sourceFolder: String = "",
     val itemType: String = "CBZ",
     val read: Int = 0,
@@ -253,7 +253,7 @@ private data class TestItem(
     fun metadata(): SeriesItemMetadata = SeriesItemMetadata(
         title = title,
         seriesName = seriesName,
-        seriesVolume = seriesVolume,
+        seriesEntry = seriesEntry,
         sourceFolder = sourceFolder,
         itemType = itemType
     )

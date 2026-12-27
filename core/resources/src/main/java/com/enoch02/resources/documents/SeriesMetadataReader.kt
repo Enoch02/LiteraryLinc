@@ -7,7 +7,7 @@ import java.util.Locale
 
 data class DocumentSeriesMetadata(
     val seriesName: String,
-    val seriesVolume: Int? = null
+    val seriesEntry: Int? = null
 )
 
 /** Reads series metadata from the format-specific metadata source. */
@@ -20,7 +20,7 @@ internal fun readSeriesMetadata(
         "cbz" -> readComicSeriesMetadata(context, uri)?.let { metadata ->
             DocumentSeriesMetadata(
                 seriesName = metadata.seriesName,
-                seriesVolume = metadata.seriesVolume
+                seriesEntry = metadata.seriesEntry
             )
         }
 
@@ -30,7 +30,7 @@ internal fun readSeriesMetadata(
     }
 }
 
-internal fun parseSeriesVolume(value: String?): Int? {
+internal fun parseSeriesEntry(value: String?): Int? {
     val text = value?.trim().orEmpty()
     if (text.isEmpty()) return null
     val integerPart = text.substringBefore('.').trim()

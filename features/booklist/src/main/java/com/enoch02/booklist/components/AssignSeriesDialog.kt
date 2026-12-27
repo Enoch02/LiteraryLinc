@@ -28,20 +28,20 @@ import com.enoch02.resources.LLString
 @Composable
 fun AssignSeriesDialog(
     onDismiss: () -> Unit,
-    onConfirm: (seriesName: String, sequential: Boolean, startingVolume: Int) -> Unit,
+    onConfirm: (seriesName: String, sequential: Boolean, startingEntry: Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var seriesName by remember { mutableStateOf("") }
     var sequential by remember { mutableStateOf(false) }
-    var startingVolume by remember { mutableStateOf("1") }
+    var startingEntry by remember { mutableStateOf("1") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val invalidVolumeMessage = stringResource(LLString.assignSeriesInvalidVolume)
+    val invalidEntryMessage = stringResource(LLString.assignSeriesInvalidEntry)
 
     val confirm = {
-        val parsedStart = startingVolume.trim().toIntOrNull()
+        val parsedStart = startingEntry.trim().toIntOrNull()
         if (sequential && (parsedStart == null || parsedStart < 0)) {
-            errorMessage = invalidVolumeMessage
+            errorMessage = invalidEntryMessage
         } else {
             errorMessage = null
             onConfirm(seriesName, sequential, parsedStart ?: 1)
@@ -80,18 +80,18 @@ fun AssignSeriesDialog(
                             errorMessage = null
                         }
                     )
-                    Text(text = stringResource(LLString.numberVolumesSequentially))
+                    Text(text = stringResource(LLString.numberEntriesSequentially))
                 }
 
                 if (sequential) {
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
-                        value = startingVolume,
+                        value = startingEntry,
                         onValueChange = { input ->
-                            startingVolume = input.filter(Char::isDigit)
+                            startingEntry = input.filter(Char::isDigit)
                             errorMessage = null
                         },
-                        label = { Text(text = stringResource(LLString.startingVolume)) },
+                        label = { Text(text = stringResource(LLString.startingEntry)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()

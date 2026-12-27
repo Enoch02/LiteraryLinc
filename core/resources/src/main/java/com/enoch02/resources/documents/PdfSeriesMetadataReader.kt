@@ -27,9 +27,9 @@ internal fun parsePdfXmpSeriesBytes(bytes: ByteArray?): DocumentSeriesMetadata? 
 
 private fun parsePdfXmpSeriesDocument(root: XmlNode): DocumentSeriesMetadata? {
     var prismName: String? = null
-    var prismVolume: String? = null
+    var prismEntry: String? = null
     var calibreName: String? = null
-    var calibreVolume: String? = null
+    var calibreEntry: String? = null
 
     fun consider(
         localNameRaw: String,
@@ -49,12 +49,12 @@ private fun parsePdfXmpSeriesDocument(root: XmlNode): DocumentSeriesMetadata? {
         when {
             isPrism && localName == "seriestitle" && prismName == null ->
                 prismName = value
-            isPrism && localName == "volume" && prismVolume == null ->
-                prismVolume = value
+            isPrism && localName == "volume" && prismEntry == null ->
+                prismEntry = value
             isCalibre && (localName == "series" || localName == "seriesname") &&
                 calibreName == null -> calibreName = value
             isCalibre && (localName == "series_index" || localName == "seriesindex") &&
-                calibreVolume == null -> calibreVolume = value
+                calibreEntry == null -> calibreEntry = value
         }
     }
 
@@ -78,11 +78,11 @@ private fun parsePdfXmpSeriesDocument(root: XmlNode): DocumentSeriesMetadata? {
     val seriesName = prismName?.takeIf { it.isNotBlank() }
         ?: calibreName?.takeIf { it.isNotBlank() }
         ?: return null
-    val volumeValue = if (prismName != null) prismVolume else calibreVolume
+    val entryValue = if (prismName != null) prismEntry else calibreEntry
 
     return DocumentSeriesMetadata(
         seriesName = seriesName,
-        seriesVolume = parseSeriesVolume(volumeValue)
+        seriesEntry = parseSeriesEntry(entryValue)
     )
 }
 
