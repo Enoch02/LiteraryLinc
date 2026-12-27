@@ -13,6 +13,7 @@ import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.resources.workers.backup_restore.BackupWorker
 import com.enoch02.resources.workers.backup_restore.RestoreWorker
 import com.enoch02.resources.workers.backup_restore.ScheduledBackupWorker
+import com.enoch02.resources.workers.file_scan.CbrConversionWorker
 import com.enoch02.resources.workers.file_scan.DocumentMaintenanceWorker
 import com.enoch02.resources.workers.file_scan.FileScanWorker
 import com.enoch02.resources.workers.file_scan.PeriodicFileScanWorker
@@ -36,6 +37,16 @@ class WorkerFactory(
         return when (workerClassName) {
             FileScanWorker::class.java.name -> {
                 FileScanWorker(
+                    appContext,
+                    workerParameters,
+                    documentDao.get(),
+                    settingsRepository.get(),
+                    seriesResolutionService.get()
+                )
+            }
+
+            CbrConversionWorker::class.java.name -> {
+                CbrConversionWorker(
                     appContext,
                     workerParameters,
                     documentDao.get(),
