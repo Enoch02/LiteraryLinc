@@ -14,6 +14,9 @@ import com.enoch02.resources.library.LibraryDeletionRepository
 import com.enoch02.series.BookTitleSeriesGenerator
 import com.enoch02.series.SeriesGenerationAnchor
 import com.enoch02.series.SeriesGenerationProposal
+import com.enoch02.series.SeriesTypeConflict
+import com.enoch02.series.SeriesTypeConflictDetector
+import com.enoch02.series.normalizeSeriesName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -64,6 +67,49 @@ class ModifyBookViewModel @Inject constructor(
         assignments: List<ManualSeriesAssignment>
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching { bookDocumentDataManager.assignSeriesManually(assignments) }
+    }
+
+    suspend fun findSeriesTypeConflict(
+        bookId: Int,
+        originalSeriesName: String,
+        originalBookType: String,
+        seriesName: String,
+        bookType: String
+    ): SeriesTypeConflict? = withContext(Dispatchers.IO) {
+        val seriesChanged =
+            normalizeSeriesName(seriesName) != normalizeSeriesName(originalSeriesName)
+        if (bookType == originalBookType && !seriesChanged) {
+            return@withContext null
+        }
+
+        SeriesTypeConflictDetector.find(
+            targetBookId = bookId,
+            seriesName = seriesName,
+            bookType = bookType,
+            allBooks = bookDao.getBooksNonFlow()
+        )
+    }
+
+    suspend fun applyBookTypeToSeries(
+        seriesName: String,
+        bookType: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val seriesKey = normalizeSeriesName(seriesName)
+            val targetType = bookType.trim()
+            if (seriesKey.isEmpty() || targetType.isEmpty()) return@runCatching
+
+            bookDao.getBooksNonFlow()
+                .filter { book ->
+                    normalizeSeriesName(book.seriesName) == seriesKey &&
+                            book.type != targetType
+                }
+                .forEach { book ->
+                    bookDocumentDataManager.updateBookFromBooklist(
+                        book.copy(type = targetType)
+                    )
+                }
+        }
     }
 
     suspend fun addBook(
