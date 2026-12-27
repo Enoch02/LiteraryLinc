@@ -36,8 +36,12 @@ class CbrTempCleanerTest {
 
         assertTrue(isCbrStagedTempName("comic.cbr-convert.tmp"))
         assertTrue(isCbrStagedTempName("Comic.CBR-CONVERT.TMP"))
+        assertTrue(isCbrStagedTempName("comic.cbr-convert (1).tmp"))
+        assertTrue(isCbrStagedTempName("Comic.CBR-CONVERT (12).TMP"))
         assertFalse(isCbrStagedTempName("comic.cbz"))
         assertFalse(isCbrStagedTempName("comic.cbr-convert.tmp.bak"))
+        assertFalse(isCbrStagedTempName("comic.cbr-convert ().tmp"))
+        assertFalse(isCbrStagedTempName("comic.cbr-convert (a).tmp"))
         assertFalse(isCbrStagedTempName(null))
     }
 

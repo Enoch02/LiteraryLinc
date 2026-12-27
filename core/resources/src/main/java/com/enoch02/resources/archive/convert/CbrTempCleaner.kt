@@ -14,8 +14,13 @@ internal fun isCbrCacheTempName(name: String?): Boolean {
         name.endsWith(CBR_TEMP_SOURCE_SUFFIX, ignoreCase = true)
 }
 
+private val cbrStagedTempNameRegex = Regex(
+    """\.cbr-convert(?: \(\d+\))?\.tmp$""",
+    RegexOption.IGNORE_CASE
+)
+
 internal fun isCbrStagedTempName(name: String?): Boolean =
-    name != null && name.endsWith(CBR_TEMP_STAGED_SUFFIX, ignoreCase = true)
+    name != null && cbrStagedTempNameRegex.containsMatchIn(name)
 
 private fun isOlderThan(
     lastModifiedMillis: Long,
