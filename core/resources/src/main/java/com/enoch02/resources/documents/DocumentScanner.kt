@@ -9,6 +9,7 @@ import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.DOCUMENT_TYPE_IMAGE_FOLDER
 import com.enoch02.database.model.LLDocument
 import com.enoch02.resources.archive.convert.CbrConversionFailure
+import com.enoch02.resources.archive.convert.CbrConversionFailureStore
 import com.enoch02.resources.archive.convert.CbrConversionManager
 import com.enoch02.resources.archive.convert.CbrConversionOutcome
 import com.enoch02.resources.archive.convert.cleanStaleCbrCacheFiles
@@ -152,6 +153,19 @@ internal suspend fun addDocumentsToDb(
     }
 
     val conversionManager = CbrConversionManager(context)
+    val failureStore = CbrConversionFailureStore(context)
+    val activeCbrCandidates = cbrCandidates.filterNot { candidate ->
+        failureStore.isKnownFailure(
+            uri = candidate.documentFile.uri.toString(),
+            sizeBytes = candidate.documentFile.length(),
+            lastModifiedMillis = candidate.documentFile.lastModified()
+        )
+    }
+    val skippedCbrCount = cbrCandidates.size - activeCbrCandidates.size
+    if (skippedCbrCount > 0) {
+        Log.i(TAG, "Skipped $skippedCbrCount previously failed CBR conversion(s)")
+    }
+
     val coroutineContext = currentCoroutineContext()
     val checkActive = { coroutineContext.ensureActive() }
     val semaphore = Semaphore(permits = 10)
@@ -170,7 +184,7 @@ internal suspend fun addDocumentsToDb(
 
     val outcome = runIncrementalScan(
         pendingDocuments = pendingDocuments,
-        cbrCandidates = cbrCandidates,
+        cbrCandidates = activeCbrCandidates,
         onProgress = onProgress,
         insertPendingDocuments = { documents, onInserted ->
             coroutineScope {
@@ -187,6 +201,9 @@ internal suspend fun addDocumentsToDb(
         },
         convertCbr = { candidate ->
             currentCoroutineContext().ensureActive()
+            val sourceUri = candidate.documentFile.uri.toString()
+            val sourceSizeBytes = candidate.documentFile.length()
+            val sourceLastModified = candidate.documentFile.lastModified()
             when (
                 val result = conversionManager.convert(
                     sourceFile = candidate.documentFile,
@@ -194,16 +211,27 @@ internal suspend fun addDocumentsToDb(
                     checkActive = checkActive
                 )
             ) {
-                is CbrConversionOutcome.Converted -> ScanConversionResult.Converted(
-                    PendingDocument(
-                        documentFile = result.targetFile,
-                        sourceFolder = candidate.sourceFolder,
-                        scanRootUri = candidate.scanRootUri,
-                        format = DocumentFormat.CBZ
+                is CbrConversionOutcome.Converted -> {
+                    failureStore.clear(sourceUri)
+                    ScanConversionResult.Converted(
+                        PendingDocument(
+                            documentFile = result.targetFile,
+                            sourceFolder = candidate.sourceFolder,
+                            scanRootUri = candidate.scanRootUri,
+                            format = DocumentFormat.CBZ
+                        )
                     )
-                )
+                }
 
-                is CbrConversionOutcome.Failed -> ScanConversionResult.Failed(result.failures)
+                is CbrConversionOutcome.Failed -> {
+                    failureStore.recordFailure(
+                        uri = sourceUri,
+                        sizeBytes = sourceSizeBytes,
+                        lastModifiedMillis = sourceLastModified,
+                        reasons = result.failures.map { failure -> failure.reason }
+                    )
+                    ScanConversionResult.Failed(result.failures)
+                }
             }
         },
         insertConvertedDocument = { document, onInserted ->
