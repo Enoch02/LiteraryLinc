@@ -262,6 +262,13 @@ class SeriesResolverTest {
         assertNull(parseEntryFromName("Saga (2024) (Digital)"))
     }
 
+    @Test
+    fun treatsSquareBracketGroupsAsReleaseTags() {
+        assertEquals(3, parseEntryFromName("Saga Vol 3 [v2]"))
+        assertEquals(2, parseEntryFromName("Saga (2) [v2]"))
+        assertNull(parseEntryFromName("Saga [v2]"))
+    }
+
     private fun input(
         id: String,
         name: String = id,

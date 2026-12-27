@@ -29,7 +29,7 @@ data class ResolvedSeries(
 
 private val imageFolderType = normalizeSeriesName(DOCUMENT_TYPE_IMAGE_FOLDER)
 private val trailingBracketGroupsPattern = Regex("""(?:\s*[(\[][^)\]]*[\)\]])+\s*$""")
-private val bracketGroupPattern = Regex("""[(\[]([^)\]]*)[)\]]""")
+private val parentheticalGroupPattern = Regex("""\(([^)]*)\)""")
 private val parentheticalEntryPattern = Regex(
     """^(?:(\d{1,3})|(?:(?:vol(?:ume)?|book|part|chapter|issue|v)\.?\s*|#\s*)(\d{1,3})(?:\s+.*)?)$""",
     RegexOption.IGNORE_CASE
@@ -244,7 +244,7 @@ internal fun stripTrailingReleaseTags(name: String): String {
     val trimmed = name.trim()
     val groupsMatch = trailingBracketGroupsPattern.find(trimmed) ?: return trimmed
     val prefix = trimmed.substring(0, groupsMatch.range.first).trimEnd()
-    val keptGroups = bracketGroupPattern.findAll(groupsMatch.value)
+    val keptGroups = parentheticalGroupPattern.findAll(groupsMatch.value)
         .filter { parseParentheticalEntryContent(it.groupValues[1]) != null }
         .map { it.value }
         .toList()
@@ -257,7 +257,7 @@ internal fun stripTrailingReleaseTags(name: String): String {
 
 private fun parseTrailingParentheticalEntry(name: String): Int? {
     val groupsMatch = trailingBracketGroupsPattern.find(name.trim()) ?: return null
-    return bracketGroupPattern.findAll(groupsMatch.value)
+    return parentheticalGroupPattern.findAll(groupsMatch.value)
         .mapNotNull { parseParentheticalEntryContent(it.groupValues[1]) }
         .firstOrNull()
 }
