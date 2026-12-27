@@ -45,7 +45,8 @@ private data class PendingCbr(
 internal data class CbrConversionSummary(
     val convertedCount: Int = 0,
     val failedCount: Int = 0,
-    val failures: List<CbrConversionFailure> = emptyList()
+    val failures: List<CbrConversionFailure> = emptyList(),
+    val timedOut: Boolean = false
 )
 
 internal suspend fun scanDocuments(
@@ -53,7 +54,8 @@ internal suspend fun scanDocuments(
     documentDao: DocumentDao,
     notificationId: Int,
     convertCbrToCbz: Boolean,
-    reportProgress: suspend (Int) -> Unit
+    reportProgress: suspend (Int) -> Unit,
+    deadline: ScanDeadline? = null
 ): CbrConversionSummary {
     createProgressNotificationChannel(context)
     createProgressNotification(
@@ -91,7 +93,8 @@ internal suspend fun scanDocuments(
                     progress = progress,
                     id = notificationId
                 )
-            }
+            },
+            deadline = deadline
         )
     } finally {
         notificationManager.cancel(notificationId)
@@ -113,7 +116,8 @@ internal suspend fun addDocumentsToDb(
     scanned: List<Uri?>,
     dao: DocumentDao,
     convertCbrToCbz: Boolean = false,
-    onProgress: suspend (Int) -> Unit = {}
+    onProgress: suspend (Int) -> Unit = {},
+    deadline: ScanDeadline? = null
 ): CbrConversionSummary {
     currentCoroutineContext().ensureActive()
     val reclaimedBytes = cleanStaleCbrCacheFiles(context.cacheDir)
@@ -188,7 +192,14 @@ internal suspend fun addDocumentsToDb(
         onProgress = onProgress,
         insertPendingDocuments = { documents, onInserted ->
             coroutineScope {
+                var launched = 0
+
                 for (document in documents) {
+                    if (launched > 0 && deadline?.isExpired() == true) {
+                        break
+                    }
+                    launched++
+
                     launch(Dispatchers.IO) {
                         currentCoroutineContext().ensureActive()
                         semaphore.withPermit {
@@ -197,6 +208,7 @@ internal suspend fun addDocumentsToDb(
                         onInserted()
                     }
                 }
+                launched == documents.size
             }
         },
         convertCbr = { candidate ->
@@ -237,7 +249,8 @@ internal suspend fun addDocumentsToDb(
         insertConvertedDocument = { document, onInserted ->
             insertDocument(document)
             onInserted()
-        }
+        },
+        deadline = deadline
     )
 
     if (cbrCandidates.isNotEmpty()) {
@@ -251,7 +264,8 @@ internal suspend fun addDocumentsToDb(
     return CbrConversionSummary(
         convertedCount = outcome.convertedCount,
         failedCount = outcome.failedCount,
-        failures = outcome.failures
+        failures = outcome.failures,
+        timedOut = outcome.timedOut
     )
 }
 
