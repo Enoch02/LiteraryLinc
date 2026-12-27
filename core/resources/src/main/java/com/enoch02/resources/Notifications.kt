@@ -16,6 +16,7 @@ const val RESTORE_NOTIFICATION_ID = 1002
 const val FILE_SCAN_NOTIFICATION_ID = 1003
 const val COVER_SCAN_NOTIFICATION_ID = 1004
 const val PERIODIC_FILE_SCAN_NOTIFICATION_ID = 1005
+const val CBR_CONVERSION_NOTIFICATION_ID = 1006
 
 // Name of Notification Channel for completion notifications of background work
 val COMPLETION_NOTIFICATION_CHANNEL_NAME: CharSequence = "Background Task Completion"

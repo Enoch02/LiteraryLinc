@@ -17,6 +17,7 @@ import com.enoch02.resources.LLString
 import com.enoch02.resources.workers.file_scan.CBR_CONVERSION_CONVERTED_COUNT_KEY
 import com.enoch02.resources.workers.file_scan.CBR_CONVERSION_FAILED_COUNT_KEY
 import com.enoch02.resources.workers.file_scan.CBR_CONVERSION_FAILURES_KEY
+import com.enoch02.resources.documents.CBR_CONVERSION_WORKER_ID
 import com.enoch02.resources.documents.DocumentScanRepository
 import com.enoch02.resources.archive.convert.CbrConversionFailure
 import com.enoch02.resources.archive.convert.decodeConversionFailures
@@ -68,10 +69,13 @@ class FileScanViewModel @Inject constructor(
 
     private var coverScanCollectionJob: Job? = null
     private var fileScanWorkCollectionJob: Job? = null
-    private var previousFileScanState: WorkInfo.State? = null
+    private var cbrConversionCollectionJob: Job? = null
+    private var previousCbrConversionState: WorkInfo.State? = null
+    private var hasSeenActiveCbrConversion = false
 
     val fileScanWorkInfo = MutableStateFlow<WorkInfo?>(null)
     val coverScanWorkInfo = MutableStateFlow<WorkInfo?>(null)
+    val cbrConversionWorkInfo = MutableStateFlow<WorkInfo?>(null)
 
     fun collectWorks() {
         val ids = documentScanRepository.getIds()
@@ -80,18 +84,14 @@ class FileScanViewModel @Inject constructor(
 
         collectFileScanWork(fileScanWorkId)
         collectCoverScanWork(coverScanWorkId)
+        collectCbrConversionWork()
     }
 
     private fun collectFileScanWork(fileScanWorkId: UUID) {
         if (fileScanWorkCollectionJob == null) {
             fileScanWorkCollectionJob = workManager.getWorkInfoByIdFlow(fileScanWorkId)
                 .onEach { workInfo ->
-                    val wasFinished = previousFileScanState?.isFinished == true
-                    previousFileScanState = workInfo?.state
                     fileScanWorkInfo.value = workInfo
-                    if (workInfo != null && workInfo.state.isFinished && !wasFinished) {
-                        exposeCbrConversionResult(workInfo)
-                    }
                 }
                 .catch { exception ->
                     Log.e(TAG, "Error collecting file scan work info", exception)
@@ -99,6 +99,35 @@ class FileScanViewModel @Inject constructor(
                 .launchIn(viewModelScope)
         } else {
             Log.d(TAG, "collectFileScanWork: A job is running!")
+        }
+    }
+
+    private fun collectCbrConversionWork() {
+        if (cbrConversionCollectionJob == null) {
+            cbrConversionCollectionJob = workManager
+                .getWorkInfoByIdFlow(CBR_CONVERSION_WORKER_ID)
+                .onEach { workInfo ->
+                    val wasFinished = previousCbrConversionState?.isFinished == true
+                    if (workInfo != null && !workInfo.state.isFinished) {
+                        hasSeenActiveCbrConversion = true
+                    }
+                    previousCbrConversionState = workInfo?.state
+                    cbrConversionWorkInfo.value = workInfo
+                    if (workInfo != null &&
+                        workInfo.state.isFinished &&
+                        !wasFinished &&
+                        hasSeenActiveCbrConversion
+                    ) {
+                        hasSeenActiveCbrConversion = false
+                        exposeCbrConversionResult(workInfo)
+                    }
+                }
+                .catch { exception ->
+                    Log.e(TAG, "Error collecting CBR conversion work info", exception)
+                }
+                .launchIn(viewModelScope)
+        } else {
+            Log.d(TAG, "collectCbrConversionWork: A job is running!")
         }
     }
 
