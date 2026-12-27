@@ -31,9 +31,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.enoch02.components.FormSpinner
+import com.enoch02.database.model.Book.Companion.BookType
 import com.enoch02.database.sync.ManualSeriesAssignment
 import com.enoch02.resources.LLString
+import com.enoch02.series.GeneratedSeriesItem
 import com.enoch02.series.SeriesGenerationProposal
+import com.enoch02.series.SeriesTypeNormalizer
+import com.enoch02.series.SeriesTypeResolution
+
+internal data class GeneratedSeriesTypeSelection(
+    val resolution: SeriesTypeResolution,
+    val bookType: String
+)
+
+internal fun resolveGeneratedSeriesTypeSelection(
+    includedItems: List<GeneratedSeriesItem>,
+    selectedType: String? = null
+): GeneratedSeriesTypeSelection {
+    val resolution = SeriesTypeNormalizer.resolve(
+        types = includedItems.map { it.bookType },
+        preferredType = includedItems.firstOrNull { it.isCurrentBook }?.bookType
+    )
+    val bookType = if (resolution.showTypeSelector) {
+        selectedType ?: resolution.defaultType
+    } else {
+        resolution.defaultType
+    }
+
+    return GeneratedSeriesTypeSelection(resolution = resolution, bookType = bookType)
+}
 
 @Composable
 fun GenerateSeriesPreviewDialog(
@@ -61,6 +88,9 @@ fun GenerateSeriesPreviewDialog(
     var errorMessage by remember(proposal) {
         mutableStateOf<String?>(null)
     }
+    var selectedType by remember(proposal) {
+        mutableStateOf<String?>(null)
+    }
 
     val nameRequiredMessage = stringResource(LLString.generateSeriesSeriesNameRequired)
     val invalidEntryMessage = stringResource(LLString.generateSeriesInvalidEntry)
@@ -68,11 +98,15 @@ fun GenerateSeriesPreviewDialog(
     val currentBookLabel = stringResource(LLString.generateSeriesCurrentBook)
     val seriesNameLabel = stringResource(LLString.seriesName)
     val entryLabel = stringResource(LLString.entry)
+    val bookTypeLabel = stringResource(LLString.bookType)
+
+    val includedItems = proposal.items.filter { item -> included[item.bookId] == true }
+    val typeSelection = resolveGeneratedSeriesTypeSelection(includedItems, selectedType)
 
     val confirm = {
         val trimmedName = sharedSeriesName.trim()
-        val includedItems = proposal.items.filter { item -> included[item.bookId] == true }
-        val hasInvalidEntry = includedItems.any { item ->
+        val includedOnConfirm = proposal.items.filter { item -> included[item.bookId] == true }
+        val hasInvalidEntry = includedOnConfirm.any { item ->
             val text = entries[item.bookId].orEmpty().trim()
             text.isNotEmpty() && (text.toIntOrNull()?.takeIf { it >= 0 } == null)
         }
@@ -82,12 +116,17 @@ fun GenerateSeriesPreviewDialog(
             hasInvalidEntry -> errorMessage = invalidEntryMessage
             else -> {
                 errorMessage = null
-                val assignments = includedItems.map { item ->
+                val bookType = resolveGeneratedSeriesTypeSelection(
+                    includedItems = includedOnConfirm,
+                    selectedType = selectedType
+                ).bookType
+                val assignments = includedOnConfirm.map { item ->
                     val entryText = entries[item.bookId].orEmpty().trim()
                     ManualSeriesAssignment(
                         bookId = item.bookId,
                         seriesName = trimmedName,
-                        seriesEntry = entryText.toIntOrNull()
+                        seriesEntry = entryText.toIntOrNull(),
+                        bookType = bookType
                     )
                 }
                 onConfirm(trimmedName, assignments)
@@ -123,6 +162,19 @@ fun GenerateSeriesPreviewDialog(
                     enabled = !isApplying,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (typeSelection.resolution.showTypeSelector) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    FormSpinner(
+                        label = bookTypeLabel,
+                        options = BookType.entries.map { it.strName },
+                        selectedOption = typeSelection.bookType,
+                        onSelectionChange = {
+                            selectedType = it
+                            errorMessage = null
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 Spacer(modifier = Modifier.height(12.dp))
 
                 proposal.items.forEach { item ->
