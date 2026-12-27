@@ -78,6 +78,7 @@ fun BookListScreen(
     val listViewMode by viewModel.viewMode.collectAsStateWithLifecycle()
     val groupBySeries by viewModel.groupBySeries.collectAsStateWithLifecycle()
     val statusFilter by viewModel.statusFilter.collectAsStateWithLifecycle()
+    val selectedBookTypes by viewModel.selectedBookTypes.collectAsStateWithLifecycle()
     val tabLabels = Book.Companion.BookType.entries.map { it.strName }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabLabels.size })
     var showBookListSortOptions by rememberSaveable { mutableStateOf(false) }
@@ -168,12 +169,14 @@ fun BookListScreen(
 
     if (showAssignSeriesDialog) {
         AssignSeriesDialog(
+            selectedBookTypes = selectedBookTypes,
             onDismiss = { showAssignSeriesDialog = false },
-            onConfirm = { seriesName, sequential, startingEntry ->
+            onConfirm = { seriesName, sequential, startingEntry, bookType ->
                 viewModel.assignSeriesToSelectedBooks(
                     seriesName = seriesName,
                     sequential = sequential,
-                    startingEntry = startingEntry
+                    startingEntry = startingEntry,
+                    bookType = bookType
                 )
                 showAssignSeriesDialog = false
             }

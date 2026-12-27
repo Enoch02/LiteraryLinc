@@ -1,6 +1,7 @@
 package com.enoch02.booklist
 
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.enoch02.booklist.components.BookViewMode
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -43,6 +45,20 @@ class BookListViewModel @Inject constructor(
 
     private val _selectedBooks = mutableStateListOf<Int>()
     val selectedBooks: List<Int> = _selectedBooks
+
+    val selectedBookTypes: StateFlow<List<String>> = combine(
+        books,
+        snapshotFlow { _selectedBooks.toList() }
+    ) { allBooks, selectedIds ->
+        val typesById = allBooks.mapNotNull { book ->
+            book.id?.let { id -> id to book.type }
+        }.toMap()
+        selectedIds.mapNotNull { id -> typesById[id] }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
 
     private val _sorting = MutableStateFlow(Sorting.ALPHABETICAL)
     val sorting: StateFlow<Sorting> = _sorting
@@ -199,7 +215,8 @@ class BookListViewModel @Inject constructor(
     fun assignSeriesToSelectedBooks(
         seriesName: String,
         sequential: Boolean = false,
-        startingEntry: Int = 1
+        startingEntry: Int = 1,
+        bookType: String? = null
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             val selectedIds = _selectedBooks.toList()
@@ -212,7 +229,8 @@ class BookListViewModel @Inject constructor(
                     books = books.filter { it.id in selectedIdSet },
                     seriesName = seriesName,
                     sequential = sequential,
-                    startingEntry = startingEntry
+                    startingEntry = startingEntry,
+                    bookType = bookType
                 )
                 bookDocumentDataManager.assignSeriesManually(assignments)
             }.onSuccess {
