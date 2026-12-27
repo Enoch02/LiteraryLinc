@@ -8,7 +8,8 @@ data class SeriesGenerationAnchor(
     val title: String,
     val author: String = "",
     val seriesName: String = "",
-    val seriesEntry: Int? = null
+    val seriesEntry: Int? = null,
+    val bookType: String = ""
 )
 
 data class GeneratedSeriesItem(
@@ -16,6 +17,7 @@ data class GeneratedSeriesItem(
     val title: String,
     val author: String,
     val entry: Int?,
+    val bookType: String,
     val isCurrentBook: Boolean
 )
 
@@ -54,6 +56,7 @@ object BookTitleSeriesGenerator {
                     title = anchor.title,
                     author = anchor.author,
                     entry = selection.anchorEntry,
+                    bookType = anchor.bookType,
                     isCurrentBook = true
                 )
             )
@@ -64,6 +67,7 @@ object BookTitleSeriesGenerator {
                         title = match.book.title,
                         author = match.book.author,
                         entry = match.entry,
+                        bookType = match.book.type,
                         isCurrentBook = false
                     )
                 )

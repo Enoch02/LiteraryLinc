@@ -9,6 +9,34 @@ import org.junit.Test
 class BookTitleSeriesGeneratorTest {
 
     @Test
+    fun propagatesAnchorAndCandidateBookTypesIntoProposalItems() {
+        val allBooks = listOf(
+            book(
+                id = 1,
+                title = "Saga Vol 2",
+                documentMd5 = "current-doc"
+            ),
+            book(id = 2, title = "Saga Vol 1", type = "Manga"),
+            book(id = 3, title = "Saga Vol 3", type = "Novel")
+        )
+
+        val proposal = BookTitleSeriesGenerator.generateForBook(
+            anchor = SeriesGenerationAnchor(
+                bookId = 1,
+                title = "Saga Vol 2",
+                bookType = "Comic"
+            ),
+            allBooks = allBooks,
+            linkedDocumentIds = setOf("current-doc")
+        )!!
+
+        assertEquals(
+            listOf("Manga", "Comic", "Novel"),
+            proposal.items.map { it.bookType }
+        )
+    }
+
+    @Test
     fun groupsUnlinkedCandidatesAndExcludesLinkedOnes() {
         val anchorBook = book(
             id = 1,
@@ -204,13 +232,15 @@ class BookTitleSeriesGeneratorTest {
         author: String = "",
         documentMd5: String? = null,
         seriesName: String = "",
-        seriesEntry: Int? = null
+        seriesEntry: Int? = null,
+        type: String = ""
     ) = Book(
         id = id,
         title = title,
         author = author,
         documentMd5 = documentMd5,
         seriesName = seriesName,
-        seriesEntry = seriesEntry
+        seriesEntry = seriesEntry,
+        type = type
     )
 }

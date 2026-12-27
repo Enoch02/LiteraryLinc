@@ -270,7 +270,8 @@ fun EditBookScreen(
                                             title = title,
                                             author = author,
                                             seriesName = seriesName,
-                                            seriesEntry = seriesEntry.toIntOrNull()
+                                            seriesEntry = seriesEntry.toIntOrNull(),
+                                            bookType = type
                                         )
                                         if (proposal == null) {
                                             snackbarHostState.showSnackbar(noMatchMessage)

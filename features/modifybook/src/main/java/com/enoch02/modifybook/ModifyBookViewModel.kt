@@ -43,7 +43,8 @@ class ModifyBookViewModel @Inject constructor(
         title: String,
         author: String,
         seriesName: String,
-        seriesEntry: Int?
+        seriesEntry: Int?,
+        bookType: String = ""
     ): SeriesGenerationProposal? = withContext(Dispatchers.IO) {
         generateSeriesProposal(
             anchor = SeriesGenerationAnchor(
@@ -51,7 +52,8 @@ class ModifyBookViewModel @Inject constructor(
                 title = title,
                 author = author,
                 seriesName = seriesName,
-                seriesEntry = seriesEntry
+                seriesEntry = seriesEntry,
+                bookType = bookType
             ),
             loadBooks = { bookDao.getBooksNonFlow() },
             loadLinkedDocumentIds = { documentDao.getDocumentIds() }

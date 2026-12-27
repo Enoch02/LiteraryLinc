@@ -34,6 +34,33 @@ class ModifyBookViewModelTest {
     }
 
     @Test
+    fun generateSeriesProposalCarriesBookTypesIntoProposal() = runBlocking {
+        val anchorBook = book(
+            id = 1,
+            title = "Saga Vol 2",
+            type = "Manga",
+            documentMd5 = "current-doc"
+        )
+        val allBooks = listOf(
+            anchorBook,
+            book(id = 2, title = "Saga Vol 1", type = "Novel")
+        )
+
+        val proposal = generateSeriesProposal(
+            anchor = SeriesGenerationAnchor(
+                bookId = anchorBook.id!!,
+                title = anchorBook.title,
+                author = anchorBook.author,
+                bookType = anchorBook.type
+            ),
+            loadBooks = { allBooks },
+            loadLinkedDocumentIds = { listOf("current-doc") }
+        )!!
+
+        assertEquals(listOf("Novel", "Manga"), proposal.items.map { it.bookType })
+    }
+
+    @Test
     fun generateSeriesProposalPropagatesLoaderFailure() = runBlocking {
         val result = runCatching {
             generateSeriesProposal(
@@ -61,11 +88,13 @@ class ModifyBookViewModelTest {
         id: Int,
         title: String,
         author: String = "",
-        documentMd5: String? = null
+        documentMd5: String? = null,
+        type: String = ""
     ) = Book(
         id = id,
         title = title,
         author = author,
-        documentMd5 = documentMd5
+        documentMd5 = documentMd5,
+        type = type
     )
 }
