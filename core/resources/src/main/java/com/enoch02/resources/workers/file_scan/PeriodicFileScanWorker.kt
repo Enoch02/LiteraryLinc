@@ -8,8 +8,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.enoch02.database.dao.DocumentDao
-import com.enoch02.resources.LLString
-import com.enoch02.resources.makeStatusNotification
 import com.enoch02.resources.PERIODIC_FILE_SCAN_NOTIFICATION_ID
 import com.enoch02.resources.documents.scanDocuments
 import com.enoch02.resources.workers.PROGRESS_KEY
@@ -36,26 +34,17 @@ class PeriodicFileScanWorker @AssistedInject constructor(
                 context = applicationContext,
                 documentDao = documentDao,
                 notificationId = PERIODIC_FILE_SCAN_NOTIFICATION_ID,
-                convertCbrToCbz = convertCbrToCbz,
+                convertCbrToCbz = false,
                 reportProgress = { progress ->
                     setProgress(workDataOf(PROGRESS_KEY to progress))
                 }
             )
+            if (convertCbrToCbz) {
+                CbrConversionWorker.enqueue(applicationContext)
+            }
 
             val coverScanRequest = OneTimeWorkRequestBuilder<DocumentMaintenanceWorker>().build()
             WorkManager.getInstance(applicationContext).enqueue(coverScanRequest)
-
-            if (summary.failedCount > 0) {
-                makeStatusNotification(
-                    message = applicationContext.getString(
-                        LLString.cbrConversionNotification,
-                        summary.convertedCount,
-                        summary.failedCount
-                    ),
-                    context = applicationContext,
-                    id = PERIODIC_FILE_SCAN_NOTIFICATION_ID
-                )
-            }
 
             Result.success(summary.toWorkData())
         }

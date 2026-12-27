@@ -34,12 +34,15 @@ class FileScanWorker @AssistedInject constructor(
                 context = applicationContext,
                 documentDao = documentDao,
                 notificationId = FILE_SCAN_NOTIFICATION_ID,
-                convertCbrToCbz = convertCbrToCbz,
+                convertCbrToCbz = false,
                 reportProgress = { progress ->
                     setProgress(workDataOf(PROGRESS_KEY to progress))
                 }
             )
             seriesResolutionService.resolveAndPersist()
+            if (convertCbrToCbz) {
+                CbrConversionWorker.enqueue(applicationContext)
+            }
             Result.success(summary.toWorkData())
         }
     }
