@@ -20,9 +20,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlin.math.roundToInt
 
@@ -153,107 +151,79 @@ internal suspend fun addDocumentsToDb(
         return CbrConversionSummary()
     }
 
-    val totalUnits = pendingDocuments.size + cbrCandidates.size * 2
-    var completedUnits = 0
-    var lastReportedProgress = 0
-
-    suspend fun reportConversionProgress() {
-        val progress = ((completedUnits.toDouble() / totalUnits) * 100).toInt()
-        if (progress > lastReportedProgress) {
-            lastReportedProgress = progress
-            onProgress(progress)
-        }
-    }
-
-    onProgress(0)
-
     val conversionManager = CbrConversionManager(context)
-    val failures = mutableListOf<CbrConversionFailure>()
-    var convertedCount = 0
-    var failedCount = 0
     val coroutineContext = currentCoroutineContext()
     val checkActive = { coroutineContext.ensureActive() }
+    val semaphore = Semaphore(permits = 10)
 
-    for ((documentFile, parentFolder, sourceFolder, scanRootUri) in cbrCandidates) {
-        currentCoroutineContext().ensureActive()
-        when (
-            val outcome = conversionManager.convert(
-                sourceFile = documentFile,
-                parentFolder = parentFolder,
-                checkActive = checkActive
-            )
-        ) {
-            is CbrConversionOutcome.Converted -> {
-                convertedCount++
-                completedUnits++
-                pendingDocuments += PendingDocument(
-                    documentFile = outcome.targetFile,
-                    sourceFolder = sourceFolder,
-                    scanRootUri = scanRootUri,
-                    format = DocumentFormat.CBZ
-                )
-                reportConversionProgress()
-            }
-
-            is CbrConversionOutcome.Failed -> {
-                failedCount++
-                failures += outcome.failures
-                completedUnits += 2
-                reportConversionProgress()
-            }
-        }
+    suspend fun insertDocument(document: PendingDocument) {
+        addDocumentToDb(
+            context = context,
+            documentFile = document.documentFile,
+            sourceFolder = document.sourceFolder,
+            scanRootUri = document.scanRootUri,
+            format = document.format,
+            folderImages = document.folderImages,
+            dao = dao
+        )
     }
+
+    val outcome = runIncrementalScan(
+        pendingDocuments = pendingDocuments,
+        cbrCandidates = cbrCandidates,
+        onProgress = onProgress,
+        insertPendingDocuments = { documents, onInserted ->
+            coroutineScope {
+                for (document in documents) {
+                    launch(Dispatchers.IO) {
+                        currentCoroutineContext().ensureActive()
+                        semaphore.withPermit {
+                            insertDocument(document)
+                        }
+                        onInserted()
+                    }
+                }
+            }
+        },
+        convertCbr = { candidate ->
+            currentCoroutineContext().ensureActive()
+            when (
+                val result = conversionManager.convert(
+                    sourceFile = candidate.documentFile,
+                    parentFolder = candidate.parentFolder,
+                    checkActive = checkActive
+                )
+            ) {
+                is CbrConversionOutcome.Converted -> ScanConversionResult.Converted(
+                    PendingDocument(
+                        documentFile = result.targetFile,
+                        sourceFolder = candidate.sourceFolder,
+                        scanRootUri = candidate.scanRootUri,
+                        format = DocumentFormat.CBZ
+                    )
+                )
+
+                is CbrConversionOutcome.Failed -> ScanConversionResult.Failed(result.failures)
+            }
+        },
+        insertConvertedDocument = { document, onInserted ->
+            insertDocument(document)
+            onInserted()
+        }
+    )
 
     if (cbrCandidates.isNotEmpty()) {
         Log.i(
             TAG,
-            "CBR conversion summary: $convertedCount converted, $failedCount failed"
+            "CBR conversion summary: ${outcome.convertedCount} converted, " +
+                "${outcome.failedCount} failed"
         )
-    }
-
-    if (pendingDocuments.isEmpty()) {
-        return CbrConversionSummary(
-            convertedCount = convertedCount,
-            failedCount = failedCount,
-            failures = failures
-        )
-    }
-
-    val semaphore = Semaphore(permits = 10)
-    val progressMutex = Mutex()
-
-    coroutineScope {
-        for ((documentFile, sourceFolder, scanRootUri, format, folderImages) in pendingDocuments) {
-            launch(Dispatchers.IO) {
-                currentCoroutineContext().ensureActive()
-                semaphore.withPermit {
-                    addDocumentToDb(
-                        context = context,
-                        documentFile = documentFile,
-                        sourceFolder = sourceFolder,
-                        scanRootUri = scanRootUri,
-                        format = format,
-                        folderImages = folderImages,
-                        dao = dao
-                    )
-                }
-
-                progressMutex.withLock {
-                    completedUnits++
-                    val progress = ((completedUnits.toDouble() / totalUnits) * 100).toInt()
-                    if (progress > lastReportedProgress) {
-                        lastReportedProgress = progress
-                        onProgress(progress)
-                    }
-                }
-            }
-        }
     }
 
     return CbrConversionSummary(
-        convertedCount = convertedCount,
-        failedCount = failedCount,
-        failures = failures
+        convertedCount = outcome.convertedCount,
+        failedCount = outcome.failedCount,
+        failures = outcome.failures
     )
 }
 
