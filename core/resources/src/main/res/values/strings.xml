@@ -36,6 +36,10 @@
     <string name="series_name">Series Name</string>
     <string name="series_entry">Series Entry</string>
     <string name="entry">Entry</string>
+    <string name="series_type_conflict_title">Apply book type to series?</string>
+    <string name="series_type_conflict_message">Some books in %1$s use a different book type. Apply %2$s to all books in this series, or save only this book?</string>
+    <string name="apply_type_to_series">Apply to series</string>
+    <string name="save_only_this_book">Only this book</string>
     <string name="generate_series">Generate series</string>
     <string name="generate_series_preview_title">Generate Series Preview</string>
     <string name="generate_series_no_match">No matching unlinked books found</string>

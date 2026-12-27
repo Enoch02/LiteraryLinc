@@ -58,6 +58,10 @@ object LLString {
     val seriesName = R.string.series_name
     val seriesEntry = R.string.series_entry
     val entry = R.string.entry
+    val seriesTypeConflictTitle = R.string.series_type_conflict_title
+    val seriesTypeConflictMessage = R.string.series_type_conflict_message
+    val applyTypeToSeries = R.string.apply_type_to_series
+    val saveOnlyThisBook = R.string.save_only_this_book
     val generateSeries = R.string.generate_series
     val generateSeriesPreviewTitle = R.string.generate_series_preview_title
     val generateSeriesNoMatch = R.string.generate_series_no_match

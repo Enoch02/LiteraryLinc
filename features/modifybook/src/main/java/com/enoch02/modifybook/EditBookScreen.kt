@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -22,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -65,6 +67,7 @@ import com.enoch02.database.util.normalizeDateToUtcStartOfDay
 import com.enoch02.modifybook.components.GenerateSeriesPreviewDialog
 import com.enoch02.resources.LLString
 import com.enoch02.series.SeriesGenerationProposal
+import com.enoch02.series.SeriesTypeConflict
 import kotlinx.coroutines.launch
 
 @Composable
@@ -102,6 +105,8 @@ fun EditBookScreen(
     var seriesProposal by remember { mutableStateOf<SeriesGenerationProposal?>(null) }
     var isGeneratingSeries by remember { mutableStateOf(false) }
     var isApplyingSeries by remember { mutableStateOf(false) }
+    var typeConflict by remember { mutableStateOf<SeriesTypeConflict?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
 
     val noMatchMessage = stringResource(LLString.generateSeriesNoMatch)
     val generateFailedMessage = stringResource(LLString.generateSeriesFailed)
@@ -134,6 +139,59 @@ fun EditBookScreen(
         totalChapters = book.totalChapters.toString()
     }
 
+    val saveBook: (Boolean) -> Unit = { applyTypeToSeries ->
+        coroutineScope.launch {
+            if (isSaving) return@launch
+            isSaving = true
+            try {
+                val result = viewModel.updateBook(
+                    id = id,
+                    title = title,
+                    author = author,
+                    pagesRead = progressValueOrZero(pagesRead, pagesVisible(type)),
+                    pageCount = progressValueOrZero(pageCount, pagesVisible(type)),
+                    dateStarted = dateStarted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
+                    dateCompleted = dateCompleted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
+                    timesReread = timesReread,
+                    personalRating = personalRating,
+                    isbn = isbn,
+                    genre = genre,
+                    type = type,
+                    coverImageUri = coverImageUri,
+                    coverImageName = book.coverImageName,
+                    notes = bookNotes,
+                    status = status,
+                    volumesRead = progressValueOrZero(volumesRead, volumesVisible(type)),
+                    totalVolumes = progressValueOrZero(totalVolumes, volumesVisible(type)),
+                    documentMd5 = book.documentMd5,
+                    seriesName = seriesName,
+                    seriesEntry = seriesEntry,
+                    chaptersRead = progressValueOrZero(chaptersRead, chaptersVisible(type)),
+                    totalChapters = progressValueOrZero(totalChapters, chaptersVisible(type))
+                )
+                if (result.isSuccess) {
+                    if (applyTypeToSeries) {
+                        val applyResult = viewModel.applyBookTypeToSeries(seriesName, type)
+                        if (applyResult.isFailure) {
+                            snackbarHostState.showSnackbar(
+                                applyResult.exceptionOrNull()?.message ?: applyFailedMessage
+                            )
+                            return@launch
+                        }
+                    }
+                    typeConflict = null
+                    navController.popBackStack()
+                } else {
+                    snackbarHostState.showSnackbar(
+                        result.exceptionOrNull()?.message.orEmpty()
+                    )
+                }
+            } finally {
+                isSaving = false
+            }
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
@@ -151,40 +209,19 @@ fun EditBookScreen(
 
             FloatingActionButton(
                 onClick = {
+                    if (isSaving) return@FloatingActionButton
                     scope.launch {
-                        viewModel.updateBook(
-                            id = id,
-                            title = title,
-                            author = author,
-                            pagesRead = progressValueOrZero(pagesRead, pagesVisible(type)),
-                            pageCount = progressValueOrZero(pageCount, pagesVisible(type)),
-                            dateStarted = dateStarted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
-                            dateCompleted = dateCompleted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
-                            timesReread = timesReread,
-                            personalRating = personalRating,
-                            isbn = isbn,
-                            genre = genre,
-                            type = type,
-                            coverImageUri = coverImageUri,
-                            coverImageName = book.coverImageName,
-                            notes = bookNotes,
-                            status = status,
-                            volumesRead = progressValueOrZero(volumesRead, volumesVisible(type)),
-                            totalVolumes = progressValueOrZero(totalVolumes, volumesVisible(type)),
-                            documentMd5 = book.documentMd5,
+                        val conflict = viewModel.findSeriesTypeConflict(
+                            bookId = id,
+                            originalSeriesName = book.seriesName,
+                            originalBookType = book.type,
                             seriesName = seriesName,
-                            seriesEntry = seriesEntry,
-                            chaptersRead = progressValueOrZero(chaptersRead, chaptersVisible(type)),
-                            totalChapters = progressValueOrZero(
-                                totalChapters,
-                                chaptersVisible(type)
-                            )
-                        ).onSuccess {
-                            navController.popBackStack()
-                        }.onFailure { e ->
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar("${e.message}")
-                            }
+                            bookType = type
+                        )
+                        if (conflict == null) {
+                            saveBook(false)
+                        } else {
+                            typeConflict = conflict
                         }
                     }
                 },
@@ -442,6 +479,52 @@ fun EditBookScreen(
                         }
                     } finally {
                         isApplyingSeries = false
+                    }
+                }
+            }
+        )
+    }
+
+    typeConflict?.let { conflict ->
+        AlertDialog(
+            onDismissRequest = { if (!isSaving) typeConflict = null },
+            title = { Text(text = stringResource(LLString.seriesTypeConflictTitle)) },
+            text = {
+                Text(
+                    text = stringResource(
+                        LLString.seriesTypeConflictMessage,
+                        conflict.seriesName,
+                        conflict.bookType
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        typeConflict = null
+                        saveBook(true)
+                    },
+                    enabled = !isSaving
+                ) {
+                    Text(text = stringResource(LLString.applyTypeToSeries))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = { typeConflict = null },
+                        enabled = !isSaving
+                    ) {
+                        Text(text = stringResource(LLString.cancel))
+                    }
+                    TextButton(
+                        onClick = {
+                            typeConflict = null
+                            saveBook(false)
+                        },
+                        enabled = !isSaving
+                    ) {
+                        Text(text = stringResource(LLString.saveOnlyThisBook))
                     }
                 }
             }
