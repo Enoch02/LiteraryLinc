@@ -25,7 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.lifecycleScope
-import com.artifex.mupdf.viewer.R
+import com.enoch02.viewer.R
 import com.enoch02.resources.theme.LiteraryLincTheme
 import com.enoch02.settings.ReadingSessionManager
 import com.enoch02.viewer.components.DocumentView

@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,29 +20,46 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.artifex.mupdf.viewer.R
+import com.enoch02.settings.ReaderPreferences
 import com.enoch02.settings.ReadingDirection
+import com.enoch02.settings.ReadingMode
+import com.enoch02.viewer.R
+import com.enoch02.viewer.model.DocumentFormatCapabilities
+import com.enoch02.viewer.model.SPREAD_MIN_WIDTH_DP
+import com.enoch02.viewer.model.resolveDocumentFormatCapabilities
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReaderSettingsSheet(
-    readingDirection: ReadingDirection,
+    preferences: ReaderPreferences,
+    capabilities: DocumentFormatCapabilities,
+    viewportWidthDp: Int,
     onReadingDirectionChange: (ReadingDirection) -> Unit,
+    onReadingModeChange: (ReadingMode) -> Unit,
+    onKeepCoverSingleChange: (Boolean) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismissRequest) {
         ReaderSettingsContent(
-            readingDirection = readingDirection,
-            onReadingDirectionChange = onReadingDirectionChange
+            preferences = preferences,
+            capabilities = capabilities,
+            viewportWidthDp = viewportWidthDp,
+            onReadingDirectionChange = onReadingDirectionChange,
+            onReadingModeChange = onReadingModeChange,
+            onKeepCoverSingleChange = onKeepCoverSingleChange,
         )
     }
 }
 
 @Composable
 private fun ReaderSettingsContent(
-    readingDirection: ReadingDirection,
+    preferences: ReaderPreferences,
+    capabilities: DocumentFormatCapabilities,
+    viewportWidthDp: Int,
     onReadingDirectionChange: (ReadingDirection) -> Unit,
-    modifier: Modifier = Modifier
+    onReadingModeChange: (ReadingMode) -> Unit,
+    onKeepCoverSingleChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     LazyColumn(
         modifier = modifier
@@ -75,14 +93,14 @@ private fun ReaderSettingsContent(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .selectable(
-                                        selected = direction == readingDirection,
+                                        selected = direction == preferences.readingDirection,
                                         onClick = { onReadingDirectionChange(direction) },
                                     )
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(
-                                    selected = direction == readingDirection,
+                                    selected = direction == preferences.readingDirection,
                                     onClick = null,
                                 )
                                 Text(
@@ -95,6 +113,96 @@ private fun ReaderSettingsContent(
                 }
             )
         }
+
+        item {
+            ListItem(
+                overlineContent = {
+                    Text(
+                        text = stringResource(R.string.reading_mode),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                },
+                content = {
+                    Column {
+                        ReadingMode.entries.forEach { mode ->
+                            val supported = capabilities.supports(mode)
+                            val label = when (mode) {
+                                ReadingMode.SINGLE_PAGE -> stringResource(R.string.reading_mode_single)
+                                ReadingMode.DOUBLE_PAGE -> stringResource(R.string.reading_mode_double)
+                                ReadingMode.VERTICAL_SCROLL -> stringResource(R.string.reading_mode_vertical)
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = mode == preferences.readingMode,
+                                        enabled = supported,
+                                        onClick = { onReadingModeChange(mode) },
+                                    )
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = mode == preferences.readingMode,
+                                    onClick = null,
+                                    enabled = supported,
+                                )
+                                Column(
+                                    modifier = Modifier.padding(start = 12.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (supported) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    )
+                                    if (!supported) {
+                                        Text(
+                                            text = stringResource(R.string.reading_mode_unavailable),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else if (
+                                        mode == ReadingMode.DOUBLE_PAGE &&
+                                        viewportWidthDp < SPREAD_MIN_WIDTH_DP
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.reading_mode_double_narrow),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+        }
+
+        if (capabilities.supportsSpread) {
+            item {
+                ListItem(
+                    content = {
+                        Text(
+                            text = stringResource(R.string.keep_cover_single),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    },
+                    supportingContent = {
+                        Text(stringResource(R.string.keep_cover_single_description))
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = preferences.keepCoverSingle,
+                            onCheckedChange = onKeepCoverSingleChange,
+                        )
+                    }
+                )
+            }
+        }
     }
 }
 
@@ -103,8 +211,12 @@ private fun ReaderSettingsContent(
 private fun ReaderSettingsSheetPreview() {
     Surface {
         ReaderSettingsContent(
-            readingDirection = ReadingDirection.LEFT_TO_RIGHT,
-            onReadingDirectionChange = {}
+            preferences = ReaderPreferences(),
+            capabilities = resolveDocumentFormatCapabilities("PDF", null),
+            viewportWidthDp = 800,
+            onReadingDirectionChange = {},
+            onReadingModeChange = {},
+            onKeepCoverSingleChange = {},
         )
     }
 }

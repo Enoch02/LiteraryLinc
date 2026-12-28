@@ -6,8 +6,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -50,6 +54,16 @@ fun rememberReaderVerticalHostState(
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = safeInitialPage,
     )
+    var appliedInitialPage by remember { mutableStateOf(false) }
+    LaunchedEffect(pageCount) {
+        if (!appliedInitialPage && pageCount > 0) {
+            val target = verticalLeadingPage(initialPage, pageCount)
+            if (listState.firstVisibleItemIndex != target) {
+                listState.scrollToItem(target)
+            }
+            appliedInitialPage = true
+        }
+    }
     return remember(listState, pageCount) {
         ReaderVerticalHostState(
             pageCount = pageCount,

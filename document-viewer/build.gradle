@@ -48,7 +48,7 @@ dependencies {
 }
 
 android {
-    namespace = "com.artifex.mupdf.viewer"
+    namespace = "com.enoch02.viewer"
     compileSdk = 37
     compileSdkMinor = 1
     defaultConfig {

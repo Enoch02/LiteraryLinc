@@ -45,7 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import com.artifex.mupdf.viewer.R
+import com.enoch02.viewer.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

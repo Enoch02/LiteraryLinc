@@ -4,8 +4,11 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -71,6 +74,13 @@ fun rememberReaderPagerHostState(
         initialPage = initialPosition,
         pageCount = { layout.positionCount },
     )
+    val currentLogicalPage by rememberUpdatedState(initialPage)
+    LaunchedEffect(layout) {
+        val target = targetPositionForPage(layout, currentLogicalPage)
+        if (pagerState.currentPage != target) {
+            pagerState.scrollToPage(target)
+        }
+    }
     return remember(layout, pagerState) {
         ReaderPagerHostState(
             layout = layout,

@@ -72,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import com.artifex.mupdf.fitz.Link
-import com.artifex.mupdf.viewer.R
 import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.VerticalScrollbar
@@ -84,8 +83,9 @@ import com.enoch02.settings.ReadingDirection
 import com.enoch02.settings.ReadingMode
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.LLDocumentActivity
-import com.enoch02.viewer.model.ComicInfoLoadState
 import com.enoch02.viewer.LLDocumentViewModel
+import com.enoch02.viewer.R
+import com.enoch02.viewer.model.ComicInfoLoadState
 import com.enoch02.viewer.model.ContentState
 import com.enoch02.viewer.model.PageImageExport
 import com.enoch02.viewer.model.effectiveReadingMode
@@ -173,10 +173,11 @@ fun DocumentView(
                 }
 
                 val pageCount = viewModel.pageCount
+                val viewportWidthDp = LocalConfiguration.current.screenWidthDp
                 val readingMode = effectiveReadingMode(
                     capabilities = viewModel.documentFormatCapabilities,
                     requested = readerPreferences.readingMode,
-                    viewportWidthDp = LocalConfiguration.current.screenWidthDp,
+                    viewportWidthDp = viewportWidthDp,
                 )
                 val readingDirection = readerPreferences.readingDirection
                 val useVerticalScroll = readingMode == ReadingMode.VERTICAL_SCROLL
@@ -425,10 +426,22 @@ fun DocumentView(
 
                 if (showReaderSettings) {
                     ReaderSettingsSheet(
-                        readingDirection = readingDirection,
+                        preferences = readerPreferences,
+                        capabilities = viewModel.documentFormatCapabilities,
+                        viewportWidthDp = viewportWidthDp,
                         onReadingDirectionChange = { direction ->
                             viewModel.updateDocumentReaderPreferences { current ->
                                 current.copy(readingDirection = direction)
+                            }
+                        },
+                        onReadingModeChange = { mode ->
+                            viewModel.updateDocumentReaderPreferences { current ->
+                                current.copy(readingMode = mode)
+                            }
+                        },
+                        onKeepCoverSingleChange = { keepCoverSingle ->
+                            viewModel.updateDocumentReaderPreferences { current ->
+                                current.copy(keepCoverSingle = keepCoverSingle)
                             }
                         },
                         onDismissRequest = { showReaderSettings = false },
