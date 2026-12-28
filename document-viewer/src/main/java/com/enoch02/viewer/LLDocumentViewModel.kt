@@ -38,6 +38,9 @@ import com.enoch02.settings.ReadingProgressManager
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.model.ChapterProgress
 import com.enoch02.viewer.model.ContentState
+import com.enoch02.viewer.model.DocumentInfo
+import com.enoch02.viewer.model.DocumentInfoField
+import com.enoch02.viewer.model.pdfDocumentInfo
 import com.enoch02.viewer.model.DocumentProgress
 import com.enoch02.viewer.model.PageImageExport
 import com.enoch02.viewer.model.RatingPromptPolicy
@@ -251,8 +254,10 @@ class LLDocumentViewModel @Inject constructor(
             pageCount = pages.size,
         )
         val info = DocumentInfo(
-            title = folderDocument.name,
-            author = folderDocument.author,
+            listOf(
+                DocumentInfoField("Title", folderDocument.name),
+                DocumentInfoField("Author", folderDocument.author),
+            )
         )
 
         withContext(Dispatchers.Main.immediate) {
@@ -410,7 +415,7 @@ class LLDocumentViewModel @Inject constructor(
             flatOutline.clear()
             flatOutline.addAll(loaded.outline)
             _documentInfo.value = loaded.documentInfo
-            cachedDocumentTitle = loaded.documentInfo.title.ifBlank { docTitle }
+            cachedDocumentTitle = loaded.documentInfo.fields.firstOrNull { it.label == "Title" }?.value?.ifBlank { docTitle } ?: docTitle
             linksJob?.cancel()
             linksJob = null
             linksLoaded = false
@@ -463,7 +468,7 @@ class LLDocumentViewModel @Inject constructor(
 
     private fun readDocumentInfo(document: Document): DocumentInfo {
         return synchronized(pageLock) {
-            DocumentInfo(
+            pdfDocumentInfo(
                 document.getMetaData(Document.META_INFO_TITLE) ?: "",
                 document.getMetaData(Document.META_INFO_AUTHOR) ?: "",
                 document.getMetaData(Document.META_INFO_SUBJECT) ?: "",
@@ -1049,15 +1054,3 @@ class LLDocumentViewModel @Inject constructor(
 }
 
 class EmptyHistoryException : Exception()
-
-data class DocumentInfo(
-    val title: String = "",
-    val author: String = "",
-    val subject: String = "",
-    val creationDate: String = "",
-    val modDate: String = "",
-    val creator: String = "",
-    val producer: String = "",
-    val keywords: String = "",
-    val encryption: String = "",
-)
