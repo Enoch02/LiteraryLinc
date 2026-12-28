@@ -56,11 +56,9 @@
     <string name="starting_entry">Starting entry</string>
     <string name="assign_series_clear_hint">Leave the series name blank to remove these books from their series.</string>
     <string name="assign_series_invalid_entry">Starting entry must be a non-negative number</string>
-    <string name="assign_series_entry_overflow">Starting entry is too large for the selected books</string>
     <string name="assign_series_failed">Could not assign series</string>
     <string name="group_by_series">Group by series</string>
     <string name="toggle_group_by_series_desc">Toggle series grouping</string>
-    <string name="series_progress">Progress: %1$d / %2$d</string>
     <string name="series_completed_count">%1$d of %2$d books completed</string>
     <string name="ungrouped_books">Other books</string>
     <string name="apply">Apply</string>

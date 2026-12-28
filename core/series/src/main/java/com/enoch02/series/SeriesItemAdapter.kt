@@ -13,7 +13,7 @@ interface SeriesItemAdapter<T> {
     /** Returns the series metadata for [item]. */
     fun metadata(item: T, sourceFolder: String = ""): SeriesItemMetadata
 
-    /** Returns reading progress for [item]. */
+    /** Returns series completion state for [item]. */
     fun progress(item: T): SeriesProgressItem
 }
 
