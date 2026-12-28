@@ -231,6 +231,7 @@ class ReaderListViewModel @Inject constructor(
             ReaderFilter.COMPLETED -> document.isRead
             ReaderFilter.ALL -> true
             ReaderFilter.NO_FILE -> !existsAsFile(document)
+            ReaderFilter.UNREAD -> !document.isRead
         }
     }
 
