@@ -1,6 +1,7 @@
 package com.enoch02.booklist
 
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.enoch02.booklist.components.BookViewMode
@@ -9,6 +10,7 @@ import com.enoch02.database.dao.BookDao
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.Sorting
 import com.enoch02.database.model.StatusFilter
+import com.enoch02.database.sync.BookDocumentDataManager
 import com.enoch02.resources.extensions.naturalCompare
 import com.enoch02.resources.extensions.uniqueAdd
 import com.enoch02.resources.extensions.uniqueAddAll
@@ -17,20 +19,29 @@ import com.enoch02.series.SeriesGrouping
 import com.enoch02.series.SeriesRepository
 import com.enoch02.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+sealed interface BookListEvent {
+    data object AssignSeriesFailed : BookListEvent
+}
+
 @HiltViewModel
 class BookListViewModel @Inject constructor(
     private val bookDao: BookDao,
+    private val bookDocumentDataManager: BookDocumentDataManager,
     private val seriesRepository: SeriesRepository,
     bookCoverRepository: BookCoverRepository,
     private val settingsRepository: SettingsRepository,
@@ -38,9 +49,25 @@ class BookListViewModel @Inject constructor(
 ) : ViewModel() {
     private val books = bookDao.getBooks()
     private val covers = bookCoverRepository.latestCoverPath
+    private val _events = Channel<BookListEvent>(Channel.BUFFERED)
+    val events: Flow<BookListEvent> = _events.receiveAsFlow()
 
     private val _selectedBooks = mutableStateListOf<Int>()
     val selectedBooks: List<Int> = _selectedBooks
+
+    val selectedBookTypes: StateFlow<List<String>> = combine(
+        books,
+        snapshotFlow { _selectedBooks.toList() }
+    ) { allBooks, selectedIds ->
+        val typesById = allBooks.mapNotNull { book ->
+            book.id?.let { id -> id to book.type }
+        }.toMap()
+        selectedIds.mapNotNull { id -> typesById[id] }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
 
     private val _sorting = MutableStateFlow(Sorting.ALPHABETICAL)
     val sorting: StateFlow<Sorting> = _sorting
@@ -194,6 +221,36 @@ class BookListViewModel @Inject constructor(
         }
     }
 
+    fun assignSeriesToSelectedBooks(
+        seriesName: String,
+        sequential: Boolean = false,
+        startingEntry: Int = 1,
+        bookType: String? = null
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val selectedIds = _selectedBooks.toList()
+            if (selectedIds.isEmpty()) return@launch
+
+            val selectedIdSet = selectedIds.toSet()
+            val result = runBooklistSeriesAssignment {
+                val books = bookDao.getBooks().first()
+                val assignments = SeriesAssignmentPlanner.plan(
+                    books = books.filter { it.id in selectedIdSet },
+                    seriesName = seriesName,
+                    sequential = sequential,
+                    startingEntry = startingEntry,
+                    bookType = bookType
+                )
+                bookDocumentDataManager.assignSeriesManually(assignments)
+            }
+            if (result.isSuccess) {
+                _selectedBooks.removeAll(selectedIdSet)
+            } else {
+                _events.send(BookListEvent.AssignSeriesFailed)
+            }
+        }
+    }
+
     fun clearSelectedBooks() {
         _selectedBooks.clear()
     }
@@ -235,4 +292,15 @@ class BookListViewModel @Inject constructor(
             }
         }
     }
+}
+
+internal suspend fun runBooklistSeriesAssignment(
+    block: suspend () -> Unit
+): Result<Unit> = try {
+    block()
+    Result.success(Unit)
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Result.failure(e)
 }

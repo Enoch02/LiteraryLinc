@@ -90,7 +90,7 @@ class CSVManager(
                             it.chaptersRead.toString(),
                             it.totalChapters.toString(),
                             it.seriesName,
-                            it.seriesVolume?.toString() ?: "",
+                            it.seriesEntry?.toString() ?: "",
                             formatEpochAsString(it.dateStarted),
                             formatEpochAsString(it.dateCompleted),
                             it.timesReread.toString(),
@@ -159,7 +159,7 @@ class CSVManager(
                             it.chaptersRead.toString(),
                             it.totalChapters.toString(),
                             it.seriesName,
-                            it.seriesVolume?.toString() ?: "",
+                            it.seriesEntry?.toString() ?: "",
                             formatEpochAsString(it.dateStarted),
                             formatEpochAsString(it.dateCompleted),
                             it.timesReread.toString(),
@@ -256,7 +256,7 @@ class CSVManager(
             else -> SeriesSource.NONE.strName
         }
         val manualFields = restoreObj.manualFields ?: if (seriesName.isNotBlank()) {
-            SharedMetadataField.SERIES_NAME.bit or SharedMetadataField.SERIES_VOLUME.bit
+            SharedMetadataField.SERIES_NAME.bit or SharedMetadataField.SERIES_ENTRY.bit
         } else {
             0
         }
@@ -288,7 +288,7 @@ class CSVManager(
             totalChapters = restoreObj.totalChapters ?: 0,
             documentMd5 = restoreObj.documentMd5,
             seriesName = seriesName,
-            seriesVolume = restoreObj.seriesVolume,
+            seriesEntry = restoreObj.seriesEntry,
             seriesSource = seriesSource,
             manualFields = manualFields
         )
@@ -314,7 +314,7 @@ class CSVManager(
                 totalChapters = restoreObj.totalChapters?.let { restoredBook.totalChapters } ?: existingBook.totalChapters,
                 documentMd5 = restoredBook.documentMd5 ?: existingBook.documentMd5,
                 seriesName = restoredBook.seriesName.ifBlank { existingBook.seriesName },
-                seriesVolume = restoreObj.seriesVolume ?: existingBook.seriesVolume,
+                seriesEntry = restoreObj.seriesEntry ?: existingBook.seriesEntry,
                 seriesSource = if (restoredBook.seriesName.isNotBlank()) {
                     restoredBook.seriesSource
                 } else {
@@ -367,7 +367,7 @@ data class CSVRestoreObject(
     val seriesName: String = "",
 
     @CsvBindByName(column = "Series Volume")
-    val seriesVolume: Int? = null,
+    val seriesEntry: Int? = null,
 
     @CsvBindByName(column = "Date Started")
     val dateStarted: String? = null,

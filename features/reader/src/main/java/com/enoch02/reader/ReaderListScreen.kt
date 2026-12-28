@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -56,6 +57,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.core.Thumb
 import com.composables.core.ThumbVisibility
@@ -72,6 +76,7 @@ import com.enoch02.reader.components.ReaderSeriesHeader
 import com.enoch02.reader.components.ReaderTopAppBar
 import com.enoch02.resources.LLString
 import com.enoch02.resources.composables.ListSelectionTopRow
+import com.enoch02.series.toSeriesProgressItem
 import com.enoch02.viewer.LLDocumentActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
@@ -101,6 +106,26 @@ fun ReaderListScreen(
     val coroutineScope = rememberCoroutineScope()
     var showReaderListSortOptions by rememberSaveable { mutableStateOf(false) }
     var isSearching by rememberSaveable { mutableStateOf(false) }
+    val pendingScrollToTop = rememberSaveable { mutableStateOf(false) }
+    val lifeCycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifeCycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && pendingScrollToTop.value) {
+                pendingScrollToTop.value = false
+
+                coroutineScope.launch {
+                    listState.animateScrollToItem(0)
+                }
+            }
+        }
+
+        lifeCycleOwner.lifecycle.addObserver(observer)
+
+        onDispose {
+            lifeCycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     val deletionFailedSnackbar: (message: String, document: LLDocument) -> Unit =
         remember(coroutineScope, snackbarHostState, viewModel) {
@@ -122,6 +147,20 @@ fun ReaderListScreen(
             }
         }
 
+    val openDocument: (LLDocument) -> Unit = { document ->
+        viewModel.createBookListEntry(document)
+        pendingScrollToTop.value = true
+
+        val intent =
+            Intent(context, LLDocumentActivity::class.java)
+                .apply {
+                    action = Intent.ACTION_VIEW
+                    data = document.contentUri
+                    putExtra("id", document.id)
+                }
+        context.startActivity(intent)
+    }
+
     val listItemClicked: (LLDocument) -> Unit = { document ->
         val id = document.id
 
@@ -131,19 +170,7 @@ fun ReaderListScreen(
             if (viewModel.isDocumentSelected(id)) {  // remove selection
                 viewModel.removeFromSelectedBooks(id)
             } else {
-                coroutineScope.launch {
-                    listState.animateScrollToItem(0)
-                }
-                viewModel.createBookListEntry(document)
-
-                val intent =
-                    Intent(context, LLDocumentActivity::class.java)
-                        .apply {
-                            action = Intent.ACTION_VIEW
-                            data = document.contentUri
-                            putExtra("id", document.id)
-                        }
-                context.startActivity(intent)
+                openDocument(document)
             }
         }
     }
@@ -209,6 +236,7 @@ fun ReaderListScreen(
                 isSearching = isSearching,
                 listState = listState,
                 onDocumentClick = listItemClicked,
+                onResumeDocument = openDocument,
                 onDocumentLongClick = { document ->
                     viewModel.addToSelectedDocs(document.id)
                 },
@@ -263,6 +291,7 @@ private fun ScreenContent(
     isSearching: Boolean,
     listState: LazyListState,
     onDocumentClick: (LLDocument) -> Unit,
+    onResumeDocument: (LLDocument) -> Unit,
     onDocumentLongClick: (LLDocument) -> Unit,
     onClearSelection: () -> Unit,
     onSelectAll: () -> Unit,
@@ -333,6 +362,9 @@ private fun ScreenContent(
                                         grouping.groups.forEach { group ->
                                             val isExpanded =
                                                 expandedSeries[group.normalizedName] == true
+                                            val resumeDocument = group.items.firstOrNull {
+                                                !it.toSeriesProgressItem().isCompleted
+                                            }
 
                                             item(
                                                 key = "series-${group.normalizedName}",
@@ -340,10 +372,16 @@ private fun ScreenContent(
                                             ) {
                                                 ReaderSeriesHeader(
                                                     group = group,
+                                                    coverPath = group.items.firstOrNull()
+                                                        ?.cover
+                                                        ?.let { covers[it] },
                                                     expanded = isExpanded,
                                                     onToggle = {
                                                         expandedSeries[group.normalizedName] =
                                                             !isExpanded
+                                                    },
+                                                    onResume = resumeDocument?.let { document ->
+                                                        { onResumeDocument(document) }
                                                     },
                                                     modifier = Modifier.padding(
                                                         horizontal = 8.dp,
@@ -668,6 +706,7 @@ private fun ReaderListContentPreview() {
             isSearching = false,
             listState = listState,
             onDocumentClick = {},
+            onResumeDocument = {},
             onDocumentLongClick = {},
             onClearSelection = {},
             onSelectAll = {},

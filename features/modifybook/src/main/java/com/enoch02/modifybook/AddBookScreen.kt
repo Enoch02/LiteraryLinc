@@ -77,7 +77,7 @@ fun AddBookScreen(
     var bookTitle by rememberSaveable { mutableStateOf("") }
     var author by rememberSaveable { mutableStateOf("") }
     var seriesName by rememberSaveable { mutableStateOf("") }
-    var seriesVolume by rememberSaveable { mutableStateOf("") }
+    var seriesEntry by rememberSaveable { mutableStateOf("") }
     var pagesRead by rememberSaveable { mutableStateOf("0") }
     var pageCount by rememberSaveable { mutableStateOf("0") }
     val dateStarted = rememberDatePickerState(initialSelectedDateMillis = currentDateEpochMillis())
@@ -132,7 +132,7 @@ fun AddBookScreen(
                             volumesRead = progressValueOrZero(volumesRead, volumesVisible(type)),
                             totalVolumes = progressValueOrZero(totalVolumes, volumesVisible(type)),
                             seriesName = seriesName,
-                            seriesVolume = seriesVolume,
+                            seriesEntry = seriesEntry,
                             chaptersRead = progressValueOrZero(chaptersRead, chaptersVisible(type)),
                             totalChapters = progressValueOrZero(totalChapters, chaptersVisible(type))
                         ).onSuccess {
@@ -207,9 +207,9 @@ fun AddBookScreen(
 
                     item {
                         FormIntField(
-                            label = stringResource(LLString.seriesVolume),
-                            value = seriesVolume,
-                            onValueChange = { seriesVolume = it },
+                            label = stringResource(LLString.seriesEntry),
+                            value = seriesEntry,
+                            onValueChange = { seriesEntry = it },
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
                     }

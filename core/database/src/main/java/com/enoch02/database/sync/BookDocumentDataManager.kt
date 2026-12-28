@@ -1,21 +1,28 @@
 package com.enoch02.database.sync
 
+import androidx.room.withTransaction
+import com.enoch02.database.DocumentDatabase
+import com.enoch02.database.LiteraryLincDatabase
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.LLDocument
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 /**
  * Owns two-way synchronisation for shared Book/Document metadata.
  *
- * The two Room databases cannot share a transaction, so writes are sequential and idempotent.
+ * The two Room databases cannot share a transaction, so writes are transactional per database
+ * and idempotent across databases.
  */
 @Singleton
 class BookDocumentDataManager @Inject constructor(
+    private val bookDatabase: LiteraryLincDatabase,
     private val bookDao: BookDao,
+    private val documentDatabase: DocumentDatabase,
     private val documentDao: DocumentDao
 ) {
     /** Persists a booklist edit and propagates changed fields to the linked document. */
@@ -53,26 +60,67 @@ class BookDocumentDataManager @Inject constructor(
     suspend fun assignSeriesManually(
         bookId: Int,
         seriesName: String,
-        seriesVolume: Int?
-    ) {
-        val existingBook = bookDao.getBookById(bookId)
-        val assignedBook = BookDocumentSync.applyManualSeriesAssignment(
-            existingBook,
-            seriesName = seriesName,
-            seriesVolume = seriesVolume
-        )
-        bookDao.updateBook(assignedBook)
+        seriesEntry: Int?,
+        bookType: String? = null
+    ) = assignSeriesManually(
+        listOf(ManualSeriesAssignment(bookId, seriesName, seriesEntry, bookType))
+    )
 
-        val document = assignedBook.documentMd5
-            ?.let { documentDao.getDocument(it) }
-        if (document != null) {
-            documentDao.updateDocument(
-                BookDocumentSync.applyManualSeriesAssignment(
-                    document,
-                    seriesName = seriesName,
-                    seriesVolume = seriesVolume
-                )
-            )
+    /** Assigns series values to multiple books and their linked documents. */
+    suspend fun assignSeriesManually(assignments: List<ManualSeriesAssignment>) {
+        val pendingDocumentUpdates = mutableListOf<PendingDocumentSeriesUpdate>()
+
+        bookDatabase.withTransaction {
+            assignments.forEach { assignment ->
+                try {
+                    val existingBook = bookDao.getBookByIdOrNull(assignment.bookId)
+                        ?: return@forEach
+                    val assignedBook = BookDocumentSync.applyManualSeriesAssignment(
+                        existingBook,
+                        seriesName = assignment.seriesName,
+                        seriesEntry = assignment.seriesEntry,
+                        bookType = assignment.bookType
+                    )
+                    bookDao.updateBook(assignedBook)
+                    assignedBook.documentMd5?.let { documentMd5 ->
+                        pendingDocumentUpdates += PendingDocumentSeriesUpdate(
+                            documentMd5 = documentMd5,
+                            assignment = assignment
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw IllegalStateException(
+                        "Failed to assign series for book ${assignment.bookId}",
+                        e
+                    )
+                }
+            }
+        }
+
+        documentDatabase.withTransaction {
+            pendingDocumentUpdates.forEach { pending ->
+                try {
+                    val document = documentDao.getDocument(pending.documentMd5)
+                    if (document != null) {
+                        documentDao.updateDocument(
+                            BookDocumentSync.applyManualSeriesAssignment(
+                                document,
+                                seriesName = pending.assignment.seriesName,
+                                seriesEntry = pending.assignment.seriesEntry
+                            )
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw IllegalStateException(
+                        "Failed to assign series for book ${pending.assignment.bookId}",
+                        e
+                    )
+                }
+            }
         }
     }
 
@@ -133,3 +181,8 @@ class BookDocumentDataManager @Inject constructor(
         }
     }
 }
+
+private data class PendingDocumentSeriesUpdate(
+    val documentMd5: String,
+    val assignment: ManualSeriesAssignment
+)

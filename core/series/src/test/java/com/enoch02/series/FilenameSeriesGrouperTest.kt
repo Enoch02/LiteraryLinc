@@ -35,7 +35,7 @@ class FilenameSeriesGrouperTest {
             assertEquals("Scott Pilgrim", resolved.name)
             assertEquals(SeriesSource.FILENAME, resolved.source)
         }
-        assertEquals(mapOf("1" to 5, "2" to 6, "3" to 2, "4" to 4), grouped.mapValues { it.value.volume })
+        assertEquals(mapOf("1" to 5, "2" to 6, "3" to 2, "4" to 4), grouped.mapValues { it.value.entry })
     }
 
     @Test
@@ -53,7 +53,7 @@ class FilenameSeriesGrouperTest {
             assertEquals("Wonder Woman", resolved.name)
             assertEquals(SeriesSource.FILENAME, resolved.source)
         }
-        assertEquals(mapOf("1" to 1, "2" to 2, "3" to 3), grouped.mapValues { it.value.volume })
+        assertEquals(mapOf("1" to 1, "2" to 2, "3" to 3), grouped.mapValues { it.value.entry })
     }
 
     @Test
@@ -110,6 +110,28 @@ class FilenameSeriesGrouperTest {
         )
 
         assertTrue(FilenameSeriesGrouper.group(inputs).isEmpty())
+    }
+
+    @Test
+    fun groupsParentheticalVolumesAndStripsReleaseTags() {
+        val inputs = listOf(
+            input("1", "Saga (2).cbz"),
+            input("2", "Saga (3) (Digital).cbz"),
+            input("3", "Saga (8) (Book 1 of the Chronicles Series).cbz"),
+            input("4", "Saga (2024) (Digital).cbz")
+        )
+
+        val grouped = FilenameSeriesGrouper.group(inputs)
+
+        assertEquals(setOf("1", "2", "3"), grouped.keys)
+        grouped.values.forEach { resolved ->
+            assertEquals("Saga", resolved.name)
+            assertEquals(SeriesSource.FILENAME, resolved.source)
+        }
+        assertEquals(
+            mapOf("1" to 2, "2" to 3, "3" to 8),
+            grouped.mapValues { it.value.entry }
+        )
     }
 
     private fun input(

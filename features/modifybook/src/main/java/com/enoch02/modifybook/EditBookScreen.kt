@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -21,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -61,7 +64,10 @@ import com.enoch02.database.model.chaptersVisible
 import com.enoch02.database.model.pagesVisible
 import com.enoch02.database.model.volumesVisible
 import com.enoch02.database.util.normalizeDateToUtcStartOfDay
+import com.enoch02.modifybook.components.GenerateSeriesPreviewDialog
 import com.enoch02.resources.LLString
+import com.enoch02.series.SeriesGenerationProposal
+import com.enoch02.series.SeriesTypeConflict
 import kotlinx.coroutines.launch
 
 @Composable
@@ -79,7 +85,7 @@ fun EditBookScreen(
     var title by rememberSaveable { mutableStateOf("") }
     var author by rememberSaveable { mutableStateOf("") }
     var seriesName by rememberSaveable { mutableStateOf("") }
-    var seriesVolume by rememberSaveable { mutableStateOf("") }
+    var seriesEntry by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf(BookType.ANY.strName) }
     var status by rememberSaveable { mutableStateOf(BookStatus.PLANNING.strName) }
     var pagesRead by rememberSaveable { mutableStateOf("0") }
@@ -96,6 +102,15 @@ fun EditBookScreen(
     var totalVolumes by rememberSaveable { mutableStateOf("0") }
     var chaptersRead by rememberSaveable { mutableStateOf("0") }
     var totalChapters by rememberSaveable { mutableStateOf("0") }
+    var seriesProposal by remember { mutableStateOf<SeriesGenerationProposal?>(null) }
+    var isGeneratingSeries by remember { mutableStateOf(false) }
+    var isApplyingSeries by remember { mutableStateOf(false) }
+    var typeConflict by remember { mutableStateOf<SeriesTypeConflict?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    val noMatchMessage = stringResource(LLString.generateSeriesNoMatch)
+    val generateFailedMessage = stringResource(LLString.generateSeriesFailed)
+    val applyFailedMessage = stringResource(LLString.generateSeriesApplyFailed)
 
     LaunchedEffect(key1 = Unit) {
         book = viewModel.getBook(id)
@@ -106,7 +121,7 @@ fun EditBookScreen(
         title = book.title
         author = book.author
         seriesName = book.seriesName
-        seriesVolume = book.seriesVolume?.toString().orEmpty()
+        seriesEntry = book.seriesEntry?.toString().orEmpty()
         type = book.type
         status = book.status
         pagesRead = book.pagesRead.toString()
@@ -122,6 +137,59 @@ fun EditBookScreen(
         totalVolumes = book.totalVolumes.toString()
         chaptersRead = book.chaptersRead.toString()
         totalChapters = book.totalChapters.toString()
+    }
+
+    val saveBook: (Boolean) -> Unit = { applyTypeToSeries ->
+        coroutineScope.launch {
+            if (isSaving) return@launch
+            isSaving = true
+            try {
+                val result = viewModel.updateBook(
+                    id = id,
+                    title = title,
+                    author = author,
+                    pagesRead = progressValueOrZero(pagesRead, pagesVisible(type)),
+                    pageCount = progressValueOrZero(pageCount, pagesVisible(type)),
+                    dateStarted = dateStarted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
+                    dateCompleted = dateCompleted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
+                    timesReread = timesReread,
+                    personalRating = personalRating,
+                    isbn = isbn,
+                    genre = genre,
+                    type = type,
+                    coverImageUri = coverImageUri,
+                    coverImageName = book.coverImageName,
+                    notes = bookNotes,
+                    status = status,
+                    volumesRead = progressValueOrZero(volumesRead, volumesVisible(type)),
+                    totalVolumes = progressValueOrZero(totalVolumes, volumesVisible(type)),
+                    documentMd5 = book.documentMd5,
+                    seriesName = seriesName,
+                    seriesEntry = seriesEntry,
+                    chaptersRead = progressValueOrZero(chaptersRead, chaptersVisible(type)),
+                    totalChapters = progressValueOrZero(totalChapters, chaptersVisible(type))
+                )
+                if (result.isSuccess) {
+                    if (applyTypeToSeries) {
+                        val applyResult = viewModel.applyBookTypeToSeries(seriesName, type)
+                        if (applyResult.isFailure) {
+                            snackbarHostState.showSnackbar(
+                                applyResult.exceptionOrNull()?.message ?: applyFailedMessage
+                            )
+                            return@launch
+                        }
+                    }
+                    typeConflict = null
+                    navController.popBackStack()
+                } else {
+                    snackbarHostState.showSnackbar(
+                        result.exceptionOrNull()?.message.orEmpty()
+                    )
+                }
+            } finally {
+                isSaving = false
+            }
+        }
     }
 
     Scaffold(
@@ -141,37 +209,19 @@ fun EditBookScreen(
 
             FloatingActionButton(
                 onClick = {
+                    if (isSaving) return@FloatingActionButton
                     scope.launch {
-                        viewModel.updateBook(
-                            id = id,
-                            title = title,
-                            author = author,
-                            pagesRead = progressValueOrZero(pagesRead, pagesVisible(type)),
-                            pageCount = progressValueOrZero(pageCount, pagesVisible(type)),
-                            dateStarted = dateStarted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
-                            dateCompleted = dateCompleted.selectedDateMillis?.let(::normalizeDateToUtcStartOfDay),
-                            timesReread = timesReread,
-                            personalRating = personalRating,
-                            isbn = isbn,
-                            genre = genre,
-                            type = type,
-                            coverImageUri = coverImageUri,
-                            coverImageName = book.coverImageName,
-                            notes = bookNotes,
-                            status = status,
-                            volumesRead = progressValueOrZero(volumesRead, volumesVisible(type)),
-                            totalVolumes = progressValueOrZero(totalVolumes, volumesVisible(type)),
-                            documentMd5 = book.documentMd5,
+                        val conflict = viewModel.findSeriesTypeConflict(
+                            bookId = id,
+                            originalSeriesName = book.seriesName,
+                            originalBookType = book.type,
                             seriesName = seriesName,
-                            seriesVolume = seriesVolume,
-                            chaptersRead = progressValueOrZero(chaptersRead, chaptersVisible(type)),
-                            totalChapters = progressValueOrZero(totalChapters, chaptersVisible(type))
-                        ).onSuccess {
-                            navController.popBackStack()
-                        }.onFailure { e ->
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar("${e.message}")
-                            }
+                            bookType = type
+                        )
+                        if (conflict == null) {
+                            saveBook(false)
+                        } else {
+                            typeConflict = conflict
                         }
                     }
                 },
@@ -239,11 +289,48 @@ fun EditBookScreen(
 
                     item {
                         FormIntField(
-                            label = stringResource(LLString.seriesVolume),
-                            value = seriesVolume,
-                            onValueChange = { seriesVolume = it },
+                            label = stringResource(LLString.seriesEntry),
+                            value = seriesEntry,
+                            onValueChange = { seriesEntry = it },
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
+                    }
+
+                    item {
+                        Button(
+                            onClick = {
+                                coroutineScope.launch {
+                                    isGeneratingSeries = true
+                                    try {
+                                        val proposal = viewModel.generateSeriesPreview(
+                                            bookId = id,
+                                            title = title,
+                                            author = author,
+                                            seriesName = seriesName,
+                                            seriesEntry = seriesEntry.toIntOrNull(),
+                                            bookType = type
+                                        )
+                                        if (proposal == null) {
+                                            snackbarHostState.showSnackbar(noMatchMessage)
+                                        } else {
+                                            seriesProposal = proposal
+                                        }
+                                    } catch (e: Exception) {
+                                        snackbarHostState.showSnackbar(
+                                            e.message ?: generateFailedMessage
+                                        )
+                                    } finally {
+                                        isGeneratingSeries = false
+                                    }
+                                }
+                            },
+                            enabled = !isGeneratingSeries,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Text(text = stringResource(LLString.generateSeries))
+                        }
                     }
 
                     item {
@@ -368,4 +455,98 @@ fun EditBookScreen(
             )
         }
     )
+
+    seriesProposal?.let { proposal ->
+        GenerateSeriesPreviewDialog(
+            proposal = proposal,
+            isApplying = isApplyingSeries,
+            onDismiss = { seriesProposal = null },
+            onConfirm = { _, assignments ->
+                coroutineScope.launch {
+                    isApplyingSeries = true
+                    try {
+                        val result = viewModel.applyGeneratedSeries(assignments)
+                        if (result.isSuccess) {
+                            val refreshedBook = viewModel.getBook(id)
+                            book = refreshedBook
+
+                            if (assignments.any { it.bookId == id }) {
+                                val formState = generatedSeriesFormState(refreshedBook)
+                                seriesName = formState.seriesName
+                                seriesEntry = formState.seriesEntry
+                                type = formState.bookType
+                            }
+                            seriesProposal = null
+                        } else {
+                            snackbarHostState.showSnackbar(
+                                result.exceptionOrNull()?.message ?: applyFailedMessage
+                            )
+                        }
+                    } finally {
+                        isApplyingSeries = false
+                    }
+                }
+            }
+        )
+    }
+
+    typeConflict?.let { conflict ->
+        AlertDialog(
+            onDismissRequest = { if (!isSaving) typeConflict = null },
+            title = { Text(text = stringResource(LLString.seriesTypeConflictTitle)) },
+            text = {
+                Text(
+                    text = stringResource(
+                        LLString.seriesTypeConflictMessage,
+                        conflict.seriesName,
+                        conflict.bookType
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        typeConflict = null
+                        saveBook(true)
+                    },
+                    enabled = !isSaving
+                ) {
+                    Text(text = stringResource(LLString.applyTypeToSeries))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = { typeConflict = null },
+                        enabled = !isSaving
+                    ) {
+                        Text(text = stringResource(LLString.cancel))
+                    }
+                    TextButton(
+                        onClick = {
+                            typeConflict = null
+                            saveBook(false)
+                        },
+                        enabled = !isSaving
+                    ) {
+                        Text(text = stringResource(LLString.saveOnlyThisBook))
+                    }
+                }
+            }
+        )
+    }
 }
+
+internal data class GeneratedSeriesFormState(
+    val book: Book,
+    val seriesName: String,
+    val seriesEntry: String,
+    val bookType: String
+)
+
+internal fun generatedSeriesFormState(persistedBook: Book) = GeneratedSeriesFormState(
+    book = persistedBook,
+    seriesName = persistedBook.seriesName,
+    seriesEntry = persistedBook.seriesEntry?.toString().orEmpty(),
+    bookType = persistedBook.type
+)

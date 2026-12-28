@@ -29,7 +29,7 @@ class ComicInfoSeriesReaderTest {
 
         assertNotNull(metadata)
         assertEquals("Saga", metadata!!.seriesName)
-        assertEquals(3, metadata.seriesVolume)
+        assertEquals(3, metadata.seriesEntry)
     }
 
     @Test
@@ -39,7 +39,7 @@ class ComicInfoSeriesReaderTest {
         )
 
         assertEquals("Saga", metadata?.seriesName)
-        assertEquals(4, metadata?.seriesVolume)
+        assertEquals(4, metadata?.seriesEntry)
     }
 
     @Test
@@ -48,7 +48,7 @@ class ComicInfoSeriesReaderTest {
             "<ComicInfo><Series>Saga</Series><Volume>2</Volume><Number>9</Number></ComicInfo>"
         )
 
-        assertEquals(2, metadata?.seriesVolume)
+        assertEquals(2, metadata?.seriesEntry)
     }
 
     @Test
@@ -60,8 +60,8 @@ class ComicInfoSeriesReaderTest {
             "<ComicInfo><Series>Saga</Series><Volume>-1</Volume></ComicInfo>"
         )
 
-        assertEquals(5, nonNumeric?.seriesVolume)
-        assertNull(negative?.seriesVolume)
+        assertEquals(5, nonNumeric?.seriesEntry)
+        assertNull(negative?.seriesEntry)
     }
 
     @Test
@@ -81,7 +81,7 @@ class ComicInfoSeriesReaderTest {
         val metadata = parseComicInfoSeriesBytes(bytes)
 
         assertEquals("UTF16 Series", metadata?.seriesName)
-        assertEquals(6, metadata?.seriesVolume)
+        assertEquals(6, metadata?.seriesEntry)
     }
 
     @Test
@@ -138,7 +138,7 @@ class ComicInfoSeriesReaderTest {
             openZipFile(channel).use { zip ->
                 val metadata = readComicSeriesMetadata(zip)
                 assertEquals("Nested Series", metadata?.seriesName)
-                assertEquals(7, metadata?.seriesVolume)
+                assertEquals(7, metadata?.seriesEntry)
             }
         } finally {
             file.delete()

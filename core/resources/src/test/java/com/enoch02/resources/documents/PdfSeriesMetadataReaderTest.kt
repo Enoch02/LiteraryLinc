@@ -22,7 +22,7 @@ class PdfSeriesMetadataReaderTest {
         val metadata = parsePdfXmpSeries(xmp)
 
         assertEquals("Saga", metadata?.seriesName)
-        assertEquals(2, metadata?.seriesVolume)
+        assertEquals(2, metadata?.seriesEntry)
     }
 
     @Test
@@ -41,7 +41,7 @@ class PdfSeriesMetadataReaderTest {
         val metadata = parsePdfXmpSeries(xmp)
 
         assertEquals("Element Series", metadata?.seriesName)
-        assertEquals(5, metadata?.seriesVolume)
+        assertEquals(5, metadata?.seriesEntry)
     }
 
     @Test
@@ -60,7 +60,7 @@ class PdfSeriesMetadataReaderTest {
         val metadata = parsePdfXmpSeries(xmp)
 
         assertEquals("Calibre Series", metadata?.seriesName)
-        assertEquals(7, metadata?.seriesVolume)
+        assertEquals(7, metadata?.seriesEntry)
     }
 
     @Test
@@ -82,7 +82,7 @@ class PdfSeriesMetadataReaderTest {
         val metadata = parsePdfXmpSeries(xmp)
 
         assertEquals("Prism Series", metadata?.seriesName)
-        assertEquals(1, metadata?.seriesVolume)
+        assertEquals(1, metadata?.seriesEntry)
     }
 
     @Test
@@ -136,7 +136,7 @@ class PdfSeriesMetadataReaderTest {
         val metadata = parsePdfXmpSeries(xmp)
 
         assertEquals("Prism Series", metadata?.seriesName)
-        assertNull(metadata?.seriesVolume)
+        assertNull(metadata?.seriesEntry)
     }
 
     @Test
@@ -156,7 +156,7 @@ class PdfSeriesMetadataReaderTest {
         val metadata = parsePdfXmpSeriesBytes(bytes)
 
         assertEquals("UTF16 PDF Series", metadata?.seriesName)
-        assertEquals(3, metadata?.seriesVolume)
+        assertEquals(3, metadata?.seriesEntry)
     }
 
     @Test
@@ -177,6 +177,6 @@ class PdfSeriesMetadataReaderTest {
         val metadata = parsePdfXmpSeries(xmp)
 
         assertEquals("Alt Series", metadata?.seriesName)
-        assertEquals(6, metadata?.seriesVolume)
+        assertEquals(6, metadata?.seriesEntry)
     }
 }

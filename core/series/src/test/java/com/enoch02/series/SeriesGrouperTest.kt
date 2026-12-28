@@ -26,8 +26,8 @@ class SeriesGrouperTest {
     @Test
     fun groupsBooksByPersistedSeriesFields() {
         val books = listOf(
-            Book(id = 1, title = "Saga 2", seriesName = "Saga", seriesVolume = 2),
-            Book(id = 2, title = "Saga 1", seriesName = "Saga", seriesVolume = 1)
+            Book(id = 1, title = "Saga 2", seriesName = "Saga", seriesEntry = 2),
+            Book(id = 2, title = "Saga 1", seriesName = "Saga", seriesEntry = 1)
         )
 
         val grouping = SeriesGrouper.groupBooks(books)
@@ -41,7 +41,7 @@ class SeriesGrouperTest {
     @Test
     fun singlePersistedSeriesItemStaysUngrouped() {
         val books = listOf(
-            Book(id = 1, title = "Solo", seriesName = "Solo", seriesVolume = 1)
+            Book(id = 1, title = "Solo", seriesName = "Solo", seriesEntry = 1)
         )
 
         val grouping = SeriesGrouper.groupBooks(books)
@@ -53,8 +53,8 @@ class SeriesGrouperTest {
     @Test
     fun groupsDocumentsByPersistedSeriesFields() {
         val documents = listOf(
-            document("1", "002", seriesName = "Saga", seriesVolume = 2),
-            document("2", "001", seriesName = "Saga", seriesVolume = 1)
+            document("1", "002", seriesName = "Saga", seriesEntry = 2),
+            document("2", "001", seriesName = "Saga", seriesEntry = 1)
         )
 
         val grouping = SeriesGrouper.groupDocuments(documents)
@@ -67,9 +67,9 @@ class SeriesGrouperTest {
     @Test
     fun bookSeriesDetailMatchesNormalizedSeriesName() {
         val books = listOf(
-            Book(id = 1, title = "Saga 2", seriesName = "  SAGA  ", seriesVolume = 2),
-            Book(id = 2, title = "Saga 1", seriesName = "Saga", seriesVolume = 1),
-            Book(id = 3, title = "Other", seriesName = "Other", seriesVolume = 1)
+            Book(id = 1, title = "Saga 2", seriesName = "  SAGA  ", seriesEntry = 2),
+            Book(id = 2, title = "Saga 1", seriesName = "Saga", seriesEntry = 1),
+            Book(id = 3, title = "Other", seriesName = "Other", seriesEntry = 1)
         )
 
         val group = SeriesGrouper.bookSeriesDetail(books, "saga")
@@ -82,7 +82,7 @@ class SeriesGrouperTest {
         id: String,
         name: String,
         seriesName: String = "",
-        seriesVolume: Int? = null,
+        seriesEntry: Int? = null,
         sourceFolder: String = "",
         type: String = "CBZ"
     ) = LLDocument(
@@ -90,7 +90,7 @@ class SeriesGrouperTest {
         contentUri = null,
         name = name,
         seriesName = seriesName,
-        seriesVolume = seriesVolume,
+        seriesEntry = seriesEntry,
         sourceFolder = sourceFolder,
         lastRead = Date(),
         type = type

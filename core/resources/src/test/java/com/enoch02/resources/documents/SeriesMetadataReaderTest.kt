@@ -10,15 +10,15 @@ import org.junit.Test
 class SeriesMetadataReaderTest {
 
     @Test
-    fun parsesSeriesVolumeValues() {
-        assertEquals(2, parseSeriesVolume("2"))
-        assertEquals(2, parseSeriesVolume(" 2.5 "))
-        assertEquals(2, parseSeriesVolume("2.0"))
-        assertNull(parseSeriesVolume("-1"))
-        assertNull(parseSeriesVolume("two"))
-        assertNull(parseSeriesVolume(""))
-        assertNull(parseSeriesVolume(null))
-        assertNull(parseSeriesVolume("999999999999"))
+    fun parsesSeriesEntryValues() {
+        assertEquals(2, parseSeriesEntry("2"))
+        assertEquals(2, parseSeriesEntry(" 2.5 "))
+        assertEquals(2, parseSeriesEntry("2.0"))
+        assertNull(parseSeriesEntry("-1"))
+        assertNull(parseSeriesEntry("two"))
+        assertNull(parseSeriesEntry(""))
+        assertNull(parseSeriesEntry(null))
+        assertNull(parseSeriesEntry("999999999999"))
     }
 
     @Test

@@ -9,24 +9,22 @@ import java.util.Locale
 data class SeriesItemMetadata(
     val title: String,
     val seriesName: String = "",
-    val seriesVolume: Int? = null,
+    val seriesEntry: Int? = null,
     val sourceFolder: String = "",
     val itemType: String = ""
 )
 
 data class SeriesProgressItem(
-    val read: Int,
-    val total: Int,
     val isCompleted: Boolean
 )
 
 data class SeriesProgress(
-    val read: Int,
-    val total: Int,
     val completedItems: Int,
-    val totalItems: Int,
+    val totalItems: Int
+) {
     val fraction: Float
-)
+        get() = if (totalItems > 0) completedItems.toFloat() / totalItems else 0f
+}
 
 data class SeriesGroup<T>(
     val normalizedName: String,
@@ -64,26 +62,11 @@ fun canonicalSeriesKey(name: String): String {
 
 fun normalizeSeriesName(name: String): String = canonicalSeriesKey(name)
 
-fun calculateSeriesProgress(items: List<SeriesProgressItem>): SeriesProgress {
-    val totalItems = items.size
-    val completedItems = items.count { it.isCompleted }
-    val read = items.sumOf { it.read.coerceAtLeast(0) }
-    val total = items.sumOf { it.total.coerceAtLeast(0) }
-
-    val fraction = when {
-        total > 0 -> (read.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-        totalItems > 0 -> completedItems.toFloat() / totalItems.toFloat()
-        else -> 0f
-    }
-
-    return SeriesProgress(
-        read = read,
-        total = total,
-        completedItems = completedItems,
-        totalItems = totalItems,
-        fraction = fraction
+fun calculateSeriesProgress(items: List<SeriesProgressItem>): SeriesProgress =
+    SeriesProgress(
+        completedItems = items.count { it.isCompleted },
+        totalItems = items.size
     )
-}
 
 /**
  * Groups items using persisted series values only.
@@ -158,14 +141,14 @@ private fun <T> selectDisplayName(
 }
 
 private fun <T> seriesItemComparator(): Comparator<Pair<T, SeriesItemMetadata>> =
-    compareBy<Pair<T, SeriesItemMetadata>> { it.second.seriesVolume ?: Int.MAX_VALUE }
+    compareBy<Pair<T, SeriesItemMetadata>> { it.second.seriesEntry ?: Int.MAX_VALUE }
         .thenBy { it.second.title.lowercase(Locale.ROOT) }
 
 fun Book.toSeriesMetadata(sourceFolder: String = ""): SeriesItemMetadata =
     SeriesItemMetadata(
         title = title,
         seriesName = seriesName,
-        seriesVolume = seriesVolume,
+        seriesEntry = seriesEntry,
         sourceFolder = sourceFolder,
         itemType = type
     )
@@ -173,8 +156,6 @@ fun Book.toSeriesMetadata(sourceFolder: String = ""): SeriesItemMetadata =
 fun Book.toSeriesProgressItem(): SeriesProgressItem {
     val progress = primaryProgress()
     return SeriesProgressItem(
-        read = progress.read,
-        total = progress.total,
         isCompleted = status == Book.Companion.BookStatus.COMPLETED.strName ||
                 progress.isComplete
     )
@@ -184,14 +165,12 @@ fun LLDocument.toSeriesMetadata(): SeriesItemMetadata =
     SeriesItemMetadata(
         title = name,
         seriesName = seriesName,
-        seriesVolume = seriesVolume,
+        seriesEntry = seriesEntry,
         sourceFolder = sourceFolder,
         itemType = type
     )
 
 fun LLDocument.toSeriesProgressItem(): SeriesProgressItem =
     SeriesProgressItem(
-        read = currentPage,
-        total = pages,
         isCompleted = isRead || (pages > 0 && currentPage >= pages)
     )

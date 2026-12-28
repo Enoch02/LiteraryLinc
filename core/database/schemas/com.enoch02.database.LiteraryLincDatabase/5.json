@@ -33,7 +33,7 @@
             "defaultValue": "''"
           },
           {
-            "fieldPath": "seriesVolume",
+            "fieldPath": "seriesEntry",
             "columnName": "seriesVolume",
             "affinity": "INTEGER"
           },

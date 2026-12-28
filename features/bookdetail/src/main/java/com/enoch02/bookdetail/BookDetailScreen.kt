@@ -214,11 +214,11 @@ fun BookDetailScreen(
                             }
                         }
 
-                        if (book.seriesVolume != null) {
+                        if (book.seriesEntry != null) {
                             item {
                                 OtherBookInfoView(
-                                    infoLabel = stringResource(LLString.seriesVolume),
-                                    value = "${book.seriesVolume}"
+                                    infoLabel = stringResource(LLString.seriesEntry),
+                                    value = "${book.seriesEntry}"
                                 )
                             }
                         }

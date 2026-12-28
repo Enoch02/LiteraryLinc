@@ -13,7 +13,7 @@ private const val MAX_COMIC_INFO_BYTES = 1024L * 1024
 
 data class ComicSeriesMetadata(
     val seriesName: String,
-    val seriesVolume: Int? = null
+    val seriesEntry: Int? = null
 )
 
 internal fun parseComicInfoSeries(xml: String?): ComicSeriesMetadata? =
@@ -37,11 +37,11 @@ private fun parseComicInfoSeriesDocument(root: XmlNode): ComicSeriesMetadata? {
     val seriesName = values["series"].orEmpty()
     if (seriesName.isBlank()) return null
 
-    val seriesVolume = parseVolume(values["volume"]) ?: parseVolume(values["number"])
-    return ComicSeriesMetadata(seriesName = seriesName, seriesVolume = seriesVolume)
+    val seriesEntry = parseEntry(values["volume"]) ?: parseEntry(values["number"])
+    return ComicSeriesMetadata(seriesName = seriesName, seriesEntry = seriesEntry)
 }
 
-private fun parseVolume(value: String?): Int? =
+private fun parseEntry(value: String?): Int? =
     value?.trim()?.toIntOrNull()?.takeIf { it >= 0 }
 
 internal fun isComicInfoEntry(name: String): Boolean {

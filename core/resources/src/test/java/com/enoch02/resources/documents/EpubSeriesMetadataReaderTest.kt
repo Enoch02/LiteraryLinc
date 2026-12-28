@@ -27,7 +27,7 @@ class EpubSeriesMetadataReaderTest {
         val metadata = parseEpubSeriesMetadata(opf)
 
         assertEquals("Saga", metadata?.seriesName)
-        assertEquals(2, metadata?.seriesVolume)
+        assertEquals(2, metadata?.seriesEntry)
     }
 
     @Test
@@ -46,7 +46,7 @@ class EpubSeriesMetadataReaderTest {
         val metadata = parseEpubSeriesMetadata(opf)
 
         assertEquals("Saga", metadata?.seriesName)
-        assertEquals(3, metadata?.seriesVolume)
+        assertEquals(3, metadata?.seriesEntry)
     }
 
     @Test
@@ -79,7 +79,7 @@ class EpubSeriesMetadataReaderTest {
             openZipFile(channel).use { zip ->
                 val metadata = readEpubSeriesMetadata(zip)
                 assertEquals("Nested Series", metadata?.seriesName)
-                assertEquals(4, metadata?.seriesVolume)
+                assertEquals(4, metadata?.seriesEntry)
             }
         } finally {
             file.delete()
@@ -140,7 +140,7 @@ class EpubSeriesMetadataReaderTest {
         val metadata = parseEpubSeriesMetadataBytes(bytes)
 
         assertEquals("UTF16 Series", metadata?.seriesName)
-        assertEquals(8, metadata?.seriesVolume)
+        assertEquals(8, metadata?.seriesEntry)
     }
 
     @Test

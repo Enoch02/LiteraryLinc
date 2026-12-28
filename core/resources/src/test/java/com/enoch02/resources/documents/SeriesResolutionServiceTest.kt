@@ -23,7 +23,7 @@ class SeriesResolutionServiceTest {
         assertEquals(1, updates.size)
         val (_, resolved) = updates.single()
         assertEquals("Series", resolved.name)
-        assertEquals(1, resolved.volume)
+        assertEquals(1, resolved.entry)
         assertEquals(SeriesSource.FOLDER, resolved.source)
     }
 
@@ -42,7 +42,7 @@ class SeriesResolutionServiceTest {
 
         val (_, resolved) = updates.single()
         assertEquals("Metadata Series", resolved.name)
-        assertEquals(4, resolved.volume)
+        assertEquals(4, resolved.entry)
         assertEquals(SeriesSource.METADATA, resolved.source)
     }
 

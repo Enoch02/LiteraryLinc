@@ -4,11 +4,19 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
+import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.SeriesSource
 import com.enoch02.database.model.SharedMetadataField
 import com.enoch02.database.sync.BookDocumentDataManager
+import com.enoch02.database.sync.ManualSeriesAssignment
 import com.enoch02.resources.library.LibraryDeletionRepository
+import com.enoch02.series.BookTitleSeriesGenerator
+import com.enoch02.series.SeriesGenerationAnchor
+import com.enoch02.series.SeriesGenerationProposal
+import com.enoch02.series.SeriesTypeConflict
+import com.enoch02.series.SeriesTypeConflictDetector
+import com.enoch02.series.normalizeSeriesName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -18,6 +26,7 @@ import javax.inject.Inject
 @HiltViewModel
 class ModifyBookViewModel @Inject constructor(
     private val bookDao: BookDao,
+    private val documentDao: DocumentDao,
     private val bookDocumentDataManager: BookDocumentDataManager,
     private val bookCoverRepository: BookCoverRepository,
     private val libraryDeletionRepository: LibraryDeletionRepository
@@ -31,6 +40,77 @@ class ModifyBookViewModel @Inject constructor(
     }
 
     suspend fun getCover(coverName: String): String? = covers.first()[coverName]
+
+    suspend fun generateSeriesPreview(
+        bookId: Int,
+        title: String,
+        author: String,
+        seriesName: String,
+        seriesEntry: Int?,
+        bookType: String = ""
+    ): SeriesGenerationProposal? = withContext(Dispatchers.IO) {
+        generateSeriesProposal(
+            anchor = SeriesGenerationAnchor(
+                bookId = bookId,
+                title = title,
+                author = author,
+                seriesName = seriesName,
+                seriesEntry = seriesEntry,
+                bookType = bookType
+            ),
+            loadBooks = { bookDao.getBooksNonFlow() },
+            loadLinkedDocumentIds = { documentDao.getDocumentIds() }
+        )
+    }
+
+    suspend fun applyGeneratedSeries(
+        assignments: List<ManualSeriesAssignment>
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching { bookDocumentDataManager.assignSeriesManually(assignments) }
+    }
+
+    suspend fun findSeriesTypeConflict(
+        bookId: Int,
+        originalSeriesName: String,
+        originalBookType: String,
+        seriesName: String,
+        bookType: String
+    ): SeriesTypeConflict? = withContext(Dispatchers.IO) {
+        val seriesChanged =
+            normalizeSeriesName(seriesName) != normalizeSeriesName(originalSeriesName)
+        if (bookType == originalBookType && !seriesChanged) {
+            return@withContext null
+        }
+
+        SeriesTypeConflictDetector.find(
+            targetBookId = bookId,
+            seriesName = seriesName,
+            bookType = bookType,
+            allBooks = bookDao.getBooksNonFlow()
+        )
+    }
+
+    suspend fun applyBookTypeToSeries(
+        seriesName: String,
+        bookType: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val seriesKey = normalizeSeriesName(seriesName)
+            val targetType = bookType.trim()
+            if (seriesKey.isEmpty() || targetType.isEmpty()) return@runCatching
+
+            bookDao.getBooksNonFlow()
+                .filter { book ->
+                    normalizeSeriesName(book.seriesName) == seriesKey &&
+                            book.type != targetType
+                }
+                .forEach { book ->
+                    bookDocumentDataManager.updateBookFromBooklist(
+                        book.copy(type = targetType)
+                    )
+                }
+        }
+    }
 
     suspend fun addBook(
         title: String,
@@ -50,7 +130,7 @@ class ModifyBookViewModel @Inject constructor(
         volumesRead: String,
         totalVolumes: String,
         seriesName: String = "",
-        seriesVolume: String = "",
+        seriesEntry: String = "",
         chaptersRead: String = "0",
         totalChapters: String = "0"
     ): Result<Unit> {
@@ -74,7 +154,7 @@ class ModifyBookViewModel @Inject constructor(
                 volumesRead = volumesRead,
                 totalVolumes = totalVolumes,
                 seriesName = seriesName,
-                seriesVolume = seriesVolume,
+                seriesEntry = seriesEntry,
                 chaptersRead = chaptersRead,
                 totalChapters = totalChapters,
                 seriesSource = if (seriesName.isNotBlank()) {
@@ -84,7 +164,7 @@ class ModifyBookViewModel @Inject constructor(
                 },
                 manualFields = if (seriesName.isNotBlank()) {
                     SharedMetadataField.SERIES_NAME.bit or
-                            SharedMetadataField.SERIES_VOLUME.bit
+                            SharedMetadataField.SERIES_ENTRY.bit
                 } else {
                     0
                 }
@@ -119,7 +199,7 @@ class ModifyBookViewModel @Inject constructor(
         totalVolumes: String,
         documentMd5: String?,
         seriesName: String = "",
-        seriesVolume: String = "",
+        seriesEntry: String = "",
         chaptersRead: String = "0",
         totalChapters: String = "0"
     ): Result<Unit> {
@@ -146,7 +226,7 @@ class ModifyBookViewModel @Inject constructor(
                 totalVolumes = totalVolumes,
                 documentMd5 = documentMd5,
                 seriesName = seriesName,
-                seriesVolume = seriesVolume,
+                seriesEntry = seriesEntry,
                 chaptersRead = chaptersRead,
                 totalChapters = totalChapters,
                 seriesSource = existingBook.seriesSource,
@@ -164,3 +244,13 @@ class ModifyBookViewModel @Inject constructor(
         return Result.success(Unit)
     }
 }
+
+internal suspend fun generateSeriesProposal(
+    anchor: SeriesGenerationAnchor,
+    loadBooks: suspend () -> List<Book>,
+    loadLinkedDocumentIds: suspend () -> List<String>
+): SeriesGenerationProposal? = BookTitleSeriesGenerator.generateForBook(
+    anchor = anchor,
+    allBooks = loadBooks(),
+    linkedDocumentIds = loadLinkedDocumentIds().toSet()
+)
