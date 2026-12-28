@@ -72,6 +72,7 @@ import com.enoch02.reader.components.ReaderSeriesHeader
 import com.enoch02.reader.components.ReaderTopAppBar
 import com.enoch02.resources.LLString
 import com.enoch02.resources.composables.ListSelectionTopRow
+import com.enoch02.series.toSeriesProgressItem
 import com.enoch02.viewer.LLDocumentActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
@@ -122,6 +123,22 @@ fun ReaderListScreen(
             }
         }
 
+    val openDocument: (LLDocument) -> Unit = { document ->
+        coroutineScope.launch {
+            listState.animateScrollToItem(0)
+        }
+        viewModel.createBookListEntry(document)
+
+        val intent =
+            Intent(context, LLDocumentActivity::class.java)
+                .apply {
+                    action = Intent.ACTION_VIEW
+                    data = document.contentUri
+                    putExtra("id", document.id)
+                }
+        context.startActivity(intent)
+    }
+
     val listItemClicked: (LLDocument) -> Unit = { document ->
         val id = document.id
 
@@ -131,19 +148,7 @@ fun ReaderListScreen(
             if (viewModel.isDocumentSelected(id)) {  // remove selection
                 viewModel.removeFromSelectedBooks(id)
             } else {
-                coroutineScope.launch {
-                    listState.animateScrollToItem(0)
-                }
-                viewModel.createBookListEntry(document)
-
-                val intent =
-                    Intent(context, LLDocumentActivity::class.java)
-                        .apply {
-                            action = Intent.ACTION_VIEW
-                            data = document.contentUri
-                            putExtra("id", document.id)
-                        }
-                context.startActivity(intent)
+                openDocument(document)
             }
         }
     }
@@ -209,6 +214,7 @@ fun ReaderListScreen(
                 isSearching = isSearching,
                 listState = listState,
                 onDocumentClick = listItemClicked,
+                onResumeDocument = openDocument,
                 onDocumentLongClick = { document ->
                     viewModel.addToSelectedDocs(document.id)
                 },
@@ -263,6 +269,7 @@ private fun ScreenContent(
     isSearching: Boolean,
     listState: LazyListState,
     onDocumentClick: (LLDocument) -> Unit,
+    onResumeDocument: (LLDocument) -> Unit,
     onDocumentLongClick: (LLDocument) -> Unit,
     onClearSelection: () -> Unit,
     onSelectAll: () -> Unit,
@@ -333,6 +340,9 @@ private fun ScreenContent(
                                         grouping.groups.forEach { group ->
                                             val isExpanded =
                                                 expandedSeries[group.normalizedName] == true
+                                            val resumeDocument = group.items.firstOrNull {
+                                                !it.toSeriesProgressItem().isCompleted
+                                            }
 
                                             item(
                                                 key = "series-${group.normalizedName}",
@@ -347,6 +357,9 @@ private fun ScreenContent(
                                                     onToggle = {
                                                         expandedSeries[group.normalizedName] =
                                                             !isExpanded
+                                                    },
+                                                    onResume = resumeDocument?.let { document ->
+                                                        { onResumeDocument(document) }
                                                     },
                                                     modifier = Modifier.padding(
                                                         horizontal = 8.dp,
@@ -671,6 +684,7 @@ private fun ReaderListContentPreview() {
             isSearching = false,
             listState = listState,
             onDocumentClick = {},
+            onResumeDocument = {},
             onDocumentLongClick = {},
             onClearSelection = {},
             onSelectAll = {},

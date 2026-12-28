@@ -63,6 +63,7 @@
     <string name="ungrouped_books">Other books</string>
     <string name="apply">Apply</string>
     <string name="series_completed_items">%1$d of %2$d items completed</string>
+    <string name="resume_series">Resume</string>
     <string name="expand_series_group">Expand series</string>
     <string name="collapse_series_group">Collapse series</string>
     <string name="yes">Yes</string>

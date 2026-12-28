@@ -85,6 +85,7 @@ object LLString {
     val ungroupedBooks = R.string.ungrouped_books
     val apply = R.string.apply
     val seriesCompletedItems = R.string.series_completed_items
+    val resumeSeries = R.string.resume_series
     val expandSeriesGroup = R.string.expand_series_group
     val collapseSeriesGroup = R.string.collapse_series_group
     val yes = R.string.yes
