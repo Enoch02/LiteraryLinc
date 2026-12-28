@@ -1022,6 +1022,39 @@ class LLDocumentViewModel @Inject constructor(
         return cachedPageBounds[index] ?: Pair(0, 0)
     }
 
+    suspend fun getOrLoadPageBounds(index: Int): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        cachedPageBounds[index]?.let { return@withContext it }
+
+        val bounds = synchronized(pageLock) {
+            cachedPageBounds[index] ?: run {
+                if (index !in 0 until documentPageCount) {
+                    null
+                } else if (imageFolderPages.isNotEmpty()) {
+                    val pageUri = imageFolderPages.getOrNull(index)
+                    val resolver = contentResolver
+                    if (pageUri != null && resolver != null) {
+                        val renderer = imageFolderRenderers.getOrPut(index) {
+                            ImageFolderPageRenderer(resolver, pageUri, deviceWidth)
+                        }
+                        renderer.getPixelSize(1)?.let { size ->
+                            Pair(size.width, size.height).also { cachedPageBounds[index] = it }
+                        }
+                    } else {
+                        null
+                    }
+                } else {
+                    getOrLoadPageLocked(index)?.let { page ->
+                        val pageBounds = page.bounds
+                        Pair(pageBounds.x1.toInt(), pageBounds.y1.toInt()).also {
+                            cachedPageBounds[index] = it
+                        }
+                    }
+                }
+            }
+        }
+        bounds ?: Pair(0, 0)
+    }
+
     private fun loadDocumentLinks() {
         if (imageFolderPages.isNotEmpty()) {
             linksLoaded = true
