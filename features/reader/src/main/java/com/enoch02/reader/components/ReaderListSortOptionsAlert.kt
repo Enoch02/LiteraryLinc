@@ -1,17 +1,15 @@
 package com.enoch02.reader.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.enoch02.database.model.ReaderSorting
 import com.enoch02.resources.LLString
+import com.enoch02.resources.composables.DialogListCard
+import com.enoch02.resources.composables.DialogRadioListItem
 
 @Composable
 fun ReaderListSortOptionsAlert(
@@ -34,22 +32,15 @@ fun ReaderListSortOptionsAlert(
                 )
             },
             text = {
-                val readerSortOptions =
-                    ReaderSorting.entries.toTypedArray()
+                val options = ReaderSorting.entries
 
-                Card {
-                    readerSortOptions.forEach {
-                        ListItem(
-                            leadingContent = {
-                                RadioButton(
-                                    selected = it == currentReaderListSorting,
-                                    onClick = { onSortingClicked(it) }
-                                )
-                            },
-                            headlineContent = {
-                                Text(text = it.value)
-                            },
-                            modifier = Modifier.clickable { onSortingClicked(it) }
+                DialogListCard {
+                    itemsIndexed(options) { index, option ->
+                        DialogRadioListItem(
+                            label = option.value,
+                            selected = option == currentReaderListSorting,
+                            onClick = { onSortingClicked(option) },
+                            showDivider = index != options.lastIndex
                         )
                     }
                 }
