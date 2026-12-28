@@ -233,6 +233,7 @@
     <string name="nothing_to_continue">There\'s nothing to continue reading 😔</string>
     <string name="no_favorite_docs">No favorite documents</string>
     <string name="no_completed_docs">No completed documents</string>
+    <string name="no_unread_docs">No unread documents</string>
     <string name="no_doc_found">No Document found</string>
     <string name="scan_for_new_docs">Scan for new documents</string>
     <string name="add_to_favorites">Add to favorites</string>

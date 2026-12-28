@@ -2,12 +2,9 @@ package com.enoch02.more.settings.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.enoch02.resources.LLString
+import com.enoch02.resources.composables.DialogListCard
+import com.enoch02.resources.composables.DialogRadioListItem
 
 @Composable
 fun DialogSettingItem(
@@ -45,26 +44,17 @@ fun DialogSettingItem(
             onDismissRequest = { showOptionDialog = false },
             title = { Text(text = title) },
             text = {
-                Card {
-                    LazyColumn {
-                        items(values) { value ->
-                            ListItem(
-                                leadingContent = {
-                                    RadioButton(
-                                        selected = value == selected,
-                                        onClick = {
-                                            onSelectionChange(value)
-                                            showOptionDialog = false
-                                        }
-                                    )
-                                },
-                                content = { Text(text = value) },
-                                modifier = Modifier.clickable {
-                                    onSelectionChange(value)
-                                    showOptionDialog = false
-                                }
-                            )
-                        }
+                DialogListCard {
+                    itemsIndexed(values) { index, value ->
+                        DialogRadioListItem(
+                            label = value,
+                            selected = value == selected,
+                            onClick = {
+                                onSelectionChange(value)
+                                showOptionDialog = false
+                            },
+                            showDivider = index != values.lastIndex
+                        )
                     }
                 }
             },

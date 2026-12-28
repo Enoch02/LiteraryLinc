@@ -1,13 +1,13 @@
 package com.enoch02.viewer.components
 
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
+import com.enoch02.resources.composables.DialogListCard
+import com.enoch02.resources.composables.DialogListItem
 import com.enoch02.viewer.DocumentInfo
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -33,35 +33,21 @@ fun DocumentInfoDialog(info: DocumentInfo, visible: Boolean, onDismiss: () -> Un
         AlertDialog(
             title = { Text("Document Information") },
             text = {
-                Card {
-                    LazyColumn {
-                        var visibleItemCount = 0
+                val visibleItems = docInfo.mapIndexedNotNull { index, value ->
+                    value.takeIf { it.isNotBlank() }?.let { index to it }
+                }
 
-                        items(docInfo.size) { index ->
-                            if (docInfo[index].isNotBlank()) {
-                                visibleItemCount++
-
-                                ListItem(
-                                    headlineContent = {
-                                        Text(resolveLabelFor(index))
-                                    },
-                                    supportingContent = {
-                                        val infoItem = docInfo[index]
-
-                                        if (infoItem.startsWith("D")) {
-                                            Text(parsePdfDate(infoItem))
-                                        } else {
-                                            Text(infoItem)
-                                        }
-                                    }
-                                )
-
-                                // Show HorizontalDivider if this is not the last visible item
-                                if (visibleItemCount < docInfo.count { it.isNotBlank() }) {
-                                    HorizontalDivider()
-                                }
-                            }
-                        }
+                DialogListCard {
+                    itemsIndexed(visibleItems) { itemIndex, (originalIndex, infoItem) ->
+                        DialogListItem(
+                            headline = resolveLabelFor(originalIndex),
+                            supportingText = if (infoItem.startsWith("D")) {
+                                parsePdfDate(infoItem)
+                            } else {
+                                infoItem
+                            },
+                            showDivider = itemIndex != visibleItems.lastIndex
+                        )
                     }
                 }
             },
@@ -109,4 +95,14 @@ private fun parsePdfDate(pdfDate: String): String {
     } catch (e: Exception) {
         return "Invalid Date"
     }
+}
+
+@Preview
+@Composable
+private fun Preview() {
+    DocumentInfoDialog(
+        info = DocumentInfo(title = "Title", author = "Me", "IDK"),
+        visible = true,
+        onDismiss = { }
+    )
 }

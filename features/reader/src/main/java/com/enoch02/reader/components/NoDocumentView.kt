@@ -55,6 +55,10 @@ fun NoDocumentView(
                 ReaderFilter.NO_FILE -> {
                     Text(text = stringResource(LLString.noDocFound))
                 }
+
+                ReaderFilter.UNREAD -> {
+                    Text(text = stringResource(LLString.noUnreadDocs))
+                }
             }
         }
     )

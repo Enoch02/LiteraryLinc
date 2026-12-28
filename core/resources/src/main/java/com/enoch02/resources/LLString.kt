@@ -245,6 +245,7 @@ object LLString {
     val nothingToContinue = R.string.nothing_to_continue
     val notFavoritesDocs = R.string.no_favorite_docs
     val noCompletedDocs = R.string.no_completed_docs
+    val noUnreadDocs = R.string.no_unread_docs
     val noDocFound = R.string.no_doc_found
     val scanForNewDocs = R.string.scan_for_new_docs
     val addToFavorites = R.string.add_to_favorites

@@ -1,19 +1,15 @@
 package com.enoch02.booklist.components
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.enoch02.database.model.Sorting
 import com.enoch02.resources.LLString
+import com.enoch02.resources.composables.DialogListCard
+import com.enoch02.resources.composables.DialogRadioListItem
 
 @Composable
 fun BookListSortOptionsAlert(
@@ -36,27 +32,17 @@ fun BookListSortOptionsAlert(
                 )
             },
             text = {
-                val options = Sorting.entries.toTypedArray()
+                val options = Sorting.entries
 
-                Card {
-                    LazyColumn(
-                        content = {
-                            items(options) {
-                                ListItem(
-                                    leadingContent = {
-                                        RadioButton(
-                                            selected = it == currentBookListSorting,
-                                            onClick = { onSortingClicked(it) }
-                                        )
-                                    },
-                                    headlineContent = {
-                                        Text(text = it.stringify())
-                                    },
-                                    modifier = Modifier.clickable { onSortingClicked(it) }
-                                )
-                            }
-                        }
-                    )
+                DialogListCard {
+                    itemsIndexed(options) { index, option ->
+                        DialogRadioListItem(
+                            label = option.stringify(),
+                            selected = option == currentBookListSorting,
+                            onClick = { onSortingClicked(option) },
+                            showDivider = index != options.lastIndex
+                        )
+                    }
                 }
             }
         )
