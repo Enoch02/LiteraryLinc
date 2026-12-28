@@ -92,6 +92,43 @@ class SeriesAssignmentPlannerTest {
     }
 
     @Test
+    fun rejectsSequentialEntryOverflow() {
+        val books = listOf(
+            book(id = 1, title = "Saga Vol 1"),
+            book(id = 2, title = "Saga Vol 2")
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            SeriesAssignmentPlanner.plan(
+                books = books,
+                seriesName = "Saga",
+                sequential = true,
+                startingEntry = Int.MAX_VALUE
+            )
+        }
+    }
+
+    @Test
+    fun allowsSequentialEntriesUpToIntMaxBoundary() {
+        val books = listOf(
+            book(id = 1, title = "Saga Vol 1"),
+            book(id = 2, title = "Saga Vol 2")
+        )
+
+        val assignments = SeriesAssignmentPlanner.plan(
+            books = books,
+            seriesName = "Saga",
+            sequential = true,
+            startingEntry = Int.MAX_VALUE - 1
+        )
+
+        assertEquals(
+            listOf(Int.MAX_VALUE - 1, Int.MAX_VALUE),
+            assignments.map { it.seriesEntry }
+        )
+    }
+
+    @Test
     fun blankSeriesNameClearsEntries() {
         val books = listOf(
             book(id = 1, title = "Saga Vol 1", seriesEntry = 3),

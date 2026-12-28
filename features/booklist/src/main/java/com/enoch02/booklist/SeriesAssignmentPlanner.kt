@@ -12,10 +12,6 @@ object SeriesAssignmentPlanner {
         startingEntry: Int = 1,
         bookType: String? = null
     ): List<ManualSeriesAssignment> {
-        if (sequential) {
-            require(startingEntry >= 0) { "Starting entry must be non-negative" }
-        }
-
         val normalizedName = seriesName.trim()
         val orderedBooks = books
             .filter { it.id != null }
@@ -29,6 +25,14 @@ object SeriesAssignmentPlanner {
                     }
                 }
             )
+
+        if (sequential) {
+            require(startingEntry >= 0) { "Starting entry must be non-negative" }
+            require(
+                orderedBooks.isEmpty() ||
+                    startingEntry.toLong() + orderedBooks.lastIndex <= Int.MAX_VALUE
+            ) { "Starting entry is too large for the selected books" }
+        }
 
         return orderedBooks.mapIndexed { index, book ->
             val entry = when {
