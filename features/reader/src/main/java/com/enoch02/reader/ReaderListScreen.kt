@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -56,6 +57,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.core.Thumb
 import com.composables.core.ThumbVisibility
@@ -102,6 +106,26 @@ fun ReaderListScreen(
     val coroutineScope = rememberCoroutineScope()
     var showReaderListSortOptions by rememberSaveable { mutableStateOf(false) }
     var isSearching by rememberSaveable { mutableStateOf(false) }
+    val pendingScrollToTop = rememberSaveable { mutableStateOf(false) }
+    val lifeCycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifeCycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && pendingScrollToTop.value) {
+                pendingScrollToTop.value = false
+
+                coroutineScope.launch {
+                    listState.animateScrollToItem(0)
+                }
+            }
+        }
+
+        lifeCycleOwner.lifecycle.addObserver(observer)
+
+        onDispose {
+            lifeCycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     val deletionFailedSnackbar: (message: String, document: LLDocument) -> Unit =
         remember(coroutineScope, snackbarHostState, viewModel) {
@@ -124,10 +148,8 @@ fun ReaderListScreen(
         }
 
     val openDocument: (LLDocument) -> Unit = { document ->
-        coroutineScope.launch {
-            listState.animateScrollToItem(0)
-        }
         viewModel.createBookListEntry(document)
+        pendingScrollToTop.value = true
 
         val intent =
             Intent(context, LLDocumentActivity::class.java)
