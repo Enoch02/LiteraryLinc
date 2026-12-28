@@ -27,4 +27,8 @@
     <string name="export_page">Export page as image</string>
     <string name="export_page_success">Page exported as image</string>
     <string name="export_page_failed">Could not export page</string>
+    <string name="reader_settings">Reader settings</string>
+    <string name="reading_direction">Reading direction</string>
+    <string name="reading_direction_ltr">Left to right</string>
+    <string name="reading_direction_rtl">Right to left</string>
 </resources>

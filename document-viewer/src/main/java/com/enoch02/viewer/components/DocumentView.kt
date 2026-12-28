@@ -102,6 +102,8 @@ fun DocumentView(
     val exportPageFailed = stringResource(R.string.export_page_failed)
     val volumePaging by viewModel.getPreference(SettingsRepository.BooleanPreferenceType.VOLUME_BTN_PAGING)
         .collectAsState(initial = false)
+    val readerPreferences by viewModel.readerPreferences.collectAsState()
+    var showReaderSettings by remember { mutableStateOf(false) }
     var showDocumentInfo by remember { mutableStateOf(false) }
     LaunchedEffect(showDocumentInfo) {
         if (showDocumentInfo) {
@@ -164,11 +166,15 @@ fun DocumentView(
                 }
 
                 val pageCount = viewModel.pageCount
+                val readingMode = readerPreferences.readingMode
+                    .takeIf { viewModel.documentFormatCapabilities.supports(it) }
+                    ?: ReadingMode.SINGLE_PAGE
+                val readingDirection = readerPreferences.readingDirection
                 val pagerHost = rememberReaderPagerHostState(
                     pageCount = pageCount,
-                    mode = ReadingMode.SINGLE_PAGE,
-                    direction = ReadingDirection.LEFT_TO_RIGHT,
-                    keepCoverSingle = true,
+                    mode = readingMode,
+                    direction = readingDirection,
+                    keepCoverSingle = readerPreferences.keepCoverSingle,
                     initialPage = viewModel.currentPage,
                 )
                 val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -184,15 +190,16 @@ fun DocumentView(
                 }
 
                 if (volumePaging) {
+                    val volumeUpForwards = readingDirection == ReadingDirection.LEFT_TO_RIGHT
                     VolumeButtonDetector(
                         onVolumeUp = {
                             coroutineScope.launch {
-                                pagerHost.scrollToAdjacentPage(forward = true)
+                                pagerHost.scrollToAdjacentPage(forward = volumeUpForwards)
                             }
                         },
                         onVolumeDown = {
                             coroutineScope.launch {
-                                pagerHost.scrollToAdjacentPage(forward = false)
+                                pagerHost.scrollToAdjacentPage(forward = !volumeUpForwards)
                             }
                         }
                     )
@@ -223,7 +230,8 @@ fun DocumentView(
                         ReaderPagerHost(
                             state = pagerHost,
                             beyondViewportPageCount = 1,
-                            pageSpacing = 8.dp
+                            pageSpacing = 8.dp,
+                            reverseLayout = readingDirection == ReadingDirection.RIGHT_TO_LEFT,
                         ) { _, group ->
                             val pageIndex = group.leadingPage
                             val zoomState = rememberZoomableState(
@@ -399,6 +407,9 @@ fun DocumentView(
                             },
                             onViewDocInfo = {
                                 showDocumentInfo = true
+                            },
+                            onSettings = {
+                                showReaderSettings = true
                             }
                         )
 
@@ -423,6 +434,18 @@ fun DocumentView(
                             )
                         }
                     }
+                }
+
+                if (showReaderSettings) {
+                    ReaderSettingsSheet(
+                        readingDirection = readingDirection,
+                        onReadingDirectionChange = { direction ->
+                            viewModel.updateDocumentReaderPreferences { current ->
+                                current.copy(readingDirection = direction)
+                            }
+                        },
+                        onDismissRequest = { showReaderSettings = false },
+                    )
                 }
 
                 if (viewModel.showRereadDialog) {

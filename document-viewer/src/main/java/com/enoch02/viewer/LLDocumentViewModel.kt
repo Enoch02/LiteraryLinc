@@ -231,6 +231,15 @@ class LLDocumentViewModel @Inject constructor(
         initialValue = ReaderPreferences(),
     )
 
+    fun updateDocumentReaderPreferences(
+        transform: (ReaderPreferenceOverrides) -> ReaderPreferenceOverrides,
+    ) {
+        val key = readerDocumentKey(documentId = documentId, uri = docKey) ?: return
+        viewModelScope.launch {
+            readerPreferencesRepository.updateDocumentOverrides(key, transform)
+        }
+    }
+
     suspend fun initDocument(context: Context, uri: Uri, mimeType: String?, id: String?) {
         docKey = uri.toString()
         documentId = id
