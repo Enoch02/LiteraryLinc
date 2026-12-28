@@ -1,5 +1,6 @@
 package com.enoch02.viewer.model
 
+import com.enoch02.settings.ReaderFormatDefaults
 import com.enoch02.settings.ReadingDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -42,6 +43,22 @@ class ComicReadingDirectionTest {
         assertNull(readingDirectionFromComicInfoManga("   "))
         assertNull(readingDirectionFromComicInfoManga("Unknown"))
         assertNull(readingDirectionFromComicInfoManga("Sometimes"))
+    }
+
+    @Test
+    fun `comic info manga value resolves to format defaults`() {
+        assertEquals(
+            ReaderFormatDefaults(readingDirection = ReadingDirection.RIGHT_TO_LEFT),
+            readerFormatDefaultsFromComicInfo("YesAndRightToLeft"),
+        )
+        assertEquals(
+            ReaderFormatDefaults(readingDirection = ReadingDirection.LEFT_TO_RIGHT),
+            readerFormatDefaultsFromComicInfo("No"),
+        )
+        assertEquals(
+            ReaderFormatDefaults(),
+            readerFormatDefaultsFromComicInfo(null),
+        )
     }
 
     @Test

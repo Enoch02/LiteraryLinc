@@ -146,7 +146,7 @@ private fun normalizedMimeType(value: String?): String? =
     value?.substringBefore(';')
         ?.trim()
         ?.lowercase(Locale.ROOT)
-        ?.takeIf { it.isNotEmpty() }
+        ?.takeIf { it.contains('/') }
 
 private fun extensionOf(value: String?): String {
     val path = value

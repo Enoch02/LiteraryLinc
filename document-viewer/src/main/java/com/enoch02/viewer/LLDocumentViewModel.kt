@@ -28,6 +28,7 @@ import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.chaptersTrackable
 import com.enoch02.database.model.isImageFolderDocument
 import com.enoch02.database.util.currentDateEpochMillis
+import com.enoch02.resources.archive.ComicInfoMetadata
 import com.enoch02.resources.archive.readComicInfoMetadata
 import com.enoch02.resources.documents.listImageFolderImageUris
 import com.enoch02.resources.mupdf.ContentInputStream
@@ -35,16 +36,24 @@ import com.enoch02.resources.mupdf.model.Item
 import com.enoch02.resources.mupdf.model.LinkItem
 import com.enoch02.resources.mupdf.model.SearchResult
 import com.enoch02.series.SeriesNavigation
+import com.enoch02.settings.ReaderFormatDefaults
+import com.enoch02.settings.ReaderPreferenceOverrides
+import com.enoch02.settings.ReaderPreferences
+import com.enoch02.settings.ReaderPreferencesRepository
 import com.enoch02.settings.ReadingProgressManager
 import com.enoch02.settings.SettingsRepository
+import com.enoch02.settings.readerDocumentKey
+import com.enoch02.settings.resolveReaderPreferences
 import com.enoch02.viewer.model.ChapterProgress
 import com.enoch02.viewer.model.ComicInfoLoadState
 import com.enoch02.viewer.model.ContentState
+import com.enoch02.viewer.model.DocumentFormatCapabilities
 import com.enoch02.viewer.model.DocumentInfo
 import com.enoch02.viewer.model.DocumentInfoField
 import com.enoch02.viewer.model.comicInfoDocumentInfo
-import com.enoch02.viewer.model.isComicDocumentForMetadata
 import com.enoch02.viewer.model.pdfDocumentInfo
+import com.enoch02.viewer.model.readerFormatDefaultsFromComicInfo
+import com.enoch02.viewer.model.resolveDocumentFormatCapabilities
 import com.enoch02.viewer.model.shouldLoadComicInfo
 import com.enoch02.viewer.model.DocumentProgress
 import com.enoch02.viewer.model.PageImageExport
@@ -58,12 +67,20 @@ import com.enoch02.viewer.rendering.PageTileKey
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -91,7 +108,9 @@ private data class LoadedDocumentContent(
     val hasOutline: Boolean,
     val chapterStartPages: List<Int>,
     val documentInfo: DocumentInfo,
-    val isComicDocument: Boolean,
+    val capabilities: DocumentFormatCapabilities,
+    val formatDefaults: ReaderFormatDefaults,
+    val comicMetadata: ComicInfoMetadata?,
 )
 
 data class PageTileRegion(
@@ -121,6 +140,7 @@ class LLDocumentViewModel @Inject constructor(
     private val bookDao: BookDao,
     private val documentDao: DocumentDao,
     private val settingsRepository: SettingsRepository,
+    private val readerPreferencesRepository: ReaderPreferencesRepository,
     val readingProgressManager: ReadingProgressManager
 ) : ViewModel() {
     var contentState by mutableStateOf(ContentState.LOADING)
@@ -184,6 +204,33 @@ class LLDocumentViewModel @Inject constructor(
     val alwaysDark = getPreference(key = SettingsRepository.BooleanPreferenceType.DARK_MODE)
     var showBarsInit = false
 
+    private val _readerDocumentKey = MutableStateFlow<String?>(null)
+    private val _readerFormatDefaults = MutableStateFlow(ReaderFormatDefaults())
+
+    var documentFormatCapabilities by mutableStateOf(
+        resolveDocumentFormatCapabilities(null, null)
+    )
+        private set
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val readerPreferences: StateFlow<ReaderPreferences> = combine(
+        readerPreferencesRepository.globalPreferences,
+        _readerDocumentKey.flatMapLatest { key ->
+            if (key == null) {
+                flowOf(ReaderPreferenceOverrides())
+            } else {
+                readerPreferencesRepository.documentOverrides(key)
+            }
+        },
+        _readerFormatDefaults,
+    ) { global, overrides, formatDefaults ->
+        resolveReaderPreferences(global, overrides, formatDefaults)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = ReaderPreferences(),
+    )
+
     suspend fun initDocument(context: Context, uri: Uri, mimeType: String?, id: String?) {
         docKey = uri.toString()
         documentId = id
@@ -193,6 +240,9 @@ class LLDocumentViewModel @Inject constructor(
         currentMimeType = mimeType
         isComicDocument = false
         comicInfoLoadState = ComicInfoLoadState.IDLE
+        _readerDocumentKey.value = readerDocumentKey(documentId = id, uri = docKey)
+        _readerFormatDefaults.value = ReaderFormatDefaults()
+        documentFormatCapabilities = resolveDocumentFormatCapabilities(null, null)
         chapterStartPages = emptyList()
         deviceWidth = context.resources.displayMetrics.widthPixels
         linksJob?.cancel()
@@ -270,6 +320,12 @@ class LLDocumentViewModel @Inject constructor(
             topLevelItems = emptyList(),
             pageCount = pages.size,
         )
+        val capabilities = resolveDocumentFormatCapabilities(
+            documentType = folderDocument.type,
+            mimeType = currentMimeType,
+            uri = docKey,
+            displayName = folderDocument.name,
+        )
         val info = DocumentInfo(
             listOf(
                 DocumentInfoField("Title", folderDocument.name),
@@ -292,6 +348,10 @@ class LLDocumentViewModel @Inject constructor(
             chapterStartPages = chapterStarts
             flatOutline.clear()
             _documentInfo.value = info
+            documentFormatCapabilities = capabilities
+            isComicDocument = capabilities.supportsComicInfoDefaults
+            comicInfoLoadState = ComicInfoLoadState.IDLE
+            _readerFormatDefaults.value = ReaderFormatDefaults()
             cachedDocumentTitle = folderDocument.name
             linksJob?.cancel()
             linksJob = null
@@ -414,12 +474,23 @@ class LLDocumentViewModel @Inject constructor(
                 pageCount = pageCount,
             )
             val info = readDocumentInfo(openedDocument)
-            val isComic = isComicDocumentForMetadata(
+            val capabilities = resolveDocumentFormatCapabilities(
                 documentType = documentType,
                 mimeType = currentMimeType,
                 uri = docKey,
                 displayName = docTitle,
             )
+            val comicMetadata = if (capabilities.supportsComicInfoDefaults) {
+                val context = appContext
+                val uri = documentUri
+                if (context != null && uri != null) {
+                    readComicInfoMetadataSafely(context, uri)
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
             LoadedDocumentContent(
                 pageCount = pageCount,
                 currentPage = initialPage,
@@ -427,7 +498,9 @@ class LLDocumentViewModel @Inject constructor(
                 hasOutline = outlineResult.hasOutline,
                 chapterStartPages = chapterStartPages,
                 documentInfo = info,
-                isComicDocument = isComic,
+                capabilities = capabilities,
+                formatDefaults = readerFormatDefaultsFromComicInfo(comicMetadata?.manga),
+                comicMetadata = comicMetadata,
             )
         }
 
@@ -439,9 +512,17 @@ class LLDocumentViewModel @Inject constructor(
             chapterStartPages = loaded.chapterStartPages
             flatOutline.clear()
             flatOutline.addAll(loaded.outline)
-            _documentInfo.value = loaded.documentInfo
-            isComicDocument = loaded.isComicDocument
-            comicInfoLoadState = ComicInfoLoadState.IDLE
+            _documentInfo.value = loaded.comicMetadata
+                ?.let(::comicInfoDocumentInfo)
+                ?: loaded.documentInfo
+            documentFormatCapabilities = loaded.capabilities
+            isComicDocument = loaded.capabilities.supportsComicInfoDefaults
+            comicInfoLoadState = if (isComicDocument) {
+                ComicInfoLoadState.LOADED
+            } else {
+                ComicInfoLoadState.IDLE
+            }
+            _readerFormatDefaults.value = loaded.formatDefaults
             cachedDocumentTitle = loaded.documentInfo.fields.firstOrNull { it.label == "Title" }?.value?.ifBlank { docTitle } ?: docTitle
             linksJob?.cancel()
             linksJob = null
@@ -505,19 +586,24 @@ class LLDocumentViewModel @Inject constructor(
         comicInfoLoadState = ComicInfoLoadState.LOADING
         viewModelScope.launch {
             val metadata = withContext(Dispatchers.IO) {
-                try {
-                    readComicInfoMetadata(context, uri)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w(TAG, "loadComicInfoIfNeeded: ${e.message}")
-                    null
-                }
+                readComicInfoMetadataSafely(context, uri)
             }
             if (metadata != null) {
                 _documentInfo.value = comicInfoDocumentInfo(metadata)
+                _readerFormatDefaults.value = readerFormatDefaultsFromComicInfo(metadata.manga)
             }
             comicInfoLoadState = ComicInfoLoadState.LOADED
+        }
+    }
+
+    private fun readComicInfoMetadataSafely(context: Context, uri: Uri): ComicInfoMetadata? {
+        return try {
+            readComicInfoMetadata(context, uri)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "readComicInfoMetadata: ${e.message}")
+            null
         }
     }
 

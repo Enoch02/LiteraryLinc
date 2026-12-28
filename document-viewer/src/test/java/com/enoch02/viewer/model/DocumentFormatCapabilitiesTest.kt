@@ -87,6 +87,28 @@ class DocumentFormatCapabilitiesTest {
     }
 
     @Test
+    fun `non mime values fall back to display name or uri extension`() {
+        assertEquals(
+            ReaderDocumentFormat.CBZ,
+            resolveReaderDocumentFormat(
+                documentType = null,
+                mimeType = "Comic.cbz",
+                uri = "content://docs/123",
+                displayName = "Comic.cbz",
+            ),
+        )
+        assertEquals(
+            ReaderDocumentFormat.PDF,
+            resolveReaderDocumentFormat(
+                documentType = null,
+                mimeType = "   ",
+                uri = null,
+                displayName = "Book.pdf",
+            ),
+        )
+    }
+
+    @Test
     fun `specific unknown mime type does not fall back to extension`() {
         assertEquals(
             ReaderDocumentFormat.UNKNOWN,
