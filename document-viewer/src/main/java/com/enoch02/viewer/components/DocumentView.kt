@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
@@ -76,6 +74,8 @@ import com.composables.core.VerticalScrollbar
 import com.composables.core.rememberScrollAreaState
 import com.enoch02.resources.mupdf.model.Item
 import com.enoch02.resources.mupdf.model.SearchResult
+import com.enoch02.settings.ReadingDirection
+import com.enoch02.settings.ReadingMode
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.LLDocumentActivity
 import com.enoch02.viewer.model.ComicInfoLoadState
@@ -164,17 +164,20 @@ fun DocumentView(
                 }
 
                 val pageCount = viewModel.pageCount
-                val pagerState = rememberPagerState(
-                    pageCount = { pageCount },
-                    initialPage = viewModel.currentPage
+                val pagerHost = rememberReaderPagerHostState(
+                    pageCount = pageCount,
+                    mode = ReadingMode.SINGLE_PAGE,
+                    direction = ReadingDirection.LEFT_TO_RIGHT,
+                    keepCoverSingle = true,
+                    initialPage = viewModel.currentPage,
                 )
                 val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
                 val searchResults = viewModel.searchResults
                 val links = viewModel.documentLinks
 
-                LaunchedEffect(pagerState) {
+                LaunchedEffect(pagerHost) {
                     // Collect the current page index whenever it changes
-                    snapshotFlow { pagerState.currentPage }.collect { currentPage ->
+                    snapshotFlow { pagerHost.currentPage }.collect { currentPage ->
                         viewModel.currentPage = currentPage
                         viewModel.updateDocumentData()
                     }
@@ -184,16 +187,12 @@ fun DocumentView(
                     VolumeButtonDetector(
                         onVolumeUp = {
                             coroutineScope.launch {
-                                if (viewModel.currentPage < pageCount - 1) {
-                                    pagerState.animateScrollToPage(viewModel.currentPage + 1)
-                                }
+                                pagerHost.scrollToAdjacentPage(forward = true)
                             }
                         },
                         onVolumeDown = {
                             coroutineScope.launch {
-                                if (viewModel.currentPage > 0) {
-                                    pagerState.animateScrollToPage(viewModel.currentPage - 1)
-                                }
+                                pagerHost.scrollToAdjacentPage(forward = false)
                             }
                         }
                     )
@@ -204,11 +203,11 @@ fun DocumentView(
                     gesturesEnabled = viewModel.hasOutline,
                     drawerContent = {
                         TableOfContentSheet(
-                            chapterPage = pagerState.currentPage,
+                            chapterPage = pagerHost.currentPage,
                             outline = viewModel.flatOutline,
                             onItemSelected = { page ->
                                 coroutineScope.launch {
-                                    pagerState.scrollToPage(page)
+                                    pagerHost.scrollToPage(page)
                                     drawerState.close()
                                 }
                             }
@@ -221,18 +220,19 @@ fun DocumentView(
                             .fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        HorizontalPager(
-                            state = pagerState,
+                        ReaderPagerHost(
+                            state = pagerHost,
                             beyondViewportPageCount = 1,
                             pageSpacing = 8.dp
-                        ) { index ->
+                        ) { _, group ->
+                            val pageIndex = group.leadingPage
                             val zoomState = rememberZoomableState(
                                 zoomSpec = ZoomSpec(maxZoomFactor = 3f)
                             )
                             var pageContainerSize by remember {
                                 mutableStateOf(IntSize.Zero)
                             }
-                            var pageReady by remember(index) {
+                            var pageReady by remember(pageIndex) {
                                 mutableStateOf(false)
                             }
 
@@ -251,14 +251,14 @@ fun DocumentView(
                             ) {
                                 PageTileCanvas(
                                     viewModel = viewModel,
-                                    pageIndex = index,
+                                    pageIndex = pageIndex,
                                     zoomState = zoomState,
                                     modifier = Modifier.fillMaxSize(),
                                     onPageReady = { pageReady = it },
                                 )
 
                                 if (pageReady) {
-                                    val pageBounds = viewModel.getPageBounds(index)
+                                    val pageBounds = viewModel.getPageBounds(pageIndex)
 
                                     if (viewModel.showSearchResults) {
                                         pageContainerSize.let { size ->
@@ -268,7 +268,7 @@ fun DocumentView(
                                             )
 
                                             SearchHighlights(
-                                                searchResults = searchResults.filter { it.pageNumber == index },
+                                                searchResults = searchResults.filter { it.pageNumber == pageIndex },
                                                 originalPageSize = pageSize,
                                                 containerSize = size,
                                                 highlightColor = Color.Yellow.copy(
@@ -280,7 +280,7 @@ fun DocumentView(
 
                                     if (viewModel.showLinks) {
                                         val pageLinks =
-                                            links.find { it.page == index }
+                                            links.find { it.page == pageIndex }
 
                                         pageContainerSize.let { size ->
                                             pageLinks?.links?.let {
@@ -323,7 +323,7 @@ fun DocumentView(
                                                                     )
 
                                                                 pageNum?.let { num ->
-                                                                    pagerState.scrollToPage(
+                                                                    pagerHost.scrollToPage(
                                                                         num
                                                                     )
                                                                 }
@@ -369,13 +369,13 @@ fun DocumentView(
                             onPreviousSearchResult = {
                                 coroutineScope.launch {
                                     viewModel.moveToPreviousSearchResult()
-                                        ?.let { pagerState.scrollToPage(it) }
+                                        ?.let { pagerHost.scrollToPage(it) }
                                 }
                             },
                             onNextSearchResult = {
                                 coroutineScope.launch {
                                     viewModel.moveToNextSearchResult()
-                                        ?.let { pagerState.scrollToPage(it) }
+                                        ?.let { pagerHost.scrollToPage(it) }
                                 }
                             },
                             onHideResults = {
@@ -410,7 +410,7 @@ fun DocumentView(
                                 pageCount = pageCount,
                                 onPageChange = { newPageIndex ->
                                     coroutineScope.launch {
-                                        pagerState.scrollToPage(newPageIndex)
+                                        pagerHost.scrollToPage(newPageIndex)
                                     }
                                 },
                                 visitedPages = viewModel.visitedPages,
@@ -441,7 +441,7 @@ fun DocumentView(
                                 onClick = {
                                     coroutineScope.launch {
                                         viewModel.rereadBook()
-                                        pagerState.scrollToPage(viewModel.currentPage)
+                                        pagerHost.scrollToPage(viewModel.currentPage)
                                     }
                                 },
                                 content = {
