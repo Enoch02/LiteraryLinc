@@ -100,6 +100,93 @@ class ReaderPreferencesTest {
     }
 
     @Test
+    fun `series overrides sit between document overrides and format defaults`() {
+        val global = ReaderPreferences(
+            readingDirection = ReadingDirection.LEFT_TO_RIGHT,
+            readingMode = ReadingMode.SINGLE_PAGE,
+            keepCoverSingle = false,
+            theme = ReaderTheme.LIGHT,
+            brightness = 0.6f,
+        )
+        val formatDefaults = ReaderFormatDefaults(
+            readingDirection = ReadingDirection.LEFT_TO_RIGHT,
+            keepCoverSingle = true,
+        )
+        val series = ReaderPreferenceOverrides(
+            readingDirection = ReadingDirection.RIGHT_TO_LEFT,
+            readingMode = ReadingMode.VERTICAL_SCROLL,
+            pageScaleMode = PageScaleMode.FIT_WIDTH,
+            pageRotation = PageRotation.CLOCKWISE_90,
+            smartCropEnabled = true,
+            keepCoverSingle = false,
+            tapZoneLayout = TapZoneLayout.L_SHAPED,
+            pageAppearance = PageAppearance.SEPIA,
+            theme = ReaderTheme.AMOLED,
+            brightness = 0.2f,
+        )
+
+        val fromSeries = resolveReaderPreferences(
+            global = global,
+            formatDefaults = formatDefaults,
+            seriesOverrides = series,
+        )
+
+        assertEquals(ReadingDirection.RIGHT_TO_LEFT, fromSeries.readingDirection)
+        assertEquals(ReadingMode.VERTICAL_SCROLL, fromSeries.readingMode)
+        assertEquals(PageScaleMode.FIT_WIDTH, fromSeries.pageScaleMode)
+        assertEquals(PageRotation.CLOCKWISE_90, fromSeries.pageRotation)
+        assertEquals(true, fromSeries.smartCropEnabled)
+        assertEquals(false, fromSeries.keepCoverSingle)
+        assertEquals(TapZoneLayout.L_SHAPED, fromSeries.tapZoneLayout)
+        assertEquals(PageAppearance.SEPIA, fromSeries.pageAppearance)
+        assertEquals(ReaderTheme.LIGHT, fromSeries.theme)
+        assertEquals(0.6f, fromSeries.brightness)
+
+        val fromDocument = resolveReaderPreferences(
+            global = global,
+            overrides = ReaderPreferenceOverrides(
+                readingMode = ReadingMode.DOUBLE_PAGE,
+                keepCoverSingle = true,
+            ),
+            formatDefaults = formatDefaults,
+            seriesOverrides = series,
+        )
+
+        assertEquals(ReadingDirection.RIGHT_TO_LEFT, fromDocument.readingDirection)
+        assertEquals(ReadingMode.DOUBLE_PAGE, fromDocument.readingMode)
+        assertEquals(true, fromDocument.keepCoverSingle)
+    }
+
+    @Test
+    fun `series overrides exclude theme and brightness`() {
+        val preferences = ReaderPreferences(
+            readingDirection = ReadingDirection.RIGHT_TO_LEFT,
+            readingMode = ReadingMode.DOUBLE_PAGE,
+            pageScaleMode = PageScaleMode.FIT_HEIGHT,
+            pageRotation = PageRotation.HALF_TURN,
+            smartCropEnabled = true,
+            keepCoverSingle = false,
+            tapZoneLayout = TapZoneLayout.DISABLED,
+            pageAppearance = PageAppearance.INVERTED,
+            theme = ReaderTheme.SEPIA,
+            brightness = 0.4f,
+        )
+
+        val overrides = preferences.toSeriesOverrides()
+
+        assertEquals(ReadingDirection.RIGHT_TO_LEFT, overrides.readingDirection)
+        assertEquals(ReadingMode.DOUBLE_PAGE, overrides.readingMode)
+        assertEquals(PageScaleMode.FIT_HEIGHT, overrides.pageScaleMode)
+        assertEquals(PageRotation.HALF_TURN, overrides.pageRotation)
+        assertEquals(true, overrides.smartCropEnabled)
+        assertEquals(false, overrides.keepCoverSingle)
+        assertEquals(TapZoneLayout.DISABLED, overrides.tapZoneLayout)
+        assertEquals(PageAppearance.INVERTED, overrides.pageAppearance)
+        assertNull(overrides.theme)
+        assertNull(overrides.brightness)
+    }
+
+    @Test
     fun `brightness is clamped and invalid values follow system brightness`() {
         assertEquals(
             1f,

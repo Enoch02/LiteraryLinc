@@ -14,6 +14,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ fun ReaderSettingsSheet(
     onReadingDirectionChange: (ReadingDirection) -> Unit,
     onReadingModeChange: (ReadingMode) -> Unit,
     onKeepCoverSingleChange: (Boolean) -> Unit,
+    onApplyToSeries: (() -> Unit)? = null,
     onDismissRequest: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismissRequest) {
@@ -47,6 +49,7 @@ fun ReaderSettingsSheet(
             onReadingDirectionChange = onReadingDirectionChange,
             onReadingModeChange = onReadingModeChange,
             onKeepCoverSingleChange = onKeepCoverSingleChange,
+            onApplyToSeries = onApplyToSeries,
         )
     }
 }
@@ -59,6 +62,7 @@ private fun ReaderSettingsContent(
     onReadingDirectionChange: (ReadingDirection) -> Unit,
     onReadingModeChange: (ReadingMode) -> Unit,
     onKeepCoverSingleChange: (Boolean) -> Unit,
+    onApplyToSeries: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -203,6 +207,27 @@ private fun ReaderSettingsContent(
                 )
             }
         }
+
+        if (onApplyToSeries != null) {
+            item {
+                ListItem(
+                    content = {
+                        Text(
+                            text = stringResource(R.string.apply_to_series),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    },
+                    supportingContent = {
+                        Text(stringResource(R.string.apply_to_series_description))
+                    },
+                    trailingContent = {
+                        TextButton(onClick = onApplyToSeries) {
+                            Text(stringResource(R.string.apply_to_series))
+                        }
+                    }
+                )
+            }
+        }
     }
 }
 
@@ -217,6 +242,7 @@ private fun ReaderSettingsSheetPreview() {
             onReadingDirectionChange = {},
             onReadingModeChange = {},
             onKeepCoverSingleChange = {},
+            onApplyToSeries = null,
         )
     }
 }

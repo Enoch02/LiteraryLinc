@@ -33,7 +33,18 @@ class ReaderPreferencesRepository internal constructor(
 
     fun documentOverrides(documentKey: String): Flow<ReaderPreferenceOverrides> =
         dataStore.data.map { preferences ->
-            preferencesToDocumentOverrides(preferences, documentKey)
+            preferencesToOverrides(
+                preferences,
+                OverridePreferenceKeys(DOCUMENT_OVERRIDE_PREFIX, documentKey),
+            )
+        }
+
+    fun seriesOverrides(seriesKey: String): Flow<ReaderPreferenceOverrides> =
+        dataStore.data.map { preferences ->
+            preferencesToOverrides(
+                preferences,
+                OverridePreferenceKeys(SERIES_OVERRIDE_PREFIX, seriesKey),
+            )
         }
 
     suspend fun updateGlobalPreferences(
@@ -51,18 +62,37 @@ class ReaderPreferencesRepository internal constructor(
     suspend fun updateDocumentOverrides(
         documentKey: String,
         transform: (ReaderPreferenceOverrides) -> ReaderPreferenceOverrides,
+    ): ReaderPreferenceOverrides = updateOverrides(
+        prefix = DOCUMENT_OVERRIDE_PREFIX,
+        key = documentKey,
+        transform = transform,
+    )
+
+    suspend fun updateSeriesOverrides(
+        seriesKey: String,
+        transform: (ReaderPreferenceOverrides) -> ReaderPreferenceOverrides,
+    ): ReaderPreferenceOverrides = updateOverrides(
+        prefix = SERIES_OVERRIDE_PREFIX,
+        key = seriesKey,
+        transform = transform,
+    )
+
+    private suspend fun updateOverrides(
+        prefix: String,
+        key: String,
+        transform: (ReaderPreferenceOverrides) -> ReaderPreferenceOverrides,
     ): ReaderPreferenceOverrides {
+        val preferenceKeys = OverridePreferenceKeys(prefix, key)
         var result = ReaderPreferenceOverrides()
         dataStore.edit { preferences ->
-            result = transform(preferencesToDocumentOverrides(preferences, documentKey))
-            writeDocumentOverrides(preferences, documentKey, result)
+            result = transform(preferencesToOverrides(preferences, preferenceKeys))
+            writeOverrides(preferences, preferenceKeys, result)
         }
-
         return result
     }
 
     suspend fun clearDocumentOverrides(documentKey: String) {
-        val keys = DocumentPreferenceKeys(documentKey)
+        val keys = OverridePreferenceKeys(DOCUMENT_OVERRIDE_PREFIX, documentKey)
         dataStore.edit { preferences ->
             keys.removeFrom(preferences)
         }
@@ -76,7 +106,16 @@ class ReaderPreferencesRepository internal constructor(
         if (keys.isEmpty()) return
 
         dataStore.edit { preferences ->
-            keys.forEach { key -> DocumentPreferenceKeys(key).removeFrom(preferences) }
+            keys.forEach { key ->
+                OverridePreferenceKeys(DOCUMENT_OVERRIDE_PREFIX, key).removeFrom(preferences)
+            }
+        }
+    }
+
+    suspend fun clearSeriesOverrides(seriesKey: String) {
+        val keys = OverridePreferenceKeys(SERIES_OVERRIDE_PREFIX, seriesKey)
+        dataStore.edit { preferences ->
+            keys.removeFrom(preferences)
         }
     }
 
@@ -90,6 +129,7 @@ class ReaderPreferencesRepository internal constructor(
 }
 
 private const val DOCUMENT_OVERRIDE_PREFIX = "reader.document."
+private const val SERIES_OVERRIDE_PREFIX = "reader.series."
 
 private object GlobalPreferenceKeys {
     val readingDirection = stringPreferencesKey("reader.reading_direction")
@@ -104,10 +144,13 @@ private object GlobalPreferenceKeys {
     val brightness = floatPreferencesKey("reader.brightness")
 }
 
-private class DocumentPreferenceKeys(documentKey: String) {
+private class OverridePreferenceKeys(
+    overridePrefix: String,
+    key: String,
+) {
     private val encodedKey = Base64.getUrlEncoder().withoutPadding()
-        .encodeToString(documentKey.toByteArray(Charsets.UTF_8))
-    private val prefix = "$DOCUMENT_OVERRIDE_PREFIX$encodedKey"
+        .encodeToString(key.toByteArray(Charsets.UTF_8))
+    private val prefix = "$overridePrefix$encodedKey"
 
     val readingDirection = stringPreferencesKey("$prefix.reading_direction")
     val readingMode = stringPreferencesKey("$prefix.reading_mode")
@@ -181,11 +224,10 @@ private fun writeGlobalPreferences(
     }
 }
 
-private fun preferencesToDocumentOverrides(
+private fun preferencesToOverrides(
     preferences: Preferences,
-    documentKey: String,
+    keys: OverridePreferenceKeys,
 ): ReaderPreferenceOverrides {
-    val keys = DocumentPreferenceKeys(documentKey)
     return ReaderPreferenceOverrides(
         readingDirection = preferences[keys.readingDirection]
             .enumOrNull<ReadingDirection>(),
@@ -201,12 +243,11 @@ private fun preferencesToDocumentOverrides(
     )
 }
 
-private fun writeDocumentOverrides(
+private fun writeOverrides(
     preferences: MutablePreferences,
-    documentKey: String,
+    keys: OverridePreferenceKeys,
     value: ReaderPreferenceOverrides,
 ) {
-    val keys = DocumentPreferenceKeys(documentKey)
     writeOptional(preferences, keys.readingDirection, value.readingDirection?.name)
     writeOptional(preferences, keys.readingMode, value.readingMode?.name)
     writeOptional(preferences, keys.pageScaleMode, value.pageScaleMode?.name)

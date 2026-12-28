@@ -78,22 +78,49 @@ fun resolveReaderPreferences(
     global: ReaderPreferences,
     overrides: ReaderPreferenceOverrides = ReaderPreferenceOverrides(),
     formatDefaults: ReaderFormatDefaults = ReaderFormatDefaults(),
+    seriesOverrides: ReaderPreferenceOverrides = ReaderPreferenceOverrides(),
 ): ReaderPreferences = ReaderPreferences(
     readingDirection = overrides.readingDirection
+        ?: seriesOverrides.readingDirection
         ?: formatDefaults.readingDirection
         ?: global.readingDirection,
-    readingMode = overrides.readingMode ?: global.readingMode,
-    pageScaleMode = overrides.pageScaleMode ?: global.pageScaleMode,
-    pageRotation = overrides.pageRotation ?: global.pageRotation,
-    smartCropEnabled = overrides.smartCropEnabled ?: global.smartCropEnabled,
+    readingMode = overrides.readingMode
+        ?: seriesOverrides.readingMode
+        ?: global.readingMode,
+    pageScaleMode = overrides.pageScaleMode
+        ?: seriesOverrides.pageScaleMode
+        ?: global.pageScaleMode,
+    pageRotation = overrides.pageRotation
+        ?: seriesOverrides.pageRotation
+        ?: global.pageRotation,
+    smartCropEnabled = overrides.smartCropEnabled
+        ?: seriesOverrides.smartCropEnabled
+        ?: global.smartCropEnabled,
     keepCoverSingle = overrides.keepCoverSingle
+        ?: seriesOverrides.keepCoverSingle
         ?: formatDefaults.keepCoverSingle
         ?: global.keepCoverSingle,
-    tapZoneLayout = overrides.tapZoneLayout ?: global.tapZoneLayout,
-    pageAppearance = overrides.pageAppearance ?: global.pageAppearance,
+    tapZoneLayout = overrides.tapZoneLayout
+        ?: seriesOverrides.tapZoneLayout
+        ?: global.tapZoneLayout,
+    pageAppearance = overrides.pageAppearance
+        ?: seriesOverrides.pageAppearance
+        ?: global.pageAppearance,
     theme = overrides.theme ?: global.theme,
     brightness = normalizeBrightness(overrides.brightness ?: global.brightness),
 )
+
+fun ReaderPreferences.toSeriesOverrides(): ReaderPreferenceOverrides =
+    ReaderPreferenceOverrides(
+        readingDirection = readingDirection,
+        readingMode = readingMode,
+        pageScaleMode = pageScaleMode,
+        pageRotation = pageRotation,
+        smartCropEnabled = smartCropEnabled,
+        keepCoverSingle = keepCoverSingle,
+        tapZoneLayout = tapZoneLayout,
+        pageAppearance = pageAppearance,
+    )
 
 private fun normalizeBrightness(value: Float?): Float? =
     value?.takeUnless { it.isNaN() }?.coerceIn(0f, 1f)

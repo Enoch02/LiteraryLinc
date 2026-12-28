@@ -114,6 +114,53 @@ class ReaderPreferencesRepositoryTest {
     }
 
     @Test
+    fun `series overrides are stored separately and apply across keys`() = runBlocking {
+        val series = ReaderPreferenceOverrides(
+            readingDirection = ReadingDirection.RIGHT_TO_LEFT,
+            readingMode = ReadingMode.VERTICAL_SCROLL,
+        )
+        repository.updateSeriesOverrides("one piece") { series }
+
+        assertEquals(series, repository.seriesOverrides("one piece").first())
+        assertEquals(ReaderPreferenceOverrides(), repository.seriesOverrides("naruto").first())
+        assertEquals(ReaderPreferenceOverrides(), repository.documentOverrides("one piece").first())
+
+        repository.updateDocumentOverrides("id:vol-1") {
+            ReaderPreferenceOverrides(readingMode = ReadingMode.DOUBLE_PAGE)
+        }
+        assertEquals(series, repository.seriesOverrides("one piece").first())
+        assertEquals(
+            ReaderPreferenceOverrides(readingMode = ReadingMode.DOUBLE_PAGE),
+            repository.documentOverrides("id:vol-1").first(),
+        )
+
+        repository.clearSeriesOverrides("one piece")
+        assertEquals(ReaderPreferenceOverrides(), repository.seriesOverrides("one piece").first())
+        assertEquals(
+            ReaderPreferenceOverrides(readingMode = ReadingMode.DOUBLE_PAGE),
+            repository.documentOverrides("id:vol-1").first(),
+        )
+    }
+
+    @Test
+    fun `clearing all document overrides keeps series overrides`() = runBlocking {
+        repository.updateSeriesOverrides("series-a") {
+            ReaderPreferenceOverrides(readingDirection = ReadingDirection.RIGHT_TO_LEFT)
+        }
+        repository.updateDocumentOverrides("id:doc-1") {
+            ReaderPreferenceOverrides(readingMode = ReadingMode.VERTICAL_SCROLL)
+        }
+
+        repository.clearAllDocumentOverrides()
+
+        assertEquals(ReaderPreferenceOverrides(), repository.documentOverrides("id:doc-1").first())
+        assertEquals(
+            ReaderPreferenceOverrides(readingDirection = ReadingDirection.RIGHT_TO_LEFT),
+            repository.seriesOverrides("series-a").first(),
+        )
+    }
+
+    @Test
     fun `clearing a removed document removes id and uri keyed overrides only`() = runBlocking {
         repository.updateGlobalPreferences { ReaderPreferences(theme = ReaderTheme.AMOLED) }
         repository.updateDocumentOverrides("id:doc-1") {

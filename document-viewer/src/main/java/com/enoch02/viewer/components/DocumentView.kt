@@ -107,6 +107,7 @@ fun DocumentView(
     val coroutineScope = rememberCoroutineScope()
     val exportPageSuccess = stringResource(R.string.export_page_success)
     val exportPageFailed = stringResource(R.string.export_page_failed)
+    val applyToSeriesSuccess = stringResource(R.string.apply_to_series_success)
     val volumePaging by viewModel.getPreference(SettingsRepository.BooleanPreferenceType.VOLUME_BTN_PAGING)
         .collectAsState(initial = false)
     val readerPreferences by viewModel.readerPreferences.collectAsState()
@@ -443,6 +444,18 @@ fun DocumentView(
                             viewModel.updateDocumentReaderPreferences { current ->
                                 current.copy(keepCoverSingle = keepCoverSingle)
                             }
+                        },
+                        onApplyToSeries = if (viewModel.readerSeriesName != null) {
+                            {
+                                viewModel.applyReaderPreferencesToSeries()
+                                Toast.makeText(
+                                    context,
+                                    applyToSeriesSuccess,
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        } else {
+                            null
                         },
                         onDismissRequest = { showReaderSettings = false },
                     )

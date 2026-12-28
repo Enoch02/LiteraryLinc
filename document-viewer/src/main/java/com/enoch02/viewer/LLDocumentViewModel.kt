@@ -44,6 +44,7 @@ import com.enoch02.settings.ReadingProgressManager
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.settings.readerDocumentKey
 import com.enoch02.settings.resolveReaderPreferences
+import com.enoch02.settings.toSeriesOverrides
 import com.enoch02.viewer.model.ChapterProgress
 import com.enoch02.viewer.model.ComicInfoLoadState
 import com.enoch02.viewer.model.ContentState
@@ -58,6 +59,7 @@ import com.enoch02.viewer.model.shouldLoadComicInfo
 import com.enoch02.viewer.model.DocumentProgress
 import com.enoch02.viewer.model.PageImageExport
 import com.enoch02.viewer.model.RatingPromptPolicy
+import com.enoch02.viewer.model.readerSeriesKey
 import com.enoch02.viewer.rendering.ImageFolderPageRenderer
 import com.enoch02.viewer.rendering.MuPdfPageTileRenderer
 import com.enoch02.viewer.rendering.PagePixelSize
@@ -205,7 +207,11 @@ class LLDocumentViewModel @Inject constructor(
     var showBarsInit = false
 
     private val _readerDocumentKey = MutableStateFlow<String?>(null)
+    private val _readerSeriesKey = MutableStateFlow<String?>(null)
     private val _readerFormatDefaults = MutableStateFlow(ReaderFormatDefaults())
+
+    var readerSeriesName by mutableStateOf<String?>(null)
+        private set
 
     var documentFormatCapabilities by mutableStateOf(
         resolveDocumentFormatCapabilities(null, null)
@@ -222,9 +228,21 @@ class LLDocumentViewModel @Inject constructor(
                 readerPreferencesRepository.documentOverrides(key)
             }
         },
+        _readerSeriesKey.flatMapLatest { key ->
+            if (key == null) {
+                flowOf(ReaderPreferenceOverrides())
+            } else {
+                readerPreferencesRepository.seriesOverrides(key)
+            }
+        },
         _readerFormatDefaults,
-    ) { global, overrides, formatDefaults ->
-        resolveReaderPreferences(global, overrides, formatDefaults)
+    ) { global, overrides, seriesOverrides, formatDefaults ->
+        resolveReaderPreferences(
+            global = global,
+            overrides = overrides,
+            formatDefaults = formatDefaults,
+            seriesOverrides = seriesOverrides,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -240,6 +258,14 @@ class LLDocumentViewModel @Inject constructor(
         }
     }
 
+    fun applyReaderPreferencesToSeries() {
+        val seriesKey = _readerSeriesKey.value ?: return
+        val overrides = readerPreferences.value.toSeriesOverrides()
+        viewModelScope.launch {
+            readerPreferencesRepository.updateSeriesOverrides(seriesKey) { overrides }
+        }
+    }
+
     suspend fun initDocument(context: Context, uri: Uri, mimeType: String?, id: String?) {
         docKey = uri.toString()
         documentId = id
@@ -250,6 +276,8 @@ class LLDocumentViewModel @Inject constructor(
         isComicDocument = false
         comicInfoLoadState = ComicInfoLoadState.IDLE
         _readerDocumentKey.value = readerDocumentKey(documentId = id, uri = docKey)
+        _readerSeriesKey.value = null
+        readerSeriesName = null
         _readerFormatDefaults.value = ReaderFormatDefaults()
         documentFormatCapabilities = resolveDocumentFormatCapabilities(null, null)
         chapterStartPages = emptyList()
@@ -269,6 +297,11 @@ class LLDocumentViewModel @Inject constructor(
             }
 
             val storedDocument = id?.let { documentDao.getDocument(it) }
+            val storedSeriesName = storedDocument?.seriesName?.takeIf { it.isNotBlank() }
+            withContext(Dispatchers.Main.immediate) {
+                _readerSeriesKey.value = readerSeriesKey(storedSeriesName)
+                readerSeriesName = storedSeriesName
+            }
             if (storedDocument?.isImageFolderDocument() == true) {
                 loadImageFolder(context, uri, storedDocument)
                 return@withContext

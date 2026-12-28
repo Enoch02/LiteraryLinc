@@ -39,4 +39,7 @@
     <string name="reading_mode_double_narrow">Falls back to single page on narrow screens</string>
     <string name="keep_cover_single">Keep cover single</string>
     <string name="keep_cover_single_description">Show the first page alone in double-page mode</string>
+    <string name="apply_to_series">Apply to series</string>
+    <string name="apply_to_series_description">Use these reader settings for every book in this series</string>
+    <string name="apply_to_series_success">Reader settings applied to series</string>
 </resources>
