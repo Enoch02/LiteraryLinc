@@ -77,6 +77,7 @@ import com.composables.core.rememberScrollAreaState
 import com.enoch02.resources.mupdf.model.Item
 import com.enoch02.resources.mupdf.model.SearchResult
 import com.enoch02.settings.SettingsRepository
+import com.enoch02.viewer.LLDocumentActivity
 import com.enoch02.viewer.LLDocumentViewModel
 import com.enoch02.viewer.model.ContentState
 import com.enoch02.viewer.model.PageImageExport
@@ -506,6 +507,61 @@ fun DocumentView(
                         }
                     )
                 }
+
+                viewModel.nextSeriesDocument
+                    ?.takeIf { !viewModel.askForRating }
+                    ?.let { nextDocument ->
+                        AlertDialog(
+                            onDismissRequest = {
+                                viewModel.closeNextSeriesDialog()
+                            },
+                            title = {
+                                Text(stringResource(R.string.next_in_series_title))
+                            },
+                            text = {
+                                Text(
+                                    stringResource(
+                                        R.string.next_in_series_message,
+                                        nextDocument.name
+                                    )
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            val next = viewModel.prepareNextSeriesDocument()
+                                                ?: return@launch
+                                            val uri = next.contentUri ?: return@launch
+                                            val intent = Intent(
+                                                context,
+                                                LLDocumentActivity::class.java
+                                            ).apply {
+                                                action = Intent.ACTION_VIEW
+                                                data = uri
+                                                putExtra("id", next.id)
+                                            }
+                                            context.startActivity(intent)
+                                            closeViewAction()
+                                        }
+                                    },
+                                    content = {
+                                        Text(stringResource(R.string.next_in_series_open))
+                                    }
+                                )
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = {
+                                        viewModel.closeNextSeriesDialog()
+                                    },
+                                    content = {
+                                        Text(stringResource(R.string.next_in_series_dismiss))
+                                    }
+                                )
+                            }
+                        )
+                    }
             }
 
             ContentState.DOCUMENT_CANT_BE_OPENED -> {

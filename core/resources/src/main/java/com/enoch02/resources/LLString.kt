@@ -223,6 +223,8 @@ object LLString {
     val behavior = R.string.behaviour
     val showDocViewerBars = R.string.show_doc_viewer_bars
     val showDocViewerBarsDesc = R.string.show_doc_viewer_bars_desc
+    val askForRating = R.string.ask_for_rating
+    val askForRatingDesc = R.string.ask_for_rating_desc
     val resetBooklist = R.string.reset_booklist
     val resetBooklistDesc = R.string.reset_booklist_desc
     val resetReaderlist = R.string.reset_readerlist

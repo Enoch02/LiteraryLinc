@@ -140,7 +140,7 @@ private fun <T> selectDisplayName(
         .key
 }
 
-private fun <T> seriesItemComparator(): Comparator<Pair<T, SeriesItemMetadata>> =
+internal fun <T> seriesItemComparator(): Comparator<Pair<T, SeriesItemMetadata>> =
     compareBy<Pair<T, SeriesItemMetadata>> { it.second.seriesEntry ?: Int.MAX_VALUE }
         .thenBy { it.second.title.lowercase(Locale.ROOT) }
 

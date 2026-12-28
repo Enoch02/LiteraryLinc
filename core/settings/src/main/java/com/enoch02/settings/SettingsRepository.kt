@@ -27,7 +27,7 @@ class SettingsRepository(private val context: Context) {
         val key = getKeyForPreference(preference)
         val flow: Flow<Boolean> =
             context.dataStore.data.map { preferences ->
-                preferences[key] ?: false
+                preferences[key] ?: preference.defaultValue
             }
         return flow
     }
@@ -86,6 +86,7 @@ class SettingsRepository(private val context: Context) {
         val readerGroupBySeriesKey = booleanPreferencesKey("reader_group_by_series")
         val automaticBackupEnabledKey = booleanPreferencesKey("automatic_backup_enabled")
         val convertCbrToCbzKey = booleanPreferencesKey("convert_cbr_to_cbz")
+        val askForRatingKey = booleanPreferencesKey("ask_for_rating")
 
         val currentReaderFilterKey = intPreferencesKey("current_reader_filter")
         val currentBooklistStatusFilterKey = intPreferencesKey("current_booklist_status_filter")
@@ -114,6 +115,7 @@ class SettingsRepository(private val context: Context) {
             BooleanPreferenceType.READER_GROUP_BY_SERIES -> Keys.readerGroupBySeriesKey
             BooleanPreferenceType.AUTOMATIC_BACKUP_ENABLED -> Keys.automaticBackupEnabledKey
             BooleanPreferenceType.CONVERT_CBR_TO_CBZ -> Keys.convertCbrToCbzKey
+            BooleanPreferenceType.ASK_FOR_RATING -> Keys.askForRatingKey
         }
     }
 
@@ -145,7 +147,7 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    enum class BooleanPreferenceType {
+    enum class BooleanPreferenceType(val defaultValue: Boolean = false) {
         DARK_MODE,
         DYNAMIC_COLOR,
         VOLUME_BTN_PAGING,
@@ -154,7 +156,8 @@ class SettingsRepository(private val context: Context) {
         BOOKLIST_GROUP_BY_SERIES,
         READER_GROUP_BY_SERIES,
         AUTOMATIC_BACKUP_ENABLED,
-        CONVERT_CBR_TO_CBZ
+        CONVERT_CBR_TO_CBZ,
+        ASK_FOR_RATING(defaultValue = true)
     }
 
     enum class IntPreferenceType {

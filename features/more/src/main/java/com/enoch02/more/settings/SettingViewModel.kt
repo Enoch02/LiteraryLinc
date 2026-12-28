@@ -38,6 +38,7 @@ class SettingViewModel @Inject constructor(
     val dynamicColors = getPreference(key = BooleanPreferenceType.DYNAMIC_COLOR)
     val volumeButtonPaging = getPreference(key = BooleanPreferenceType.VOLUME_BTN_PAGING)
     val showDocViewerBars = getPreference(key = BooleanPreferenceType.SHOW_DOC_VIEWER_BARS)
+    val askForRating = getPreference(key = BooleanPreferenceType.ASK_FOR_RATING)
 
     private val _coverCleanupState = MutableStateFlow(CoverCleanupUiState())
     val coverCleanupState: StateFlow<CoverCleanupUiState> = _coverCleanupState
