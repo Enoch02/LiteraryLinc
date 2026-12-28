@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -53,6 +52,8 @@ import androidx.work.WorkInfo
 import com.enoch02.more.settings.components.DialogSettingItem
 import com.enoch02.more.settings.components.SwitchSettingItem
 import com.enoch02.resources.LLString
+import com.enoch02.resources.composables.DialogListCard
+import com.enoch02.resources.composables.DialogListItem
 import com.enoch02.resources.workers.PROGRESS_KEY
 import com.enoch02.resources.archive.convert.CbrConversionReason
 import com.enoch02.settings.SettingsRepository
@@ -218,25 +219,16 @@ private fun CbrConversionResultDialog(
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(text = stringResource(LLString.cbrConversionDialogFailures))
                     Spacer(modifier = Modifier.height(4.dp))
-                    Card {
-                        LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
-                            itemsIndexed(result.failures) { index, failure ->
-                                ListItem(
-                                    content = {
-                                        Text(text = failure.fileName, maxLines = 1)
-                                    },
-                                    supportingContent = {
-                                        Text(
-                                            text = stringResource(
-                                                failure.reason.messageResource()
-                                            )
-                                        )
-                                    }
-                                )
-                                if (index != result.failures.lastIndex) {
-                                    HorizontalDivider()
-                                }
-                            }
+                    DialogListCard {
+                        itemsIndexed(result.failures) { index, failure ->
+                            DialogListItem(
+                                headline = failure.fileName,
+                                headlineMaxLines = 1,
+                                supportingText = stringResource(
+                                    failure.reason.messageResource()
+                                ),
+                                showDivider = index != result.failures.lastIndex
+                            )
                         }
                     }
                 }
