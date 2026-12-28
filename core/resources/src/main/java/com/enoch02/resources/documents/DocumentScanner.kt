@@ -16,6 +16,7 @@ import com.enoch02.resources.archive.convert.cleanStaleCbrCacheFiles
 import com.enoch02.resources.archive.convert.deleteStaleCbrStagedTempFile
 import com.enoch02.resources.createProgressNotification
 import com.enoch02.resources.createProgressNotificationChannel
+import com.enoch02.settings.ReaderPreferencesRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -52,6 +53,7 @@ internal data class CbrConversionSummary(
 internal suspend fun scanDocuments(
     context: Context,
     documentDao: DocumentDao,
+    readerPreferencesRepository: ReaderPreferencesRepository,
     notificationId: Int,
     convertCbrToCbz: Boolean,
     reportProgress: suspend (Int) -> Unit,
@@ -75,6 +77,10 @@ internal suspend fun scanDocuments(
         }
         hiddenFolderDocuments.forEach { document ->
             document.contentUri?.let { uri -> documentDao.deleteDocument(uri.toString()) }
+            readerPreferencesRepository.clearDocumentOverrides(
+                documentId = document.id,
+                uri = document.contentUri?.toString(),
+            )
         }
 
         val persistedUriPermissions = context.contentResolver.persistedUriPermissions

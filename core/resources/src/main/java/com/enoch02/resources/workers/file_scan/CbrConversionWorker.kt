@@ -19,6 +19,7 @@ import com.enoch02.resources.documents.SeriesResolutionService
 import com.enoch02.resources.documents.scanDocuments
 import com.enoch02.resources.makeStatusNotification
 import com.enoch02.resources.workers.PROGRESS_KEY
+import com.enoch02.settings.ReaderPreferencesRepository
 import com.enoch02.settings.SettingsRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -32,6 +33,7 @@ class CbrConversionWorker @AssistedInject constructor(
     @Assisted parameters: WorkerParameters,
     private val documentDao: DocumentDao,
     private val settingsRepository: SettingsRepository,
+    private val readerPreferencesRepository: ReaderPreferencesRepository,
     private val seriesResolutionService: SeriesResolutionService
 ) : CoroutineWorker(ctx, parameters) {
     override suspend fun doWork(): Result {
@@ -48,6 +50,7 @@ class CbrConversionWorker @AssistedInject constructor(
             val summary = scanDocuments(
                 context = applicationContext,
                 documentDao = documentDao,
+                readerPreferencesRepository = readerPreferencesRepository,
                 notificationId = CBR_CONVERSION_NOTIFICATION_ID,
                 convertCbrToCbz = true,
                 reportProgress = { progress ->
