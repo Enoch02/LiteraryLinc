@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
@@ -40,6 +41,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +59,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -75,13 +78,13 @@ import com.composables.core.rememberScrollAreaState
 import com.enoch02.resources.mupdf.model.Item
 import com.enoch02.resources.mupdf.model.SearchResult
 import com.enoch02.settings.ReadingDirection
-import com.enoch02.settings.ReadingMode
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.LLDocumentActivity
 import com.enoch02.viewer.model.ComicInfoLoadState
 import com.enoch02.viewer.LLDocumentViewModel
 import com.enoch02.viewer.model.ContentState
 import com.enoch02.viewer.model.PageImageExport
+import com.enoch02.viewer.model.effectiveReadingMode
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.rememberZoomableState
@@ -166,9 +169,11 @@ fun DocumentView(
                 }
 
                 val pageCount = viewModel.pageCount
-                val readingMode = readerPreferences.readingMode
-                    .takeIf { viewModel.documentFormatCapabilities.supports(it) }
-                    ?: ReadingMode.SINGLE_PAGE
+                val readingMode = effectiveReadingMode(
+                    capabilities = viewModel.documentFormatCapabilities,
+                    requested = readerPreferences.readingMode,
+                    viewportWidthDp = LocalConfiguration.current.screenWidthDp,
+                )
                 val readingDirection = readerPreferences.readingDirection
                 val pagerHost = rememberReaderPagerHostState(
                     pageCount = pageCount,
@@ -233,120 +238,126 @@ fun DocumentView(
                             pageSpacing = 8.dp,
                             reverseLayout = readingDirection == ReadingDirection.RIGHT_TO_LEFT,
                         ) { _, group ->
-                            val pageIndex = group.leadingPage
-                            val zoomState = rememberZoomableState(
-                                zoomSpec = ZoomSpec(maxZoomFactor = 3f)
-                            )
-                            var pageContainerSize by remember {
-                                mutableStateOf(IntSize.Zero)
-                            }
-                            var pageReady by remember(pageIndex) {
-                                mutableStateOf(false)
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clipToBounds()
-                                    .zoomable(
-                                        state = zoomState,
-                                        onClick = { showBars = !showBars },
-                                    )
-                                    .onGloballyPositioned { coordinates ->
-                                        pageContainerSize = coordinates.size
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                PageTileCanvas(
-                                    viewModel = viewModel,
-                                    pageIndex = pageIndex,
-                                    zoomState = zoomState,
-                                    modifier = Modifier.fillMaxSize(),
-                                    onPageReady = { pageReady = it },
-                                )
-
-                                if (pageReady) {
-                                    val pageBounds = viewModel.getPageBounds(pageIndex)
-
-                                    if (viewModel.showSearchResults) {
-                                        pageContainerSize.let { size ->
-                                            val pageSize = IntSize(
-                                                width = pageBounds.first,
-                                                height = pageBounds.second
-                                            )
-
-                                            SearchHighlights(
-                                                searchResults = searchResults.filter { it.pageNumber == pageIndex },
-                                                originalPageSize = pageSize,
-                                                containerSize = size,
-                                                highlightColor = Color.Yellow.copy(
-                                                    alpha = 0.7f
-                                                )
-                                            )
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                group.visualPages(readingDirection).forEach { pageIndex ->
+                                    key(pageIndex) {
+                                        val zoomState = rememberZoomableState(
+                                            zoomSpec = ZoomSpec(maxZoomFactor = 3f)
+                                        )
+                                        var pageContainerSize by remember {
+                                            mutableStateOf(IntSize.Zero)
                                         }
-                                    }
+                                        var pageReady by remember(pageIndex) {
+                                            mutableStateOf(false)
+                                        }
 
-                                    if (viewModel.showLinks) {
-                                        val pageLinks =
-                                            links.find { it.page == pageIndex }
-
-                                        pageContainerSize.let { size ->
-                                            pageLinks?.links?.let {
-                                                DocumentLinkOverlay(
-                                                    links = it,
-                                                    originalPageSize = IntSize(
-                                                        width = pageBounds.first,
-                                                        height = pageBounds.second
-                                                    ),
-                                                    containerSize = size,
-                                                    onLinkClick = { link ->
-                                                        if (link.isExternal) {
-                                                            val intent =
-                                                                Intent(
-                                                                    Intent.ACTION_VIEW,
-                                                                    link.uri.toUri()
-                                                                )
-
-                                                            try {
-                                                                context.startActivity(intent)
-                                                            } catch (x: FileUriExposedException) {
-                                                                Toast.makeText(
-                                                                    context,
-                                                                    "Android does not allow following file:// link: " + link.uri,
-                                                                    Toast.LENGTH_LONG
-                                                                ).show()
-                                                            } catch (x: Throwable) {
-                                                                Toast.makeText(
-                                                                    context,
-                                                                    x.message,
-                                                                    Toast.LENGTH_LONG
-                                                                ).show()
-                                                            }
-                                                        } else {
-                                                            viewModel.pushToHistory(viewModel.currentPage)
-                                                            coroutineScope.launch {
-                                                                val pageNum =
-                                                                    viewModel.getPageIndexFromLink(
-                                                                        link
-                                                                    )
-
-                                                                pageNum?.let { num ->
-                                                                    pagerHost.scrollToPage(
-                                                                        num
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-                                                    },
-                                                    onNonLinkClick = {
-                                                        showBars = !showBars
-                                                    }
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .clipToBounds()
+                                                .zoomable(
+                                                    state = zoomState,
+                                                    onClick = { showBars = !showBars },
                                                 )
+                                                .onGloballyPositioned { coordinates ->
+                                                    pageContainerSize = coordinates.size
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            PageTileCanvas(
+                                                viewModel = viewModel,
+                                                pageIndex = pageIndex,
+                                                zoomState = zoomState,
+                                                modifier = Modifier.fillMaxSize(),
+                                                onPageReady = { pageReady = it },
+                                            )
+
+                                            if (pageReady) {
+                                                val pageBounds = viewModel.getPageBounds(pageIndex)
+
+                                                if (viewModel.showSearchResults) {
+                                                    pageContainerSize.let { size ->
+                                                        val pageSize = IntSize(
+                                                            width = pageBounds.first,
+                                                            height = pageBounds.second
+                                                        )
+
+                                                        SearchHighlights(
+                                                            searchResults = searchResults.filter { it.pageNumber == pageIndex },
+                                                            originalPageSize = pageSize,
+                                                            containerSize = size,
+                                                            highlightColor = Color.Yellow.copy(
+                                                                alpha = 0.7f
+                                                            )
+                                                        )
+                                                    }
+                                                }
+
+                                                if (viewModel.showLinks) {
+                                                    val pageLinks =
+                                                        links.find { it.page == pageIndex }
+
+                                                    pageContainerSize.let { size ->
+                                                        pageLinks?.links?.let {
+                                                            DocumentLinkOverlay(
+                                                                links = it,
+                                                                originalPageSize = IntSize(
+                                                                    width = pageBounds.first,
+                                                                    height = pageBounds.second
+                                                                ),
+                                                                containerSize = size,
+                                                                onLinkClick = { link ->
+                                                                    if (link.isExternal) {
+                                                                        val intent =
+                                                                            Intent(
+                                                                                Intent.ACTION_VIEW,
+                                                                                link.uri.toUri()
+                                                                            )
+
+                                                                        try {
+                                                                            context.startActivity(intent)
+                                                                        } catch (x: FileUriExposedException) {
+                                                                            Toast.makeText(
+                                                                                context,
+                                                                                "Android does not allow following file:// link: " + link.uri,
+                                                                                Toast.LENGTH_LONG
+                                                                            ).show()
+                                                                        } catch (x: Throwable) {
+                                                                            Toast.makeText(
+                                                                                context,
+                                                                                x.message,
+                                                                                Toast.LENGTH_LONG
+                                                                            ).show()
+                                                                        }
+                                                                    } else {
+                                                                        viewModel.pushToHistory(viewModel.currentPage)
+                                                                        coroutineScope.launch {
+                                                                            val pageNum =
+                                                                                viewModel.getPageIndexFromLink(
+                                                                                    link
+                                                                                )
+
+                                                                            pageNum?.let { num ->
+                                                                                pagerHost.scrollToPage(
+                                                                                    num
+                                                                                )
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                },
+                                                                onNonLinkClick = {
+                                                                    showBars = !showBars
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                CircularProgressIndicator()
                                             }
                                         }
                                     }
-                                } else {
-                                    CircularProgressIndicator()
                                 }
                             }
                         }

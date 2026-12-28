@@ -61,6 +61,19 @@ private val formatByExtension = mapOf(
     "cbz" to ReaderDocumentFormat.CBZ,
 )
 
+const val SPREAD_MIN_WIDTH_DP = 600
+
+fun effectiveReadingMode(
+    capabilities: DocumentFormatCapabilities,
+    requested: ReadingMode,
+    viewportWidthDp: Int,
+): ReadingMode = when {
+    !capabilities.supports(requested) -> ReadingMode.SINGLE_PAGE
+    requested == ReadingMode.DOUBLE_PAGE && viewportWidthDp < SPREAD_MIN_WIDTH_DP ->
+        ReadingMode.SINGLE_PAGE
+    else -> requested
+}
+
 fun resolveDocumentFormatCapabilities(
     documentType: String?,
     mimeType: String?,

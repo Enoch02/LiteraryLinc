@@ -223,6 +223,37 @@ class DocumentFormatCapabilitiesTest {
     }
 
     @Test
+    fun `effective reading mode gates spread by width and format capability`() {
+        val pdf = resolveDocumentFormatCapabilities("PDF", null)
+        val epub = resolveDocumentFormatCapabilities("EPUB", null)
+
+        assertEquals(
+            ReadingMode.DOUBLE_PAGE,
+            effectiveReadingMode(pdf, ReadingMode.DOUBLE_PAGE, SPREAD_MIN_WIDTH_DP),
+        )
+        assertEquals(
+            ReadingMode.DOUBLE_PAGE,
+            effectiveReadingMode(pdf, ReadingMode.DOUBLE_PAGE, SPREAD_MIN_WIDTH_DP + 100),
+        )
+        assertEquals(
+            ReadingMode.SINGLE_PAGE,
+            effectiveReadingMode(pdf, ReadingMode.DOUBLE_PAGE, SPREAD_MIN_WIDTH_DP - 1),
+        )
+        assertEquals(
+            ReadingMode.SINGLE_PAGE,
+            effectiveReadingMode(epub, ReadingMode.DOUBLE_PAGE, 1200),
+        )
+        assertEquals(
+            ReadingMode.VERTICAL_SCROLL,
+            effectiveReadingMode(epub, ReadingMode.VERTICAL_SCROLL, 360),
+        )
+        assertEquals(
+            ReadingMode.SINGLE_PAGE,
+            effectiveReadingMode(epub, ReadingMode.SINGLE_PAGE, 360),
+        )
+    }
+
+    @Test
     fun `unknown format keeps base reading modes and disables format specific features`() {
         val capabilities = resolveDocumentFormatCapabilities(null, null)
 
