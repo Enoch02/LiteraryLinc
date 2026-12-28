@@ -78,6 +78,7 @@ import com.enoch02.resources.mupdf.model.Item
 import com.enoch02.resources.mupdf.model.SearchResult
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.LLDocumentActivity
+import com.enoch02.viewer.model.ComicInfoLoadState
 import com.enoch02.viewer.LLDocumentViewModel
 import com.enoch02.viewer.model.ContentState
 import com.enoch02.viewer.model.PageImageExport
@@ -102,6 +103,11 @@ fun DocumentView(
     val volumePaging by viewModel.getPreference(SettingsRepository.BooleanPreferenceType.VOLUME_BTN_PAGING)
         .collectAsState(initial = false)
     var showDocumentInfo by remember { mutableStateOf(false) }
+    LaunchedEffect(showDocumentInfo) {
+        if (showDocumentInfo) {
+            viewModel.loadComicInfoIfNeeded()
+        }
+    }
     var exportPageIndex by remember { mutableStateOf(0) }
     val exportPageLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(PageImageExport.PNG_MIME_TYPE),
@@ -592,6 +598,7 @@ fun DocumentView(
     DocumentInfoDialog(
         info = viewModel.documentInfo,
         visible = showDocumentInfo,
+        isLoading = viewModel.comicInfoLoadState == ComicInfoLoadState.LOADING,
         onDismiss = { showDocumentInfo = false }
     )
 }

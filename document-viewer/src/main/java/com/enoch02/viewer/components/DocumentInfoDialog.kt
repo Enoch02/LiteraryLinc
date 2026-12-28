@@ -1,53 +1,64 @@
 package com.enoch02.viewer.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.enoch02.resources.composables.DialogListCard
 import com.enoch02.resources.composables.DialogListItem
-import com.enoch02.viewer.DocumentInfo
+import com.enoch02.viewer.model.DocumentInfo
+import com.enoch02.viewer.model.DocumentInfoField
+import com.enoch02.viewer.model.DocumentInfoValueKind
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 
 @Composable
-fun DocumentInfoDialog(info: DocumentInfo, visible: Boolean, onDismiss: () -> Unit) {
-    val docInfo = with(info) {
-        listOf(
-            title,
-            author,
-            subject,
-            creationDate,
-            modDate,
-            creator,
-            producer,
-            keywords,
-            encryption
-        )
-    }
-
+fun DocumentInfoDialog(
+    info: DocumentInfo,
+    visible: Boolean,
+    isLoading: Boolean = false,
+    onDismiss: () -> Unit,
+) {
     if (visible) {
+        val visibleItems = info.visibleFields()
+
         AlertDialog(
             title = { Text("Document Information") },
             text = {
-                val visibleItems = docInfo.mapIndexedNotNull { index, value ->
-                    value.takeIf { it.isNotBlank() }?.let { index to it }
-                }
+                when {
+                    isLoading -> Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator()
+                    }
 
-                DialogListCard {
-                    itemsIndexed(visibleItems) { itemIndex, (originalIndex, infoItem) ->
-                        DialogListItem(
-                            headline = resolveLabelFor(originalIndex),
-                            supportingText = if (infoItem.startsWith("D")) {
-                                parsePdfDate(infoItem)
-                            } else {
-                                infoItem
-                            },
-                            showDivider = itemIndex != visibleItems.lastIndex
-                        )
+                    visibleItems.isEmpty() -> Text("No document information available")
+
+                    else -> DialogListCard {
+                        itemsIndexed(visibleItems) { itemIndex, field ->
+                            DialogListItem(
+                                headline = field.label,
+                                supportingText = if (field.kind == DocumentInfoValueKind.PDF_DATE) {
+                                    parsePdfDate(field.value)
+                                } else {
+                                    field.value
+                                },
+                                showDivider = itemIndex != visibleItems.lastIndex
+                            )
+                        }
                     }
                 }
             },
@@ -59,21 +70,6 @@ fun DocumentInfoDialog(info: DocumentInfo, visible: Boolean, onDismiss: () -> Un
             },
             onDismissRequest = onDismiss
         )
-    }
-}
-
-private fun resolveLabelFor(index: Int): String {
-    return when (index) {
-        0 -> "Title"
-        1 -> "Author"
-        2 -> "Subject"
-        3 -> "Creation Date"
-        4 -> "Modification Date"
-        5 -> "PDF Creator"
-        6 -> "PDF Producer"
-        7 -> "Keywords"
-        8 -> "Encryption"
-        else -> ""
     }
 }
 
@@ -101,7 +97,13 @@ private fun parsePdfDate(pdfDate: String): String {
 @Composable
 private fun Preview() {
     DocumentInfoDialog(
-        info = DocumentInfo(title = "Title", author = "Me", "IDK"),
+        info = DocumentInfo(
+            listOf(
+                DocumentInfoField("Title", "Title"),
+                DocumentInfoField("Author", "Me"),
+                DocumentInfoField("Subject", "IDK"),
+            )
+        ),
         visible = true,
         onDismiss = { }
     )

@@ -9,7 +9,7 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
 import java.util.Locale
 
-private const val MAX_COMIC_INFO_BYTES = 1024L * 1024
+internal const val MAX_COMIC_INFO_BYTES = 1024L * 1024
 
 data class ComicSeriesMetadata(
     val seriesName: String,
