@@ -39,6 +39,7 @@ import com.enoch02.viewer.model.ChapterProgress
 import com.enoch02.viewer.model.ContentState
 import com.enoch02.viewer.model.DocumentProgress
 import com.enoch02.viewer.model.PageImageExport
+import com.enoch02.viewer.model.RatingPromptPolicy
 import com.enoch02.viewer.rendering.ImageFolderPageRenderer
 import com.enoch02.viewer.rendering.MuPdfPageTileRenderer
 import com.enoch02.viewer.rendering.PagePixelSize
@@ -738,7 +739,14 @@ class LLDocumentViewModel @Inject constructor(
                 if (isComplete && theBook.dateCompleted == null) {
                     readingProgressManager.incrementReadingGoalProgress()
 
-                    if (theBook.personalRating == 0) {
+                    val askForRatingEnabled = settingsRepository
+                        .getPreference(SettingsRepository.BooleanPreferenceType.ASK_FOR_RATING)
+                        .first()
+                    if (RatingPromptPolicy.shouldShowPrompt(
+                            askForRatingEnabled = askForRatingEnabled,
+                            personalRating = theBook.personalRating,
+                        )
+                    ) {
                         _askForRating.value = true
                     }
                 }

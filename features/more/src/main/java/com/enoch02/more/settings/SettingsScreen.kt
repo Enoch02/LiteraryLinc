@@ -24,14 +24,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.enoch02.more.settings.components.ConfirmationSettingItem
 import com.enoch02.more.settings.components.SwitchSettingItem
 import com.enoch02.resources.LLString
 import com.enoch02.settings.SettingsRepository
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(navController: NavController, viewModel: SettingViewModel = hiltViewModel()) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -41,6 +40,7 @@ fun SettingsScreen(navController: NavController, viewModel: SettingViewModel = h
     val dynamicColors by viewModel.dynamicColors.collectAsState(false)
     val volumeButtonPaging by viewModel.volumeButtonPaging.collectAsState(false)
     val showDocViewerBars by viewModel.showDocViewerBars.collectAsState(false)
+    val askForRating by viewModel.askForRating.collectAsState(true)
     val coverCleanupState by viewModel.coverCleanupState.collectAsState()
 
     LaunchedEffect(Unit) {
@@ -166,6 +166,18 @@ fun SettingsScreen(navController: NavController, viewModel: SettingViewModel = h
                                             onCheckChanged = {
                                                 viewModel.switchPreference(
                                                     key = SettingsRepository.BooleanPreferenceType.SHOW_DOC_VIEWER_BARS,
+                                                    newValue = it
+                                                )
+                                            }
+                                        )
+
+                                        SwitchSettingItem(
+                                            label = stringResource(LLString.askForRating),
+                                            description = stringResource(LLString.askForRatingDesc),
+                                            checked = askForRating,
+                                            onCheckChanged = {
+                                                viewModel.switchPreference(
+                                                    key = SettingsRepository.BooleanPreferenceType.ASK_FOR_RATING,
                                                     newValue = it
                                                 )
                                             }
