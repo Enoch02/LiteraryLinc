@@ -340,6 +340,9 @@ private fun ScreenContent(
                                             ) {
                                                 ReaderSeriesHeader(
                                                     group = group,
+                                                    coverPath = group.items.firstOrNull()
+                                                        ?.cover
+                                                        ?.let { covers[it] },
                                                     expanded = isExpanded,
                                                     onToggle = {
                                                         expandedSeries[group.normalizedName] =
