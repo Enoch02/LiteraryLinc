@@ -125,8 +125,8 @@ private fun readComicInfoBytes(zip: ZipFile): ByteArray? {
     }
 }
 
-internal fun readComicInfoMetadata(zip: ZipFile): ComicInfoMetadata? =
+internal fun readComicInfoMetadataFromZip(zip: ZipFile): ComicInfoMetadata? =
     parseComicInfoMetadataBytes(readComicInfoBytes(zip))
 
-internal fun readComicInfoMetadata(context: Context, uri: Uri): ComicInfoMetadata? =
-    readWithZipFromUri(context, uri) { zip -> readComicInfoMetadata(zip) }
+fun readComicInfoMetadata(context: Context, uri: Uri): ComicInfoMetadata? =
+    readWithZipFromUri(context, uri) { zip -> readComicInfoMetadataFromZip(zip) }

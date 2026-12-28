@@ -28,6 +28,7 @@ import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.chaptersTrackable
 import com.enoch02.database.model.isImageFolderDocument
 import com.enoch02.database.util.currentDateEpochMillis
+import com.enoch02.resources.archive.readComicInfoMetadata
 import com.enoch02.resources.documents.listImageFolderImageUris
 import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.model.Item
@@ -37,10 +38,14 @@ import com.enoch02.series.SeriesNavigation
 import com.enoch02.settings.ReadingProgressManager
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.model.ChapterProgress
+import com.enoch02.viewer.model.ComicInfoLoadState
 import com.enoch02.viewer.model.ContentState
 import com.enoch02.viewer.model.DocumentInfo
 import com.enoch02.viewer.model.DocumentInfoField
+import com.enoch02.viewer.model.comicInfoDocumentInfo
+import com.enoch02.viewer.model.isComicDocumentForMetadata
 import com.enoch02.viewer.model.pdfDocumentInfo
+import com.enoch02.viewer.model.shouldLoadComicInfo
 import com.enoch02.viewer.model.DocumentProgress
 import com.enoch02.viewer.model.PageImageExport
 import com.enoch02.viewer.model.RatingPromptPolicy
@@ -86,6 +91,7 @@ private data class LoadedDocumentContent(
     val hasOutline: Boolean,
     val chapterStartPages: List<Int>,
     val documentInfo: DocumentInfo,
+    val isComicDocument: Boolean,
 )
 
 data class PageTileRegion(
@@ -130,6 +136,8 @@ class LLDocumentViewModel @Inject constructor(
     var searchInProgress by mutableStateOf(false)
     var documentLinks by mutableStateOf(emptyList<LinkItem>())
     var showLinks by mutableStateOf(false)
+    var comicInfoLoadState by mutableStateOf(ComicInfoLoadState.IDLE)
+        private set
 
     var requiresPassword by mutableStateOf(false)
     var password by mutableStateOf("")
@@ -160,6 +168,10 @@ class LLDocumentViewModel @Inject constructor(
     private val imageFolderRenderers = mutableMapOf<Int, ImageFolderPageRenderer>()
     private var imageFolderPages: List<Uri> = emptyList()
     private var contentResolver: ContentResolver? = null
+    private var appContext: Context? = null
+    private var documentUri: Uri? = null
+    private var currentMimeType: String? = null
+    private var isComicDocument = false
     private val pageTileCache = PageTileBitmapCache()
     private val updateJobMutex = Mutex()
     private var linksLoaded = false
@@ -176,6 +188,11 @@ class LLDocumentViewModel @Inject constructor(
         docKey = uri.toString()
         documentId = id
         contentResolver = context.contentResolver
+        appContext = context.applicationContext
+        documentUri = uri
+        currentMimeType = mimeType
+        isComicDocument = false
+        comicInfoLoadState = ComicInfoLoadState.IDLE
         chapterStartPages = emptyList()
         deviceWidth = context.resources.displayMetrics.widthPixels
         linksJob?.cancel()
@@ -288,6 +305,7 @@ class LLDocumentViewModel @Inject constructor(
     }
 
     private suspend fun openDocument(context: Context, uri: Uri, size: Long, mimetype: String) {
+        currentMimeType = mimetype
         try {
             val cr: ContentResolver = context.contentResolver
             var buf: ByteArray? = null
@@ -396,6 +414,12 @@ class LLDocumentViewModel @Inject constructor(
                 pageCount = pageCount,
             )
             val info = readDocumentInfo(openedDocument)
+            val isComic = isComicDocumentForMetadata(
+                documentType = documentType,
+                mimeType = currentMimeType,
+                uri = docKey,
+                displayName = docTitle,
+            )
             LoadedDocumentContent(
                 pageCount = pageCount,
                 currentPage = initialPage,
@@ -403,6 +427,7 @@ class LLDocumentViewModel @Inject constructor(
                 hasOutline = outlineResult.hasOutline,
                 chapterStartPages = chapterStartPages,
                 documentInfo = info,
+                isComicDocument = isComic,
             )
         }
 
@@ -415,6 +440,8 @@ class LLDocumentViewModel @Inject constructor(
             flatOutline.clear()
             flatOutline.addAll(loaded.outline)
             _documentInfo.value = loaded.documentInfo
+            isComicDocument = loaded.isComicDocument
+            comicInfoLoadState = ComicInfoLoadState.IDLE
             cachedDocumentTitle = loaded.documentInfo.fields.firstOrNull { it.label == "Title" }?.value?.ifBlank { docTitle } ?: docTitle
             linksJob?.cancel()
             linksJob = null
@@ -463,6 +490,34 @@ class LLDocumentViewModel @Inject constructor(
             if (node.down != null) {
                 flattenOutlineNodes(document, node.down, "$indent    ", items, topLevelItems)
             }
+        }
+    }
+
+    fun loadComicInfoIfNeeded() {
+        if (!shouldLoadComicInfo(isComicDocument, comicInfoLoadState)) return
+        val context = appContext
+        val uri = documentUri
+        if (context == null || uri == null) {
+            comicInfoLoadState = ComicInfoLoadState.LOADED
+            return
+        }
+
+        comicInfoLoadState = ComicInfoLoadState.LOADING
+        viewModelScope.launch {
+            val metadata = withContext(Dispatchers.IO) {
+                try {
+                    readComicInfoMetadata(context, uri)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "loadComicInfoIfNeeded: ${e.message}")
+                    null
+                }
+            }
+            if (metadata != null) {
+                _documentInfo.value = comicInfoDocumentInfo(metadata)
+            }
+            comicInfoLoadState = ComicInfoLoadState.LOADED
         }
     }
 

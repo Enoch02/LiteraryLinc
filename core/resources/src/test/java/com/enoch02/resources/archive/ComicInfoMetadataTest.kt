@@ -161,7 +161,7 @@ class ComicInfoMetadataTest {
         try {
             val channel = FileChannel.open(file.toPath(), StandardOpenOption.READ)
             openZipFile(channel).use { zip ->
-                val metadata = readComicInfoMetadata(zip)
+                val metadata = readComicInfoMetadataFromZip(zip)
                 assertEquals("Zip Title", metadata?.title)
                 assertEquals("Zip Series", metadata?.series)
             }
@@ -180,7 +180,7 @@ class ComicInfoMetadataTest {
         try {
             val channel = FileChannel.open(file.toPath(), StandardOpenOption.READ)
             openZipFile(channel).use { zip ->
-                assertNull(readComicInfoMetadata(zip))
+                assertNull(readComicInfoMetadataFromZip(zip))
             }
         } finally {
             file.delete()
