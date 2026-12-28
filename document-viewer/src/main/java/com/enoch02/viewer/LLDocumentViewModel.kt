@@ -33,6 +33,7 @@ import com.enoch02.resources.mupdf.ContentInputStream
 import com.enoch02.resources.mupdf.model.Item
 import com.enoch02.resources.mupdf.model.LinkItem
 import com.enoch02.resources.mupdf.model.SearchResult
+import com.enoch02.series.SeriesNavigation
 import com.enoch02.settings.ReadingProgressManager
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.model.ChapterProgress
@@ -137,6 +138,8 @@ class LLDocumentViewModel @Inject constructor(
     val showRereadDialog by _showRereadDialog
     private var _askForRating = mutableStateOf(false)
     val askForRating by _askForRating
+    private var _nextSeriesDocument = mutableStateOf<LLDocument?>(null)
+    val nextSeriesDocument by _nextSeriesDocument
 
     private var cachedDocumentTitle by mutableStateOf("")
     private var docTitle = ""
@@ -695,6 +698,10 @@ class LLDocumentViewModel @Inject constructor(
                     if (doc.autoTrackable) {
                         updateBookListEntry(modifiedDocument, pagerIndex)
                     }
+
+                    if (!doc.isRead && modifiedDocument.isRead) {
+                        offerNextSeriesDocument(modifiedDocument)
+                    }
                 }
             }
         }
@@ -998,6 +1005,28 @@ class LLDocumentViewModel @Inject constructor(
 
     fun closeRatingDialog() {
         _askForRating.value = false
+    }
+
+    private suspend fun offerNextSeriesDocument(document: LLDocument) {
+        val nextDocument = SeriesNavigation.nextDocument(
+            current = document,
+            documents = documentDao.getDocumentsNonFlow(),
+        )?.takeIf { it.contentUri != null }
+
+        if (nextDocument != null) {
+            _nextSeriesDocument.value = nextDocument
+        }
+    }
+
+    fun closeNextSeriesDialog() {
+        _nextSeriesDocument.value = null
+    }
+
+    suspend fun prepareNextSeriesDocument(): LLDocument? {
+        updateDocumentData()
+        val nextDocument = _nextSeriesDocument.value
+        _nextSeriesDocument.value = null
+        return nextDocument
     }
 
     private fun releasePageTileResourcesLocked() {
