@@ -17,11 +17,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import com.enoch02.settings.PageScaleMode
 import com.enoch02.viewer.LLDocumentViewModel
 import com.enoch02.viewer.PageTileFrame
 import com.enoch02.viewer.PageTileRegion
+import com.enoch02.viewer.rendering.PagePlacement
+import com.enoch02.viewer.rendering.computePagePlacement
 import com.enoch02.viewer.rendering.computeTileDestination
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
@@ -36,7 +41,6 @@ import me.saket.telephoto.zoomable.spatial.CoordinateSpace
 import me.saket.telephoto.zoomable.spatial.SpatialRect
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.min
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(FlowPreview::class)
@@ -46,10 +50,35 @@ internal fun PageTileCanvas(
     pageIndex: Int,
     zoomState: ZoomableState,
     modifier: Modifier = Modifier,
+    scaleMode: PageScaleMode = PageScaleMode.FIT_SCREEN,
     onPageReady: (Boolean) -> Unit,
 ) {
     var baseFrame by remember(pageIndex) { mutableStateOf<PageTileFrame?>(null) }
     var detailFrame by remember(pageIndex) { mutableStateOf<PageTileFrame?>(null) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+
+    val placement = remember(baseFrame?.pageSize, canvasSize, scaleMode) {
+        val pageSize = baseFrame?.pageSize ?: return@remember null
+        computePagePlacement(
+            pageWidth = pageSize.width,
+            pageHeight = pageSize.height,
+            viewportWidth = canvasSize.width.toFloat(),
+            viewportHeight = canvasSize.height.toFloat(),
+            scaleMode = scaleMode,
+        )
+    }
+    val contentLocation = remember(placement) {
+        placement?.let { PageContentLocation(it) }
+    }
+    val contentAlignment = remember(placement, canvasSize, scaleMode) {
+        when {
+            scaleMode == PageScaleMode.FIT_WIDTH &&
+                placement != null &&
+                placement.height < canvasSize.height -> Alignment.Center
+            scaleMode == PageScaleMode.FIT_WIDTH -> Alignment.TopCenter
+            else -> Alignment.Center
+        }
+    }
 
     LaunchedEffect(viewModel, pageIndex) {
         val frame = viewModel.renderPageTiles(pageIndex, scale = 1)
@@ -58,15 +87,10 @@ internal fun PageTileCanvas(
     }
 
     SideEffect {
-        baseFrame?.pageSize?.let { pageSize ->
-            zoomState.contentScale = ContentScale.Fit
-            zoomState.contentAlignment = Alignment.Center
-            zoomState.setContentLocation(
-                ZoomableContentLocation.scaledInsideAndCenterAligned(
-                    Size(pageSize.width.toFloat(), pageSize.height.toFloat())
-                )
-            )
-        }
+        val location = contentLocation ?: return@SideEffect
+        zoomState.contentScale = ContentScale.None
+        zoomState.contentAlignment = contentAlignment
+        zoomState.setContentLocation(location)
     }
 
     LaunchedEffect(viewModel, pageIndex, baseFrame, zoomState) {
@@ -87,10 +111,13 @@ internal fun PageTileCanvas(
             }
     }
 
-    Canvas(modifier = modifier) {
+    Canvas(
+        modifier = modifier.onSizeChanged { canvasSize = it }
+    ) {
         val base = baseFrame ?: return@Canvas
-        drawPageTiles(base, base.pageSize)
-        detailFrame?.let { drawPageTiles(it, base.pageSize) }
+        val pagePlacement = placement ?: return@Canvas
+        drawPageTiles(base, base.pageSize, pagePlacement)
+        detailFrame?.let { drawPageTiles(it, base.pageSize, pagePlacement) }
     }
 }
 
@@ -130,24 +157,22 @@ private fun resolveTileRequest(
     return TileRequest(scale, region)
 }
 
-private fun DrawScope.drawPageTiles(frame: PageTileFrame, baseSize: com.enoch02.viewer.rendering.PagePixelSize) {
-    val fitScale = min(size.width / baseSize.width, size.height / baseSize.height)
-    if (fitScale <= 0f) return
-
-    val pageWidth = baseSize.width * fitScale
-    val pageHeight = baseSize.height * fitScale
-    val pageLeft = (size.width - pageWidth) / 2f
-    val pageTop = (size.height - pageHeight) / 2f
+private fun DrawScope.drawPageTiles(
+    frame: PageTileFrame,
+    baseSize: com.enoch02.viewer.rendering.PagePixelSize,
+    placement: PagePlacement,
+) {
+    if (placement.width <= 0f || placement.height <= 0f) return
 
     frame.tiles.forEach { rendered ->
         val destination = computeTileDestination(
             tile = rendered.tile,
             basePageSize = baseSize,
             frameScale = frame.scale,
-            pageLeft = pageLeft,
-            pageTop = pageTop,
-            pageWidth = pageWidth,
-            pageHeight = pageHeight,
+            pageLeft = placement.left,
+            pageTop = placement.top,
+            pageWidth = placement.width,
+            pageHeight = placement.height,
         )
         drawImage(
             image = rendered.bitmap.asImageBitmap(),
@@ -164,3 +189,18 @@ private data class TileRequest(
     val scale: Int,
     val region: PageTileRegion,
 )
+
+private class PageContentLocation(
+    private val placement: PagePlacement,
+) : ZoomableContentLocation {
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun size(layoutSize: Size): Size = Size(placement.width, placement.height)
+
+    override fun location(layoutSize: Size, direction: LayoutDirection): Rect =
+        Rect(
+            left = placement.left,
+            top = placement.top,
+            right = placement.left + placement.width,
+            bottom = placement.top + placement.height,
+        )
+}

@@ -37,6 +37,10 @@
     <string name="reading_mode_vertical">Vertical scroll</string>
     <string name="reading_mode_unavailable">Not available for this format</string>
     <string name="reading_mode_double_narrow">Falls back to single page on narrow screens</string>
+    <string name="page_scale">Page scaling</string>
+    <string name="page_scale_fit_screen">Fit screen</string>
+    <string name="page_scale_fit_width">Fit width</string>
+    <string name="page_scale_fit_height">Fit height</string>
     <string name="keep_cover_single">Keep cover single</string>
     <string name="keep_cover_single_description">Show the first page alone in double-page mode</string>
     <string name="apply_to_series">Apply to series</string>

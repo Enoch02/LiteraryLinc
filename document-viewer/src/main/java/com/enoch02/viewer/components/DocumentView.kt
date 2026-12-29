@@ -79,6 +79,7 @@ import com.composables.core.rememberScrollAreaState
 import com.enoch02.resources.mupdf.model.Item
 import com.enoch02.resources.mupdf.model.LinkItem
 import com.enoch02.resources.mupdf.model.SearchResult
+import com.enoch02.settings.PageScaleMode
 import com.enoch02.settings.ReadingDirection
 import com.enoch02.settings.ReadingMode
 import com.enoch02.settings.SettingsRepository
@@ -330,6 +331,7 @@ fun DocumentView(
                                                 links = links,
                                                 onToggleBars = { showBars = !showBars },
                                                 onLinkClick = onLinkClick,
+                                                pageScaleMode = readerPreferences.pageScaleMode,
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .fillMaxHeight(),
@@ -438,6 +440,11 @@ fun DocumentView(
                         onReadingModeChange = { mode ->
                             viewModel.updateDocumentReaderPreferences { current ->
                                 current.copy(readingMode = mode)
+                            }
+                        },
+                        onPageScaleModeChange = { scaleMode ->
+                            viewModel.updateDocumentReaderPreferences { current ->
+                                current.copy(pageScaleMode = scaleMode)
                             }
                         },
                         onKeepCoverSingleChange = { keepCoverSingle ->
@@ -669,6 +676,7 @@ private fun VerticalReaderPage(
         links = links,
         onToggleBars = onToggleBars,
         onLinkClick = onLinkClick,
+        pageScaleMode = PageScaleMode.FIT_WIDTH,
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(aspectRatio),
@@ -684,6 +692,7 @@ private fun ReaderPage(
     onToggleBars: () -> Unit,
     onLinkClick: (Link) -> Unit,
     modifier: Modifier = Modifier,
+    pageScaleMode: PageScaleMode = PageScaleMode.FIT_SCREEN,
 ) {
     val zoomState = rememberZoomableState(
         zoomSpec = ZoomSpec(maxZoomFactor = 3f)
@@ -712,6 +721,7 @@ private fun ReaderPage(
             pageIndex = pageIndex,
             zoomState = zoomState,
             modifier = Modifier.fillMaxSize(),
+            scaleMode = pageScaleMode,
             onPageReady = { pageReady = it },
         )
 

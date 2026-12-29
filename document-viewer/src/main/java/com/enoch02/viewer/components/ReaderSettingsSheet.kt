@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.enoch02.settings.PageScaleMode
 import com.enoch02.settings.ReaderPreferences
 import com.enoch02.settings.ReadingDirection
 import com.enoch02.settings.ReadingMode
@@ -37,6 +38,7 @@ fun ReaderSettingsSheet(
     viewportWidthDp: Int,
     onReadingDirectionChange: (ReadingDirection) -> Unit,
     onReadingModeChange: (ReadingMode) -> Unit,
+    onPageScaleModeChange: (PageScaleMode) -> Unit,
     onKeepCoverSingleChange: (Boolean) -> Unit,
     onApplyToSeries: (() -> Unit)? = null,
     onDismissRequest: () -> Unit,
@@ -48,6 +50,7 @@ fun ReaderSettingsSheet(
             viewportWidthDp = viewportWidthDp,
             onReadingDirectionChange = onReadingDirectionChange,
             onReadingModeChange = onReadingModeChange,
+            onPageScaleModeChange = onPageScaleModeChange,
             onKeepCoverSingleChange = onKeepCoverSingleChange,
             onApplyToSeries = onApplyToSeries,
         )
@@ -61,6 +64,7 @@ private fun ReaderSettingsContent(
     viewportWidthDp: Int,
     onReadingDirectionChange: (ReadingDirection) -> Unit,
     onReadingModeChange: (ReadingMode) -> Unit,
+    onPageScaleModeChange: (PageScaleMode) -> Unit,
     onKeepCoverSingleChange: (Boolean) -> Unit,
     onApplyToSeries: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -186,6 +190,47 @@ private fun ReaderSettingsContent(
             )
         }
 
+        item {
+            ListItem(
+                overlineContent = {
+                    Text(
+                        text = stringResource(R.string.page_scale),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                },
+                content = {
+                    Column {
+                        PageScaleMode.entries.forEach { scaleMode ->
+                            val label = when (scaleMode) {
+                                PageScaleMode.FIT_SCREEN -> stringResource(R.string.page_scale_fit_screen)
+                                PageScaleMode.FIT_WIDTH -> stringResource(R.string.page_scale_fit_width)
+                                PageScaleMode.FIT_HEIGHT -> stringResource(R.string.page_scale_fit_height)
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = scaleMode == preferences.pageScaleMode,
+                                        onClick = { onPageScaleModeChange(scaleMode) },
+                                    )
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = scaleMode == preferences.pageScaleMode,
+                                    onClick = null,
+                                )
+                                Text(
+                                    text = label,
+                                    modifier = Modifier.padding(start = 12.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            )
+        }
+
         if (capabilities.supportsSpread) {
             item {
                 ListItem(
@@ -241,6 +286,7 @@ private fun ReaderSettingsSheetPreview() {
             viewportWidthDp = 800,
             onReadingDirectionChange = {},
             onReadingModeChange = {},
+            onPageScaleModeChange = {},
             onKeepCoverSingleChange = {},
             onApplyToSeries = null,
         )
