@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -88,8 +90,10 @@ import com.enoch02.viewer.LLDocumentViewModel
 import com.enoch02.viewer.R
 import com.enoch02.viewer.model.ComicInfoLoadState
 import com.enoch02.viewer.model.ContentState
+import com.enoch02.viewer.model.NextEntryPromptPolicy
 import com.enoch02.viewer.model.PageImageExport
 import com.enoch02.viewer.model.effectiveReadingMode
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.rememberZoomableState
@@ -205,6 +209,12 @@ fun DocumentView(
                 val currentReaderPage = verticalHost?.currentPage
                     ?: pagerHost?.currentPage
                     ?: 0
+                var visibleReaderPages by remember(useVerticalScroll, pagerHost, verticalHost) {
+                    mutableStateOf(
+                        verticalHost?.let { host -> listOf(host.currentPage) }
+                            ?: pagerHost?.currentGroup?.pages.orEmpty()
+                    )
+                }
                 val navigateToPage: suspend (Int) -> Unit = { page ->
                     if (verticalHost != null) {
                         verticalHost.scrollToPage(page)
@@ -217,6 +227,23 @@ fun DocumentView(
                         verticalHost.scrollToAdjacentPage(forward)
                     } else {
                         pagerHost?.scrollToAdjacentPage(forward)
+                    }
+                }
+                val openNextSeriesEntry: () -> Unit = {
+                    coroutineScope.launch {
+                        val next = viewModel.prepareNextSeriesDocument()
+                            ?: return@launch
+                        val uri = next.contentUri ?: return@launch
+                        val intent = Intent(
+                            context,
+                            LLDocumentActivity::class.java
+                        ).apply {
+                            action = Intent.ACTION_VIEW
+                            data = uri
+                            putExtra("id", next.id)
+                        }
+                        context.startActivity(intent)
+                        closeViewAction()
                     }
                 }
                 val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -250,14 +277,45 @@ fun DocumentView(
                     }
                 }
 
-                LaunchedEffect(useVerticalScroll, pagerHost, verticalHost) {
-                    // Collect the current page index whenever it changes
-                    snapshotFlow {
-                        verticalHost?.currentPage ?: pagerHost?.currentPage ?: 0
-                    }.collect { currentPage ->
-                        viewModel.currentPage = currentPage
-                        viewModel.updateDocumentData()
+                val nextSeriesDocument = viewModel.nextSeriesDocument
+                var lastNextSeriesDocumentName by remember { mutableStateOf("") }
+                LaunchedEffect(nextSeriesDocument) {
+                    if (nextSeriesDocument != null) {
+                        lastNextSeriesDocumentName = nextSeriesDocument.name
                     }
+                }
+                val showNextSeriesEntry = NextEntryPromptPolicy.shouldShow(
+                    pageCount = pageCount,
+                    visiblePages = visibleReaderPages,
+                    hasNextDocument = nextSeriesDocument != null,
+                    ratingPromptVisible = viewModel.askForRating,
+                )
+                val nextSeriesDocumentName =
+                    nextSeriesDocument?.name ?: lastNextSeriesDocumentName
+
+                LaunchedEffect(useVerticalScroll, pagerHost, verticalHost, pageCount) {
+                    snapshotFlow {
+                        val currentPage = verticalHost?.currentPage
+                            ?: pagerHost?.currentPage
+                            ?: 0
+                        val visiblePages = if (verticalHost != null) {
+                            verticalHost.visiblePages()
+                        } else {
+                            pagerHost?.currentGroup?.pages.orEmpty()
+                        }
+                        currentPage to visiblePages
+                    }
+                        .distinctUntilChanged()
+                        .collect { (currentPage, visiblePages) ->
+                            visibleReaderPages = visiblePages
+                            viewModel.currentPage = currentPage
+                            viewModel.updateDocumentData(
+                                atEnd = NextEntryPromptPolicy.isLastPageVisible(
+                                    pageCount,
+                                    visiblePages,
+                                ),
+                            )
+                        }
                 }
 
                 if (volumePaging) {
@@ -424,6 +482,23 @@ fun DocumentView(
                                 }
                             )
                         }
+
+                        NextSeriesEntryOverlay(
+                            visible = showNextSeriesEntry,
+                            nextDocumentName = nextSeriesDocumentName,
+                            onOpenNext = openNextSeriesEntry,
+                            onDismiss = {
+                                viewModel.dismissNextSeriesEntryPrompt()
+                            },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    bottom = if (showBars) 136.dp else 16.dp,
+                                ),
+                        )
                     }
                 }
 
@@ -557,60 +632,6 @@ fun DocumentView(
                     )
                 }
 
-                viewModel.nextSeriesDocument
-                    ?.takeIf { !viewModel.askForRating }
-                    ?.let { nextDocument ->
-                        AlertDialog(
-                            onDismissRequest = {
-                                viewModel.closeNextSeriesDialog()
-                            },
-                            title = {
-                                Text(stringResource(R.string.next_in_series_title))
-                            },
-                            text = {
-                                Text(
-                                    stringResource(
-                                        R.string.next_in_series_message,
-                                        nextDocument.name
-                                    )
-                                )
-                            },
-                            confirmButton = {
-                                TextButton(
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            val next = viewModel.prepareNextSeriesDocument()
-                                                ?: return@launch
-                                            val uri = next.contentUri ?: return@launch
-                                            val intent = Intent(
-                                                context,
-                                                LLDocumentActivity::class.java
-                                            ).apply {
-                                                action = Intent.ACTION_VIEW
-                                                data = uri
-                                                putExtra("id", next.id)
-                                            }
-                                            context.startActivity(intent)
-                                            closeViewAction()
-                                        }
-                                    },
-                                    content = {
-                                        Text(stringResource(R.string.next_in_series_open))
-                                    }
-                                )
-                            },
-                            dismissButton = {
-                                TextButton(
-                                    onClick = {
-                                        viewModel.closeNextSeriesDialog()
-                                    },
-                                    content = {
-                                        Text(stringResource(R.string.next_in_series_dismiss))
-                                    }
-                                )
-                            }
-                        )
-                    }
             }
 
             ContentState.DOCUMENT_CANT_BE_OPENED -> {
