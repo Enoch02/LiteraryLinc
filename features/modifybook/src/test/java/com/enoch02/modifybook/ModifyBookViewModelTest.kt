@@ -10,7 +10,7 @@ import org.junit.Test
 class ModifyBookViewModelTest {
 
     @Test
-    fun generateSeriesProposalLoadsBooksAndLinkedDocumentIds() = runBlocking {
+    fun generateSeriesProposalLoadsBooks() = runBlocking {
         val anchorBook = book(id = 1, title = "Saga Vol 2", documentMd5 = "current-doc")
         val allBooks = listOf(
             anchorBook,
@@ -24,13 +24,12 @@ class ModifyBookViewModelTest {
                 title = anchorBook.title,
                 author = anchorBook.author
             ),
-            loadBooks = { allBooks },
-            loadLinkedDocumentIds = { listOf("current-doc", "linked-doc") }
+            loadBooks = { allBooks }
         )!!
 
         assertEquals("Saga", proposal.seriesName)
-        assertEquals(listOf(2, 1), proposal.items.map { it.bookId })
-        assertEquals(listOf(1, 2), proposal.items.map { it.entry })
+        assertEquals(listOf(2, 1, 3), proposal.items.map { it.bookId })
+        assertEquals(listOf(1, 2, 3), proposal.items.map { it.entry })
     }
 
     @Test
@@ -53,8 +52,7 @@ class ModifyBookViewModelTest {
                 author = anchorBook.author,
                 bookType = anchorBook.type
             ),
-            loadBooks = { allBooks },
-            loadLinkedDocumentIds = { listOf("current-doc") }
+            loadBooks = { allBooks }
         )!!
 
         assertEquals(listOf("Novel", "Manga"), proposal.items.map { it.bookType })
@@ -65,8 +63,7 @@ class ModifyBookViewModelTest {
         val result = runCatching {
             generateSeriesProposal(
                 anchor = SeriesGenerationAnchor(bookId = 1, title = "Saga Vol 1"),
-                loadBooks = { error("database unavailable") },
-                loadLinkedDocumentIds = { emptyList() }
+                loadBooks = { error("database unavailable") }
             )
         }
 
@@ -77,8 +74,7 @@ class ModifyBookViewModelTest {
     fun generateSeriesProposalReturnsNullWhenNothingMatches() = runBlocking {
         val proposal = generateSeriesProposal(
             anchor = SeriesGenerationAnchor(bookId = 1, title = "Saga Vol 1"),
-            loadBooks = { listOf(book(id = 1, title = "Saga Vol 1", documentMd5 = "current-doc")) },
-            loadLinkedDocumentIds = { listOf("current-doc") }
+            loadBooks = { listOf(book(id = 1, title = "Saga Vol 1", documentMd5 = "current-doc")) }
         )
 
         assertNull(proposal)

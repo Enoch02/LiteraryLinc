@@ -26,8 +26,7 @@ class BookTitleSeriesGeneratorTest {
                 title = "Saga Vol 2",
                 bookType = "Comic"
             ),
-            allBooks = allBooks,
-            linkedDocumentIds = setOf("current-doc")
+            allBooks = allBooks
         )!!
 
         assertEquals(
@@ -37,7 +36,7 @@ class BookTitleSeriesGeneratorTest {
     }
 
     @Test
-    fun groupsUnlinkedCandidatesAndExcludesLinkedOnes() {
+    fun groupsMatchingBooksIncludingLinkedOnes() {
         val anchorBook = book(
             id = 1,
             title = "Saga Vol 2",
@@ -58,15 +57,14 @@ class BookTitleSeriesGeneratorTest {
                 title = "Saga Vol 2",
                 author = "Fiona Staples"
             ),
-            allBooks = allBooks,
-            linkedDocumentIds = setOf("current-doc", "linked-doc")
+            allBooks = allBooks
         )!!
 
         assertEquals("Saga", proposal.seriesName)
-        assertEquals(listOf(2, 1, 3), proposal.items.map { it.bookId })
-        assertEquals(listOf(1, 2, 3), proposal.items.map { it.entry })
+        assertEquals(listOf(2, 1, 3, 4), proposal.items.map { it.bookId })
+        assertEquals(listOf(1, 2, 3, 4), proposal.items.map { it.entry })
         assertTrue(proposal.items.first { it.isCurrentBook }.bookId == 1)
-        assertTrue(proposal.items.filterNot { it.isCurrentBook }.none { it.bookId == 4 })
+        assertTrue(proposal.items.any { it.bookId == 4 })
     }
 
     @Test
@@ -91,8 +89,7 @@ class BookTitleSeriesGeneratorTest {
                 seriesName = "Saga Deluxe",
                 seriesEntry = 2
             ),
-            allBooks = allBooks,
-            linkedDocumentIds = setOf("current-doc")
+            allBooks = allBooks
         )!!
 
         assertEquals("Saga Deluxe", proposal.seriesName)
@@ -113,8 +110,7 @@ class BookTitleSeriesGeneratorTest {
                 title = "Saga",
                 seriesEntry = 4
             ),
-            allBooks = allBooks,
-            linkedDocumentIds = setOf("current-doc")
+            allBooks = allBooks
         )!!
 
         assertEquals("Saga", proposal.seriesName)
@@ -132,8 +128,7 @@ class BookTitleSeriesGeneratorTest {
 
         val proposal = BookTitleSeriesGenerator.generateForBook(
             anchor = SeriesGenerationAnchor(bookId = 1, title = "Album A 1"),
-            allBooks = allBooks,
-            linkedDocumentIds = emptySet()
+            allBooks = allBooks
         )!!
 
         assertEquals("Album A", proposal.seriesName)
@@ -151,8 +146,7 @@ class BookTitleSeriesGeneratorTest {
 
         val proposal = BookTitleSeriesGenerator.generateForBook(
             anchor = SeriesGenerationAnchor(bookId = 1, title = "Saga Vol 2.cbz"),
-            allBooks = allBooks,
-            linkedDocumentIds = setOf("current-doc")
+            allBooks = allBooks
         )!!
 
         assertEquals("Saga", proposal.seriesName)
@@ -182,13 +176,12 @@ class BookTitleSeriesGeneratorTest {
 
         val proposal = BookTitleSeriesGenerator.generateForBook(
             anchor = SeriesGenerationAnchor(bookId = 48, title = "1984"),
-            allBooks = allBooks,
-            linkedDocumentIds = setOf("current-doc", "linked-doc")
+            allBooks = allBooks
         )!!
 
         assertEquals("1984", proposal.seriesName)
-        assertEquals(listOf(75, 77, 132, 48), proposal.items.map { it.bookId })
-        assertEquals(listOf(2, 3, 8, null), proposal.items.map { it.entry })
+        assertEquals(listOf(75, 77, 200, 132, 48), proposal.items.map { it.bookId })
+        assertEquals(listOf(2, 3, 4, 8, null), proposal.items.map { it.entry })
         assertTrue(proposal.items.last().isCurrentBook)
     }
 
@@ -201,26 +194,24 @@ class BookTitleSeriesGeneratorTest {
 
         val proposal = BookTitleSeriesGenerator.generateForBook(
             anchor = SeriesGenerationAnchor(bookId = 1, title = "Saga Special"),
-            allBooks = allBooks,
-            linkedDocumentIds = setOf("current-doc")
+            allBooks = allBooks
         )
 
         assertNull(proposal)
     }
 
     @Test
-    fun returnsNullWhenNoUnlinkedCandidateMatches() {
+    fun returnsNullWhenNoCandidateMatches() {
         val allBooks = listOf(
             book(id = 1, title = "Saga Vol 1", documentMd5 = "current-doc"),
-            book(id = 2, title = "Saga Vol 2", documentMd5 = "linked-doc"),
-            book(id = 3, title = "Other Vol 2"),
+            book(id = 2, title = "Other Vol 2", documentMd5 = "linked-doc"),
+            book(id = 3, title = "Other Vol 3"),
             book(id = 4, title = "Saga Special")
         )
 
         val proposal = BookTitleSeriesGenerator.generateForBook(
             anchor = SeriesGenerationAnchor(bookId = 1, title = "Saga Vol 1"),
-            allBooks = allBooks,
-            linkedDocumentIds = setOf("current-doc", "linked-doc")
+            allBooks = allBooks
         )
 
         assertNull(proposal)
