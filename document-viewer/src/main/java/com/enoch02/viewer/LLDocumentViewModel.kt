@@ -1244,7 +1244,7 @@ class LLDocumentViewModel @Inject constructor(
         }
     }
 
-    fun closeNextSeriesDialog() {
+    fun dismissNextSeriesEntryPrompt() {
         _nextSeriesDocument.value = null
     }
 

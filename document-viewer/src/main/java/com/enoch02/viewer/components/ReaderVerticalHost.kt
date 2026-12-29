@@ -26,6 +26,11 @@ class ReaderVerticalHostState internal constructor(
             pageCount = pageCount,
         )
 
+    fun visiblePages(): List<Int> {
+        val visible = listState.layoutInfo.visibleItemsInfo.map { it.index }
+        return visible.ifEmpty { listOf(currentPage) }
+    }
+
     suspend fun scrollToPage(page: Int) {
         if (pageCount <= 0) return
         listState.scrollToItem(page.coerceIn(0, pageCount - 1))
