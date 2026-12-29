@@ -857,10 +857,15 @@ class LLDocumentViewModel @Inject constructor(
     /**
      * Update stored document info
      */
-    suspend fun updateDocumentData() {
+    suspend fun updateDocumentData(atEnd: Boolean? = null) {
         val pagerIndex = currentPage
         val pageCount = documentPageCount
         if (pageCount <= 0) return
+        val progressPage = if (atEnd ?: DocumentProgress.isComplete(pagerIndex, pageCount)) {
+            pageCount - 1
+        } else {
+            pagerIndex
+        }
 
         // Persist even when the caller is cancelled, e.g. when leaving the screen on the last page.
         withContext(NonCancellable) {
@@ -876,15 +881,15 @@ class LLDocumentViewModel @Inject constructor(
 
                     val modifiedDocument = doc.copy(
                         pages = pageCount,
-                        currentPage = DocumentProgress.toStoredPage(pagerIndex, pageCount),
+                        currentPage = DocumentProgress.toStoredPage(progressPage, pageCount),
                         lastRead = lastRead,
-                        isRead = DocumentProgress.nextIsRead(doc.isRead, pagerIndex, pageCount),
+                        isRead = DocumentProgress.nextIsRead(doc.isRead, progressPage, pageCount),
                     )
 
                     documentDao.updateDocument(modifiedDocument)
 
                     if (doc.autoTrackable) {
-                        updateBookListEntry(modifiedDocument, pagerIndex)
+                        updateBookListEntry(modifiedDocument, progressPage)
                     }
 
                     if (!doc.isRead && modifiedDocument.isRead) {
@@ -1244,7 +1249,7 @@ class LLDocumentViewModel @Inject constructor(
     }
 
     suspend fun prepareNextSeriesDocument(): LLDocument? {
-        updateDocumentData()
+        updateDocumentData(atEnd = true)
         val nextDocument = _nextSeriesDocument.value
         _nextSeriesDocument.value = null
         return nextDocument
