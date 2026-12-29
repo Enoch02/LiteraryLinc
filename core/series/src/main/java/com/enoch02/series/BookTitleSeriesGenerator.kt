@@ -27,21 +27,20 @@ data class SeriesGenerationProposal(
 )
 
 /**
- * Proposes a series for the current book using unlinked booklist titles.
+ * Proposes a series for the current book using other booklist titles.
  *
- * Title matching reuses the filename logic and entry rules, while unlinked
- * candidates are limited to books without an existing readers document row.
+ * Title matching reuses the filename logic and entry rules for both linked
+ * and unlinked booklist books.
  */
 object BookTitleSeriesGenerator {
     fun generateForBook(
         anchor: SeriesGenerationAnchor,
-        allBooks: List<Book>,
-        linkedDocumentIds: Set<String>
+        allBooks: List<Book>
     ): SeriesGenerationProposal? {
         val anchorTokens = FilenameSeriesGrouper.tokenize(anchor.title)
         val hintedBase = FilenameSeriesGrouper.tokenize(anchor.seriesName)
             .let(FilenameSeriesGrouper::trimTrailingEntryMarkers)
-        val candidates = unlinkedCandidates(anchor.bookId, allBooks, linkedDocumentIds)
+        val candidates = candidateBooks(anchor.bookId, allBooks)
 
         val selection = if (hintedBase.isNotEmpty()) {
             hintedSelection(anchor, anchorTokens, hintedBase, candidates)
@@ -103,14 +102,12 @@ object BookTitleSeriesGenerator {
         val baseDisplays: List<String>
     )
 
-    private fun unlinkedCandidates(
+    private fun candidateBooks(
         anchorBookId: Int,
-        allBooks: List<Book>,
-        linkedDocumentIds: Set<String>
+        allBooks: List<Book>
     ): List<Book> = allBooks.filter { book ->
         val id = book.id ?: return@filter false
-        id != anchorBookId &&
-                (book.documentMd5.isNullOrBlank() || book.documentMd5 !in linkedDocumentIds)
+        id != anchorBookId
     }
 
     private fun hintedSelection(

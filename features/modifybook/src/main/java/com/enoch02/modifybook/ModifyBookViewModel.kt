@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import com.enoch02.coverfile.BookCoverRepository
 import com.enoch02.database.dao.BookDao
-import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.Book
 import com.enoch02.database.model.SeriesSource
 import com.enoch02.database.model.SharedMetadataField
@@ -26,7 +25,6 @@ import javax.inject.Inject
 @HiltViewModel
 class ModifyBookViewModel @Inject constructor(
     private val bookDao: BookDao,
-    private val documentDao: DocumentDao,
     private val bookDocumentDataManager: BookDocumentDataManager,
     private val bookCoverRepository: BookCoverRepository,
     private val libraryDeletionRepository: LibraryDeletionRepository
@@ -58,8 +56,7 @@ class ModifyBookViewModel @Inject constructor(
                 seriesEntry = seriesEntry,
                 bookType = bookType
             ),
-            loadBooks = { bookDao.getBooksNonFlow() },
-            loadLinkedDocumentIds = { documentDao.getDocumentIds() }
+            loadBooks = { bookDao.getBooksNonFlow() }
         )
     }
 
@@ -247,10 +244,8 @@ class ModifyBookViewModel @Inject constructor(
 
 internal suspend fun generateSeriesProposal(
     anchor: SeriesGenerationAnchor,
-    loadBooks: suspend () -> List<Book>,
-    loadLinkedDocumentIds: suspend () -> List<String>
+    loadBooks: suspend () -> List<Book>
 ): SeriesGenerationProposal? = BookTitleSeriesGenerator.generateForBook(
     anchor = anchor,
-    allBooks = loadBooks(),
-    linkedDocumentIds = loadLinkedDocumentIds().toSet()
+    allBooks = loadBooks()
 )
