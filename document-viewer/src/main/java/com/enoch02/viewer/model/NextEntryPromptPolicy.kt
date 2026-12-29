@@ -1,6 +1,6 @@
 package com.enoch02.viewer.model
 
-object NextSeriesPromptPolicy {
+object NextEntryPromptPolicy {
     fun isLastPageVisible(
         pageCount: Int,
         visiblePages: Collection<Int>,

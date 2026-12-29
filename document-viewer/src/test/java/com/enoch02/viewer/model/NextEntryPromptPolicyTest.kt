@@ -4,17 +4,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class NextSeriesPromptPolicyTest {
+class NextEntryPromptPolicyTest {
     @Test
     fun `last page is visible when present in the visible page group`() {
         assertTrue(
-            NextSeriesPromptPolicy.isLastPageVisible(
+            NextEntryPromptPolicy.isLastPageVisible(
                 pageCount = 6,
                 visiblePages = listOf(4, 5),
             )
         )
         assertFalse(
-            NextSeriesPromptPolicy.isLastPageVisible(
+            NextEntryPromptPolicy.isLastPageVisible(
                 pageCount = 6,
                 visiblePages = listOf(3, 4),
             )
@@ -24,7 +24,7 @@ class NextSeriesPromptPolicyTest {
     @Test
     fun `empty documents never reach the last page`() {
         assertFalse(
-            NextSeriesPromptPolicy.isLastPageVisible(
+            NextEntryPromptPolicy.isLastPageVisible(
                 pageCount = 0,
                 visiblePages = listOf(0),
             )
@@ -34,7 +34,7 @@ class NextSeriesPromptPolicyTest {
     @Test
     fun `prompt shows only with a next document on the last page`() {
         assertTrue(
-            NextSeriesPromptPolicy.shouldShow(
+            NextEntryPromptPolicy.shouldShow(
                 pageCount = 6,
                 visiblePages = listOf(4, 5),
                 hasNextDocument = true,
@@ -42,7 +42,7 @@ class NextSeriesPromptPolicyTest {
             )
         )
         assertFalse(
-            NextSeriesPromptPolicy.shouldShow(
+            NextEntryPromptPolicy.shouldShow(
                 pageCount = 6,
                 visiblePages = listOf(4, 5),
                 hasNextDocument = false,
@@ -50,7 +50,7 @@ class NextSeriesPromptPolicyTest {
             )
         )
         assertFalse(
-            NextSeriesPromptPolicy.shouldShow(
+            NextEntryPromptPolicy.shouldShow(
                 pageCount = 6,
                 visiblePages = listOf(4, 5),
                 hasNextDocument = true,
@@ -58,7 +58,7 @@ class NextSeriesPromptPolicyTest {
             )
         )
         assertFalse(
-            NextSeriesPromptPolicy.shouldShow(
+            NextEntryPromptPolicy.shouldShow(
                 pageCount = 6,
                 visiblePages = listOf(3, 4),
                 hasNextDocument = true,
