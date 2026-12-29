@@ -41,6 +41,7 @@ import me.saket.telephoto.zoomable.spatial.CoordinateSpace
 import me.saket.telephoto.zoomable.spatial.SpatialRect
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(FlowPreview::class)
@@ -73,8 +74,9 @@ internal fun PageTileCanvas(
     val contentAlignment = remember(placement, canvasSize, scaleMode) {
         when {
             scaleMode == PageScaleMode.FIT_WIDTH &&
-                placement != null &&
-                placement.height < canvasSize.height -> Alignment.Center
+                    placement != null &&
+                    placement.height < canvasSize.height -> Alignment.Center
+
             scaleMode == PageScaleMode.FIT_WIDTH -> Alignment.TopCenter
             else -> Alignment.Center
         }
@@ -191,16 +193,19 @@ private data class TileRequest(
 )
 
 private class PageContentLocation(
-    private val placement: PagePlacement,
+    placement: PagePlacement,
 ) : ZoomableContentLocation {
-    @Suppress("OVERRIDE_DEPRECATION")
-    override fun size(layoutSize: Size): Size = Size(placement.width, placement.height)
+    // Tile destinations are snapped to whole pixels. Keep Telephoto's base transform on
+    // the same pixel grid, otherwise a fractional translation reintroduces tile seams.
+    private val bounds = Rect(
+        left = placement.left.roundToInt().toFloat(),
+        top = placement.top.roundToInt().toFloat(),
+        right = (placement.left + placement.width).roundToInt().toFloat(),
+        bottom = (placement.top + placement.height).roundToInt().toFloat(),
+    )
 
-    override fun location(layoutSize: Size, direction: LayoutDirection): Rect =
-        Rect(
-            left = placement.left,
-            top = placement.top,
-            right = placement.left + placement.width,
-            bottom = placement.top + placement.height,
-        )
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun size(layoutSize: Size): Size = bounds.size
+
+    override fun location(layoutSize: Size, direction: LayoutDirection): Rect = bounds
 }
