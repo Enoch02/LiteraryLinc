@@ -63,9 +63,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -98,6 +98,7 @@ import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
+import kotlin.math.roundToInt
 
 @Composable
 fun DocumentView(
@@ -179,7 +180,8 @@ fun DocumentView(
                 }
 
                 val pageCount = viewModel.pageCount
-                val viewportWidthDp = LocalConfiguration.current.screenWidthDp
+                val viewportWidthDp = LocalWindowInfo.current.containerDpSize.width.value
+                    .roundToInt()
                 val readingMode = effectiveReadingMode(
                     capabilities = viewModel.documentFormatCapabilities,
                     requested = readerPreferences.readingMode,
