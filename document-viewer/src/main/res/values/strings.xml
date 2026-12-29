@@ -22,6 +22,7 @@
     <string name="rate_book_question">Rate this book?</string>
     <string name="next_in_series_title">Continue series?</string>
     <string name="next_in_series_message">Open the next book in this series: %1$s?</string>
+    <string name="next_in_series_overlay_label">Next: %1$s</string>
     <string name="next_in_series_open">Open next</string>
     <string name="next_in_series_dismiss">Not now</string>
     <string name="export_page">Export page as image</string>
