@@ -40,6 +40,8 @@ import com.enoch02.settings.ReaderFormatDefaults
 import com.enoch02.settings.ReaderPreferenceOverrides
 import com.enoch02.settings.ReaderPreferences
 import com.enoch02.settings.ReaderPreferencesRepository
+import com.enoch02.settings.ReadingDirection
+import com.enoch02.settings.ReadingMode
 import com.enoch02.settings.ReadingProgressManager
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.settings.readerDocumentKey
@@ -58,7 +60,10 @@ import com.enoch02.viewer.model.resolveDocumentFormatCapabilities
 import com.enoch02.viewer.model.shouldLoadComicInfo
 import com.enoch02.viewer.model.DocumentProgress
 import com.enoch02.viewer.model.PageImageExport
+import com.enoch02.viewer.model.PageWindow
+import com.enoch02.viewer.model.PageWindowPolicy
 import com.enoch02.viewer.model.RatingPromptPolicy
+import com.enoch02.viewer.model.evictablePages
 import com.enoch02.viewer.model.readerSeriesKey
 import com.enoch02.viewer.rendering.ImageFolderPageRenderer
 import com.enoch02.viewer.rendering.MuPdfPageTileRenderer
@@ -184,10 +189,13 @@ class LLDocumentViewModel @Inject constructor(
     private var chapterStartPages: List<Int> = emptyList()
 
     private val pageLock = Any()
+    private val pageWindowLock = Any()
     private val loadedPages = mutableMapOf<Int, Page>()
     private val cachedPageBounds = ConcurrentHashMap<Int, Pair<Int, Int>>()
     private val pageTileRenderers = mutableMapOf<Int, MuPdfPageTileRenderer>()
     private val imageFolderRenderers = mutableMapOf<Int, ImageFolderPageRenderer>()
+    private var currentPageWindow: PageWindow? = null
+    private var preloadJob: Job? = null
     private var imageFolderPages: List<Uri> = emptyList()
     private var contentResolver: ContentResolver? = null
     private var appContext: Context? = null
@@ -267,6 +275,7 @@ class LLDocumentViewModel @Inject constructor(
     }
 
     suspend fun initDocument(context: Context, uri: Uri, mimeType: String?, id: String?) {
+        clearPageWindow()
         docKey = uri.toString()
         documentId = id
         contentResolver = context.contentResolver
@@ -674,6 +683,87 @@ class LLDocumentViewModel @Inject constructor(
 
         val storedPage = doc?.currentPage ?: book?.pagesRead ?: 0
         return DocumentProgress.toPagerIndex(storedPage, pageCount)
+    }
+
+    fun updateVisiblePages(
+        visiblePages: List<Int>,
+        mode: ReadingMode,
+        direction: ReadingDirection,
+        keepCoverSingle: Boolean,
+    ) {
+        val window = PageWindowPolicy.compute(
+            pageCount = pageCount,
+            visiblePages = visiblePages,
+            mode = mode,
+            direction = direction,
+            keepCoverSingle = keepCoverSingle,
+        )
+        synchronized(pageWindowLock) {
+            if (window == currentPageWindow) return
+            currentPageWindow = window
+            preloadJob?.cancel()
+            preloadJob = if (window.retainedPages.isEmpty()) {
+                null
+            } else {
+                viewModelScope.launch(Dispatchers.IO) {
+                    runPageWindow(window)
+                }
+            }
+        }
+    }
+
+    private suspend fun runPageWindow(window: PageWindow) {
+        try {
+            evictPagesOutsideWindow(window)
+            for (pageIndex in window.preloadPages.sorted()) {
+                currentCoroutineContext().ensureActive()
+                if (!isPageWindowCurrent(window)) return
+                try {
+                    renderPageTiles(index = pageIndex, scale = 1)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Preload failed for page $pageIndex: ${e.message}")
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        }
+    }
+
+    private fun evictPagesOutsideWindow(window: PageWindow) {
+        val documentKey = synchronized(pageLock) {
+            if (!isPageWindowCurrent(window)) return
+            val knownPages = buildSet {
+                addAll(loadedPages.keys)
+                addAll(pageTileRenderers.keys)
+                addAll(imageFolderRenderers.keys)
+                addAll(cachedPageBounds.keys)
+            }
+            evictablePages(knownPages, window.retainedPages).forEach { pageIndex ->
+                pageTileRenderers.remove(pageIndex)?.let { renderer ->
+                    runCatching { renderer.close() }
+                }
+                imageFolderRenderers.remove(pageIndex)
+                loadedPages.remove(pageIndex)?.let { page ->
+                    runCatching { page.destroy() }
+                }
+                cachedPageBounds.remove(pageIndex)
+            }
+            docKey
+        }
+        pageTileCache.removePagesOutside(documentKey, window.retainedPages)
+    }
+
+    private fun isPageWindowCurrent(window: PageWindow): Boolean =
+        synchronized(pageWindowLock) { currentPageWindow == window }
+
+    private fun clearPageWindow() {
+        val job = synchronized(pageWindowLock) {
+            currentPageWindow = null
+            preloadJob.also { preloadJob = null }
+        }
+        job?.cancel()
     }
 
     suspend fun renderPageTiles(
@@ -1256,6 +1346,7 @@ class LLDocumentViewModel @Inject constructor(
     }
 
     private fun releasePageTileResourcesLocked() {
+        clearPageWindow()
         pageTileRenderers.values.forEach { runCatching { it.close() } }
         pageTileRenderers.clear()
         imageFolderRenderers.clear()

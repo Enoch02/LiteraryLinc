@@ -295,7 +295,16 @@ fun DocumentView(
                 val nextSeriesDocumentName =
                     nextSeriesDocument?.name ?: lastNextSeriesDocumentName
 
-                LaunchedEffect(useVerticalScroll, pagerHost, verticalHost, pageCount) {
+                val keepCoverSingle = readerPreferences.keepCoverSingle
+                LaunchedEffect(
+                    useVerticalScroll,
+                    pagerHost,
+                    verticalHost,
+                    pageCount,
+                    readingMode,
+                    readingDirection,
+                    keepCoverSingle,
+                ) {
                     snapshotFlow {
                         val currentPage = verticalHost?.currentPage
                             ?: pagerHost?.currentPage
@@ -311,6 +320,12 @@ fun DocumentView(
                         .collect { (currentPage, visiblePages) ->
                             visibleReaderPages = visiblePages
                             viewModel.currentPage = currentPage
+                            viewModel.updateVisiblePages(
+                                visiblePages = visiblePages,
+                                mode = readingMode,
+                                direction = readingDirection,
+                                keepCoverSingle = keepCoverSingle,
+                            )
                             viewModel.updateDocumentData(
                                 atEnd = NextEntryPromptPolicy.isLastPageVisible(
                                     pageCount,

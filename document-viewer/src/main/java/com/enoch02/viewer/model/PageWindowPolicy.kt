@@ -8,6 +8,11 @@ data class PageWindow(
     val retainedPages: Set<Int>,
 )
 
+fun evictablePages(
+    loadedPages: Set<Int>,
+    retainedPages: Set<Int>,
+): Set<Int> = loadedPages - retainedPages
+
 object PageWindowPolicy {
     const val DEFAULT_PRELOAD_DISTANCE = 1
     const val DEFAULT_RETAIN_DISTANCE = 2

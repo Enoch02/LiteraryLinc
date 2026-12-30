@@ -108,12 +108,12 @@ class PageWindowPolicyTest {
     @Test
     fun `invalid visible pages and empty documents return empty windows`() {
         assertEquals(
-            PageWindow(emptySet(), emptySet()),
             PageWindowPolicy.compute(
                 pageCount = 0,
                 visiblePages = listOf(0),
                 mode = ReadingMode.SINGLE_PAGE,
             ),
+            PageWindow(emptySet(), emptySet()),
         )
         assertEquals(
             PageWindow(emptySet(), emptySet()),
@@ -124,12 +124,12 @@ class PageWindowPolicyTest {
             ),
         )
         assertEquals(
-            PageWindow(emptySet(), emptySet()),
             PageWindowPolicy.compute(
                 pageCount = 5,
                 visiblePages = listOf(-1, 5),
                 mode = ReadingMode.SINGLE_PAGE,
             ),
+            PageWindow(emptySet(), emptySet()),
         )
     }
 
@@ -146,6 +146,24 @@ class PageWindowPolicyTest {
 
         assertEquals(setOf(2, 3), window.preloadPages)
         assertEquals(setOf(0, 1, 2, 3, 4, 5), window.retainedPages)
+    }
+
+    @Test
+    fun `evictable pages exclude the retained window`() {
+        assertEquals(
+            setOf(0, 6, 9),
+            evictablePages(
+                loadedPages = setOf(0, 4, 5, 6, 9),
+                retainedPages = setOf(4, 5),
+            ),
+        )
+        assertEquals(
+            emptySet<Int>(),
+            evictablePages(
+                loadedPages = setOf(4, 5),
+                retainedPages = setOf(3, 4, 5, 6),
+            ),
+        )
     }
 
     @Test

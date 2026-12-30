@@ -161,6 +161,12 @@ class PageTileBitmapCache(
         cache.put(key, bitmap)
     }
 
+    fun removePagesOutside(documentKey: String, retainedPages: Set<Int>) {
+        cache.snapshot().keys
+            .filter { key -> key.documentKey == documentKey && key.pageIndex !in retainedPages }
+            .forEach(cache::remove)
+    }
+
     fun clear() {
         cache.evictAll()
     }
