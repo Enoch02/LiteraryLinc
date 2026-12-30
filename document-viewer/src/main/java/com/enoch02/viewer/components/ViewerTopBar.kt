@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,7 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import com.artifex.mupdf.viewer.R
+import com.enoch02.viewer.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,7 +65,8 @@ fun ViewerTopBar(
     hasOutline: Boolean,
     onOutline: () -> Unit,
     onExportPage: () -> Unit,
-    onViewDocInfo: () -> Unit
+    onViewDocInfo: () -> Unit,
+    onSettings: () -> Unit
 ) {
     var isSearching by remember { mutableStateOf(false) }
 
@@ -182,6 +184,16 @@ fun ViewerTopBar(
                                     IconButton(
                                         content = {
                                             Icon(
+                                                imageVector = Icons.Rounded.Settings,
+                                                contentDescription = stringResource(R.string.reader_settings)
+                                            )
+                                        },
+                                        onClick = onSettings
+                                    )
+
+                                    IconButton(
+                                        content = {
+                                            Icon(
                                                 imageVector = Icons.Rounded.Info,
                                                 contentDescription = null
                                             )
@@ -288,6 +300,7 @@ private fun Preview() {
         },
         showLinks = true,
         onExportPage = {},
-        onViewDocInfo = {}
+        onViewDocInfo = {},
+        onSettings = {}
     )
 }

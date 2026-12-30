@@ -49,7 +49,7 @@ object SeriesTypeNormalizer {
         return types.first { it in candidates }
     }
 
-    private fun normalizeType(value: String?): String? {
+    internal fun normalizeType(value: String?): String? {
         val trimmed = value?.trim().orEmpty()
         if (trimmed.isEmpty()) return null
         val known = BookType.entries.firstOrNull {

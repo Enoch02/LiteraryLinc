@@ -17,6 +17,7 @@ import com.enoch02.resources.workers.file_scan.CbrConversionWorker
 import com.enoch02.resources.workers.file_scan.DocumentMaintenanceWorker
 import com.enoch02.resources.workers.file_scan.FileScanWorker
 import com.enoch02.resources.workers.file_scan.PeriodicFileScanWorker
+import com.enoch02.settings.ReaderPreferencesRepository
 import com.enoch02.settings.SettingsRepository
 import javax.inject.Provider
 
@@ -27,6 +28,7 @@ class WorkerFactory(
     private val csvManager: Provider<CSVManager>,
     private val zipJsonBackupManager: Provider<ZipJsonBackupManager>,
     private val settingsRepository: Provider<SettingsRepository>,
+    private val readerPreferencesRepository: Provider<ReaderPreferencesRepository>,
     private val seriesResolutionService: Provider<SeriesResolutionService>
 ) : WorkerFactory() {
     override fun createWorker(
@@ -41,6 +43,7 @@ class WorkerFactory(
                     workerParameters,
                     documentDao.get(),
                     settingsRepository.get(),
+                    readerPreferencesRepository.get(),
                     seriesResolutionService.get()
                 )
             }
@@ -51,6 +54,7 @@ class WorkerFactory(
                     workerParameters,
                     documentDao.get(),
                     settingsRepository.get(),
+                    readerPreferencesRepository.get(),
                     seriesResolutionService.get()
                 )
             }
@@ -83,7 +87,8 @@ class WorkerFactory(
                     appContext,
                     workerParameters,
                     documentDao.get(),
-                    settingsRepository.get()
+                    settingsRepository.get(),
+                    readerPreferencesRepository.get()
                 )
             }
 

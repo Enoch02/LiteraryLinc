@@ -6,6 +6,7 @@ import com.enoch02.coverfile.CoverCleanupSummary
 import com.enoch02.database.dao.BookDao
 import com.enoch02.database.dao.DocumentDao
 import com.enoch02.database.model.LLDocument
+import com.enoch02.settings.ReaderPreferencesRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -17,7 +18,8 @@ private const val TAG = "LibraryDeletionRepository"
 class LibraryDeletionRepository @Inject constructor(
     private val bookDao: BookDao,
     private val documentDao: DocumentDao,
-    private val bookCoverRepository: BookCoverRepository
+    private val bookCoverRepository: BookCoverRepository,
+    private val readerPreferencesRepository: ReaderPreferencesRepository
 ) {
     suspend fun deleteBook(id: Int) = withContext(Dispatchers.IO) {
         val coverName = bookDao.getBookCoverName(id)
@@ -43,6 +45,14 @@ class LibraryDeletionRepository @Inject constructor(
     suspend fun deleteDocument(document: LLDocument) = withContext(Dispatchers.IO) {
         documentDao.deleteDocument(document.contentUri.toString())
         deleteCoversIfUnused(listOf(document.cover))
+        runCatching {
+            readerPreferencesRepository.clearDocumentOverrides(
+                documentId = document.id,
+                uri = document.contentUri?.toString(),
+            )
+        }.onFailure { e ->
+            Log.e(TAG, "deleteDocument: could not clear reader preferences: ${e.message}")
+        }
     }
 
     suspend fun deleteAllBooks() = withContext(Dispatchers.IO) {
@@ -56,6 +66,11 @@ class LibraryDeletionRepository @Inject constructor(
         documentDao.deleteAll()
         deleteUnusedCovers().onFailure { e ->
             Log.e(TAG, "deleteAllDocuments: could not clean up covers: ${e.message}")
+        }
+        runCatching {
+            readerPreferencesRepository.clearAllDocumentOverrides()
+        }.onFailure { e ->
+            Log.e(TAG, "deleteAllDocuments: could not clear reader preferences: ${e.message}")
         }
     }
 

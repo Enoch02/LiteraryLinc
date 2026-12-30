@@ -18,6 +18,11 @@ class SettingsModuleModule {
 
     @Provides
     @Singleton
+    fun providesReaderPreferencesRepository(@ApplicationContext context: Context) =
+        ReaderPreferencesRepository(context)
+
+    @Provides
+    @Singleton
     fun providesReadingProgressManager(settingsRepository: SettingsRepository) =
         ReadingProgressManager(settingsRepository)
 

@@ -14,8 +14,10 @@ data class TileDestination(
 }
 
 /**
- * Computes integer destination bounds for a tile. Adjacent tiles round their shared
- * edges to the same pixel, which prevents subpixel seams when the page is scaled down.
+ * Computes integer destination bounds for a tile, including its render bleed. Adjacent
+ * destinations overlap so bilinear filtering near a tile edge samples real neighbour
+ * pixels instead of clamped edge pixels, while shared logical edges still map to the
+ * same destination pixel.
  */
 fun computeTileDestination(
     tile: PageTile,
@@ -26,15 +28,18 @@ fun computeTileDestination(
     pageWidth: Float,
     pageHeight: Float,
 ): TileDestination {
-    val outputWidth = basePageSize.width * frameScale
-    val outputHeight = basePageSize.height * frameScale
-    val scaleX = pageWidth / outputWidth
-    val scaleY = pageHeight / outputHeight
+    val outputSize = PagePixelSize(
+        width = basePageSize.width * frameScale,
+        height = basePageSize.height * frameScale,
+    )
+    val scaleX = pageWidth / outputSize.width
+    val scaleY = pageHeight / outputSize.height
+    val renderBounds = tile.renderBounds(outputSize)
 
     return TileDestination(
-        left = (pageLeft + tile.left * scaleX).roundToInt(),
-        top = (pageTop + tile.top * scaleY).roundToInt(),
-        right = (pageLeft + (tile.left + tile.width) * scaleX).roundToInt(),
-        bottom = (pageTop + (tile.top + tile.height) * scaleY).roundToInt(),
+        left = (pageLeft + renderBounds.left * scaleX).roundToInt(),
+        top = (pageTop + renderBounds.top * scaleY).roundToInt(),
+        right = (pageLeft + renderBounds.right * scaleX).roundToInt(),
+        bottom = (pageTop + renderBounds.bottom * scaleY).roundToInt(),
     )
 }

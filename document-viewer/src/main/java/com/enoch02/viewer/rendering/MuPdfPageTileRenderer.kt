@@ -2,6 +2,7 @@ package com.enoch02.viewer.rendering
 
 import android.graphics.Bitmap
 import android.util.LruCache
+import androidx.core.graphics.createBitmap
 import com.artifex.mupdf.fitz.Cookie
 import com.artifex.mupdf.fitz.DisplayList
 import com.artifex.mupdf.fitz.Page
@@ -9,6 +10,9 @@ import com.artifex.mupdf.fitz.RectI
 import com.artifex.mupdf.fitz.android.AndroidDrawDevice
 import java.io.Closeable
 import kotlin.math.min
+
+/** Extra pixels rendered around each tile so bilinear filtering has neighbour data at tile edges. */
+const val PAGE_TILE_BLEED_PIXELS = 1
 
 /** Renders fixed-size bitmap tiles from a MuPDF page at the requested scale. */
 class MuPdfPageTileRenderer(
@@ -30,18 +34,20 @@ class MuPdfPageTileRenderer(
     fun renderTile(tile: PageTile, scale: Int): Bitmap = synchronized(lock) {
         require(scale > 0) { "scale must be positive" }
         val bounds = transformedBounds(scale)
+        val pageSize = PagePixelSize(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0)
         require(tile.left >= 0 && tile.top >= 0) { "Tile origin must be non-negative" }
-        require(tile.left < bounds.x1 - bounds.x0 && tile.top < bounds.y1 - bounds.y0) {
+        require(tile.left < pageSize.width && tile.top < pageSize.height) {
             "Tile origin falls outside the page"
         }
 
-        val width = min(tile.width, bounds.x1 - bounds.x0 - tile.left)
-        val height = min(tile.height, bounds.y1 - bounds.y0 - tile.top)
-        require(width > 0 && height > 0) { "Tile dimensions must be positive" }
+        val renderBounds = tile.renderBounds(pageSize)
+        require(renderBounds.width > 0 && renderBounds.height > 0) {
+            "Tile dimensions must be positive"
+        }
 
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(renderBounds.width, renderBounds.height)
         val matrix = AndroidDrawDevice.fitPageWidth(page, fitWidth).scale(scale.toFloat())
-        val device = AndroidDrawDevice(bitmap, tile.left, tile.top)
+        val device = AndroidDrawDevice(bitmap, renderBounds.left, renderBounds.top)
 
         try {
             displayList.run(device, matrix, null as Cookie?)
@@ -71,6 +77,30 @@ data class PagePixelSize(
     val width: Int,
     val height: Int,
 )
+
+data class PageTileRenderBounds(
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+) {
+    val width: Int get() = right - left
+    val height: Int get() = bottom - top
+}
+
+/** Bounds of the bitmap rendered for a tile, including bleed into neighbour tiles. */
+fun PageTile.renderBounds(
+    pageSize: PagePixelSize,
+    bleed: Int = PAGE_TILE_BLEED_PIXELS,
+): PageTileRenderBounds {
+    require(bleed >= 0) { "bleed must be non-negative" }
+    return PageTileRenderBounds(
+        left = (left - bleed).coerceAtLeast(0),
+        top = (top - bleed).coerceAtLeast(0),
+        right = (left + width + bleed).coerceAtMost(pageSize.width),
+        bottom = (top + height + bleed).coerceAtMost(pageSize.height),
+    )
+}
 
 data class PageTile(
     val left: Int,
@@ -129,6 +159,12 @@ class PageTileBitmapCache(
 
     fun put(key: PageTileKey, bitmap: Bitmap) {
         cache.put(key, bitmap)
+    }
+
+    fun removePagesOutside(documentKey: String, retainedPages: Set<Int>) {
+        cache.snapshot().keys
+            .filter { key -> key.documentKey == documentKey && key.pageIndex !in retainedPages }
+            .forEach(cache::remove)
     }
 
     fun clear() {

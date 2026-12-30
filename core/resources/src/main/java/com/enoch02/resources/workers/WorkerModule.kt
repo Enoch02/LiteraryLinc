@@ -6,6 +6,7 @@ import com.enoch02.database.export_and_import.csv.CSVManager
 import com.enoch02.database.export_and_import.zipjson.ZipJsonBackupManager
 import com.enoch02.resources.documents.SeriesResolutionService
 import com.enoch02.resources.library.LibraryDeletionRepository
+import com.enoch02.settings.ReaderPreferencesRepository
 import com.enoch02.settings.SettingsRepository
 import dagger.Module
 import dagger.Provides
@@ -25,6 +26,7 @@ class WorkerModule {
         csvManager: Provider<CSVManager>,
         zipJsonBackupManager: Provider<ZipJsonBackupManager>,
         settingsRepository: Provider<SettingsRepository>,
+        readerPreferencesRepository: Provider<ReaderPreferencesRepository>,
         seriesResolutionService: Provider<SeriesResolutionService>
     ) =
         WorkerFactory(
@@ -34,6 +36,7 @@ class WorkerModule {
             csvManager,
             zipJsonBackupManager,
             settingsRepository,
+            readerPreferencesRepository,
             seriesResolutionService
         )
 }

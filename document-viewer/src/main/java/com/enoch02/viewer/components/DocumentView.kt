@@ -14,13 +14,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
@@ -42,6 +45,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +65,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,23 +74,31 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import com.artifex.mupdf.fitz.Link
-import com.artifex.mupdf.viewer.R
 import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.VerticalScrollbar
 import com.composables.core.rememberScrollAreaState
 import com.enoch02.resources.mupdf.model.Item
+import com.enoch02.resources.mupdf.model.LinkItem
 import com.enoch02.resources.mupdf.model.SearchResult
+import com.enoch02.settings.PageScaleMode
+import com.enoch02.settings.ReadingDirection
+import com.enoch02.settings.ReadingMode
 import com.enoch02.settings.SettingsRepository
 import com.enoch02.viewer.LLDocumentActivity
-import com.enoch02.viewer.model.ComicInfoLoadState
 import com.enoch02.viewer.LLDocumentViewModel
+import com.enoch02.viewer.R
+import com.enoch02.viewer.model.ComicInfoLoadState
 import com.enoch02.viewer.model.ContentState
+import com.enoch02.viewer.model.NextEntryPromptPolicy
 import com.enoch02.viewer.model.PageImageExport
+import com.enoch02.viewer.model.effectiveReadingMode
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
+import kotlin.math.roundToInt
 
 @Composable
 fun DocumentView(
@@ -100,8 +113,11 @@ fun DocumentView(
     val coroutineScope = rememberCoroutineScope()
     val exportPageSuccess = stringResource(R.string.export_page_success)
     val exportPageFailed = stringResource(R.string.export_page_failed)
+    val applyToSeriesSuccess = stringResource(R.string.apply_to_series_success)
     val volumePaging by viewModel.getPreference(SettingsRepository.BooleanPreferenceType.VOLUME_BTN_PAGING)
         .collectAsState(initial = false)
+    val readerPreferences by viewModel.readerPreferences.collectAsState()
+    var showReaderSettings by remember { mutableStateOf(false) }
     var showDocumentInfo by remember { mutableStateOf(false) }
     LaunchedEffect(showDocumentInfo) {
         if (showDocumentInfo) {
@@ -164,36 +180,172 @@ fun DocumentView(
                 }
 
                 val pageCount = viewModel.pageCount
-                val pagerState = rememberPagerState(
-                    pageCount = { pageCount },
-                    initialPage = viewModel.currentPage
+                val viewportWidthDp = LocalWindowInfo.current.containerDpSize.width.value
+                    .roundToInt()
+                val readingMode = effectiveReadingMode(
+                    capabilities = viewModel.documentFormatCapabilities,
+                    requested = readerPreferences.readingMode,
+                    viewportWidthDp = viewportWidthDp,
                 )
+                val readingDirection = readerPreferences.readingDirection
+                val useVerticalScroll = readingMode == ReadingMode.VERTICAL_SCROLL
+                val pagerHost = if (!useVerticalScroll) {
+                    rememberReaderPagerHostState(
+                        pageCount = pageCount,
+                        mode = readingMode,
+                        direction = readingDirection,
+                        keepCoverSingle = readerPreferences.keepCoverSingle,
+                        initialPage = viewModel.currentPage,
+                    )
+                } else {
+                    null
+                }
+                val verticalHost = if (useVerticalScroll) {
+                    rememberReaderVerticalHostState(
+                        pageCount = pageCount,
+                        initialPage = viewModel.currentPage,
+                    )
+                } else {
+                    null
+                }
+                val currentReaderPage = verticalHost?.currentPage
+                    ?: pagerHost?.currentPage
+                    ?: 0
+                var visibleReaderPages by remember(useVerticalScroll, pagerHost, verticalHost) {
+                    mutableStateOf(
+                        verticalHost?.let { host -> listOf(host.currentPage) }
+                            ?: pagerHost?.currentGroup?.pages.orEmpty()
+                    )
+                }
+                val navigateToPage: suspend (Int) -> Unit = { page ->
+                    if (verticalHost != null) {
+                        verticalHost.scrollToPage(page)
+                    } else {
+                        pagerHost?.scrollToPage(page)
+                    }
+                }
+                val navigateAdjacent: suspend (Boolean) -> Unit = { forward ->
+                    if (verticalHost != null) {
+                        verticalHost.scrollToAdjacentPage(forward)
+                    } else {
+                        pagerHost?.scrollToAdjacentPage(forward)
+                    }
+                }
+                val openNextSeriesEntry: () -> Unit = {
+                    coroutineScope.launch {
+                        val next = viewModel.prepareNextSeriesDocument()
+                            ?: return@launch
+                        val uri = next.contentUri ?: return@launch
+                        val intent = Intent(
+                            context,
+                            LLDocumentActivity::class.java
+                        ).apply {
+                            action = Intent.ACTION_VIEW
+                            data = uri
+                            putExtra("id", next.id)
+                        }
+                        context.startActivity(intent)
+                        closeViewAction()
+                    }
+                }
                 val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
                 val searchResults = viewModel.searchResults
                 val links = viewModel.documentLinks
-
-                LaunchedEffect(pagerState) {
-                    // Collect the current page index whenever it changes
-                    snapshotFlow { pagerState.currentPage }.collect { currentPage ->
-                        viewModel.currentPage = currentPage
-                        viewModel.updateDocumentData()
+                val onLinkClick: (Link) -> Unit = { link ->
+                    if (link.isExternal) {
+                        val intent = Intent(Intent.ACTION_VIEW, link.uri.toUri())
+                        try {
+                            context.startActivity(intent)
+                        } catch (x: FileUriExposedException) {
+                            Toast.makeText(
+                                context,
+                                "Android does not allow following file:// link: " + link.uri,
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } catch (x: Throwable) {
+                            Toast.makeText(
+                                context,
+                                x.message,
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    } else {
+                        viewModel.pushToHistory(viewModel.currentPage)
+                        coroutineScope.launch {
+                            viewModel.getPageIndexFromLink(link)?.let { page ->
+                                navigateToPage(page)
+                            }
+                        }
                     }
                 }
 
+                val nextSeriesDocument = viewModel.nextSeriesDocument
+                var lastNextSeriesDocumentName by remember { mutableStateOf("") }
+                LaunchedEffect(nextSeriesDocument) {
+                    if (nextSeriesDocument != null) {
+                        lastNextSeriesDocumentName = nextSeriesDocument.name
+                    }
+                }
+                val showNextSeriesEntry = NextEntryPromptPolicy.shouldShow(
+                    pageCount = pageCount,
+                    visiblePages = visibleReaderPages,
+                    hasNextDocument = nextSeriesDocument != null,
+                    ratingPromptVisible = viewModel.askForRating,
+                )
+                val nextSeriesDocumentName =
+                    nextSeriesDocument?.name ?: lastNextSeriesDocumentName
+
+                val keepCoverSingle = readerPreferences.keepCoverSingle
+                LaunchedEffect(
+                    useVerticalScroll,
+                    pagerHost,
+                    verticalHost,
+                    pageCount,
+                    readingMode,
+                    readingDirection,
+                    keepCoverSingle,
+                ) {
+                    snapshotFlow {
+                        val currentPage = verticalHost?.currentPage
+                            ?: pagerHost?.currentPage
+                            ?: 0
+                        val visiblePages = if (verticalHost != null) {
+                            verticalHost.visiblePages()
+                        } else {
+                            pagerHost?.currentGroup?.pages.orEmpty()
+                        }
+                        currentPage to visiblePages
+                    }
+                        .distinctUntilChanged()
+                        .collect { (currentPage, visiblePages) ->
+                            visibleReaderPages = visiblePages
+                            viewModel.currentPage = currentPage
+                            viewModel.updateVisiblePages(
+                                visiblePages = visiblePages,
+                                mode = readingMode,
+                                direction = readingDirection,
+                                keepCoverSingle = keepCoverSingle,
+                            )
+                            viewModel.updateDocumentData(
+                                atEnd = NextEntryPromptPolicy.isLastPageVisible(
+                                    pageCount,
+                                    visiblePages,
+                                ),
+                            )
+                        }
+                }
+
                 if (volumePaging) {
+                    val volumeUpForwards = readingDirection == ReadingDirection.LEFT_TO_RIGHT
                     VolumeButtonDetector(
                         onVolumeUp = {
                             coroutineScope.launch {
-                                if (viewModel.currentPage < pageCount - 1) {
-                                    pagerState.animateScrollToPage(viewModel.currentPage + 1)
-                                }
+                                navigateAdjacent(volumeUpForwards)
                             }
                         },
                         onVolumeDown = {
                             coroutineScope.launch {
-                                if (viewModel.currentPage > 0) {
-                                    pagerState.animateScrollToPage(viewModel.currentPage - 1)
-                                }
+                                navigateAdjacent(!volumeUpForwards)
                             }
                         }
                     )
@@ -204,11 +356,11 @@ fun DocumentView(
                     gesturesEnabled = viewModel.hasOutline,
                     drawerContent = {
                         TableOfContentSheet(
-                            chapterPage = pagerState.currentPage,
+                            chapterPage = currentReaderPage,
                             outline = viewModel.flatOutline,
                             onItemSelected = { page ->
                                 coroutineScope.launch {
-                                    pagerState.scrollToPage(page)
+                                    navigateToPage(page)
                                     drawerState.close()
                                 }
                             }
@@ -221,124 +373,46 @@ fun DocumentView(
                             .fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        HorizontalPager(
-                            state = pagerState,
-                            beyondViewportPageCount = 1,
-                            pageSpacing = 8.dp
-                        ) { index ->
-                            val zoomState = rememberZoomableState(
-                                zoomSpec = ZoomSpec(maxZoomFactor = 3f)
-                            )
-                            var pageContainerSize by remember {
-                                mutableStateOf(IntSize.Zero)
-                            }
-                            var pageReady by remember(index) {
-                                mutableStateOf(false)
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clipToBounds()
-                                    .zoomable(
-                                        state = zoomState,
-                                        onClick = { showBars = !showBars },
+                        if (verticalHost != null) {
+                            ReaderVerticalHost(
+                                state = verticalHost,
+                                modifier = Modifier.fillMaxSize(),
+                            ) { pageIndex ->
+                                key(pageIndex) {
+                                    VerticalReaderPage(
+                                        viewModel = viewModel,
+                                        pageIndex = pageIndex,
+                                        searchResults = searchResults,
+                                        links = links,
+                                        onToggleBars = { showBars = !showBars },
+                                        onLinkClick = onLinkClick,
                                     )
-                                    .onGloballyPositioned { coordinates ->
-                                        pageContainerSize = coordinates.size
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                PageTileCanvas(
-                                    viewModel = viewModel,
-                                    pageIndex = index,
-                                    zoomState = zoomState,
-                                    modifier = Modifier.fillMaxSize(),
-                                    onPageReady = { pageReady = it },
-                                )
-
-                                if (pageReady) {
-                                    val pageBounds = viewModel.getPageBounds(index)
-
-                                    if (viewModel.showSearchResults) {
-                                        pageContainerSize.let { size ->
-                                            val pageSize = IntSize(
-                                                width = pageBounds.first,
-                                                height = pageBounds.second
-                                            )
-
-                                            SearchHighlights(
-                                                searchResults = searchResults.filter { it.pageNumber == index },
-                                                originalPageSize = pageSize,
-                                                containerSize = size,
-                                                highlightColor = Color.Yellow.copy(
-                                                    alpha = 0.7f
-                                                )
+                                }
+                            }
+                        } else if (pagerHost != null) {
+                            ReaderPagerHost(
+                                state = pagerHost,
+                                beyondViewportPageCount = 1,
+                                pageSpacing = 8.dp,
+                                reverseLayout = readingDirection == ReadingDirection.RIGHT_TO_LEFT,
+                            ) { _, group ->
+                                Row(modifier = Modifier.fillMaxSize()) {
+                                    group.visualPages(readingDirection).forEach { pageIndex ->
+                                        key(pageIndex) {
+                                            ReaderPage(
+                                                viewModel = viewModel,
+                                                pageIndex = pageIndex,
+                                                searchResults = searchResults,
+                                                links = links,
+                                                onToggleBars = { showBars = !showBars },
+                                                onLinkClick = onLinkClick,
+                                                pageScaleMode = readerPreferences.pageScaleMode,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight(),
                                             )
                                         }
                                     }
-
-                                    if (viewModel.showLinks) {
-                                        val pageLinks =
-                                            links.find { it.page == index }
-
-                                        pageContainerSize.let { size ->
-                                            pageLinks?.links?.let {
-                                                DocumentLinkOverlay(
-                                                    links = it,
-                                                    originalPageSize = IntSize(
-                                                        width = pageBounds.first,
-                                                        height = pageBounds.second
-                                                    ),
-                                                    containerSize = size,
-                                                    onLinkClick = { link ->
-                                                        if (link.isExternal) {
-                                                            val intent =
-                                                                Intent(
-                                                                    Intent.ACTION_VIEW,
-                                                                    link.uri.toUri()
-                                                                )
-
-                                                            try {
-                                                                context.startActivity(intent)
-                                                            } catch (x: FileUriExposedException) {
-                                                                Toast.makeText(
-                                                                    context,
-                                                                    "Android does not allow following file:// link: " + link.uri,
-                                                                    Toast.LENGTH_LONG
-                                                                ).show()
-                                                            } catch (x: Throwable) {
-                                                                Toast.makeText(
-                                                                    context,
-                                                                    x.message,
-                                                                    Toast.LENGTH_LONG
-                                                                ).show()
-                                                            }
-                                                        } else {
-                                                            viewModel.pushToHistory(viewModel.currentPage)
-                                                            coroutineScope.launch {
-                                                                val pageNum =
-                                                                    viewModel.getPageIndexFromLink(
-                                                                        link
-                                                                    )
-
-                                                                pageNum?.let { num ->
-                                                                    pagerState.scrollToPage(
-                                                                        num
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-                                                    },
-                                                    onNonLinkClick = {
-                                                        showBars = !showBars
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    CircularProgressIndicator()
                                 }
                             }
                         }
@@ -369,13 +443,13 @@ fun DocumentView(
                             onPreviousSearchResult = {
                                 coroutineScope.launch {
                                     viewModel.moveToPreviousSearchResult()
-                                        ?.let { pagerState.scrollToPage(it) }
+                                        ?.let { navigateToPage(it) }
                                 }
                             },
                             onNextSearchResult = {
                                 coroutineScope.launch {
                                     viewModel.moveToNextSearchResult()
-                                        ?.let { pagerState.scrollToPage(it) }
+                                        ?.let { navigateToPage(it) }
                                 }
                             },
                             onHideResults = {
@@ -399,6 +473,9 @@ fun DocumentView(
                             },
                             onViewDocInfo = {
                                 showDocumentInfo = true
+                            },
+                            onSettings = {
+                                showReaderSettings = true
                             }
                         )
 
@@ -410,7 +487,7 @@ fun DocumentView(
                                 pageCount = pageCount,
                                 onPageChange = { newPageIndex ->
                                     coroutineScope.launch {
-                                        pagerState.scrollToPage(newPageIndex)
+                                        navigateToPage(newPageIndex)
                                     }
                                 },
                                 visitedPages = viewModel.visitedPages,
@@ -422,7 +499,65 @@ fun DocumentView(
                                 }
                             )
                         }
+
+                        NextSeriesEntryOverlay(
+                            visible = showNextSeriesEntry,
+                            nextDocumentName = nextSeriesDocumentName,
+                            onOpenNext = openNextSeriesEntry,
+                            onDismiss = {
+                                viewModel.dismissNextSeriesEntryPrompt()
+                            },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    bottom = if (showBars) 136.dp else 16.dp,
+                                ),
+                        )
                     }
+                }
+
+                if (showReaderSettings) {
+                    ReaderSettingsSheet(
+                        preferences = readerPreferences,
+                        capabilities = viewModel.documentFormatCapabilities,
+                        viewportWidthDp = viewportWidthDp,
+                        onReadingDirectionChange = { direction ->
+                            viewModel.updateDocumentReaderPreferences { current ->
+                                current.copy(readingDirection = direction)
+                            }
+                        },
+                        onReadingModeChange = { mode ->
+                            viewModel.updateDocumentReaderPreferences { current ->
+                                current.copy(readingMode = mode)
+                            }
+                        },
+                        onPageScaleModeChange = { scaleMode ->
+                            viewModel.updateDocumentReaderPreferences { current ->
+                                current.copy(pageScaleMode = scaleMode)
+                            }
+                        },
+                        onKeepCoverSingleChange = { keepCoverSingle ->
+                            viewModel.updateDocumentReaderPreferences { current ->
+                                current.copy(keepCoverSingle = keepCoverSingle)
+                            }
+                        },
+                        onApplyToSeries = if (viewModel.readerSeriesName != null) {
+                            {
+                                viewModel.applyReaderPreferencesToSeries()
+                                Toast.makeText(
+                                    context,
+                                    applyToSeriesSuccess,
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        } else {
+                            null
+                        },
+                        onDismissRequest = { showReaderSettings = false },
+                    )
                 }
 
                 if (viewModel.showRereadDialog) {
@@ -441,7 +576,7 @@ fun DocumentView(
                                 onClick = {
                                     coroutineScope.launch {
                                         viewModel.rereadBook()
-                                        pagerState.scrollToPage(viewModel.currentPage)
+                                        navigateToPage(viewModel.currentPage)
                                     }
                                 },
                                 content = {
@@ -514,60 +649,6 @@ fun DocumentView(
                     )
                 }
 
-                viewModel.nextSeriesDocument
-                    ?.takeIf { !viewModel.askForRating }
-                    ?.let { nextDocument ->
-                        AlertDialog(
-                            onDismissRequest = {
-                                viewModel.closeNextSeriesDialog()
-                            },
-                            title = {
-                                Text(stringResource(R.string.next_in_series_title))
-                            },
-                            text = {
-                                Text(
-                                    stringResource(
-                                        R.string.next_in_series_message,
-                                        nextDocument.name
-                                    )
-                                )
-                            },
-                            confirmButton = {
-                                TextButton(
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            val next = viewModel.prepareNextSeriesDocument()
-                                                ?: return@launch
-                                            val uri = next.contentUri ?: return@launch
-                                            val intent = Intent(
-                                                context,
-                                                LLDocumentActivity::class.java
-                                            ).apply {
-                                                action = Intent.ACTION_VIEW
-                                                data = uri
-                                                putExtra("id", next.id)
-                                            }
-                                            context.startActivity(intent)
-                                            closeViewAction()
-                                        }
-                                    },
-                                    content = {
-                                        Text(stringResource(R.string.next_in_series_open))
-                                    }
-                                )
-                            },
-                            dismissButton = {
-                                TextButton(
-                                    onClick = {
-                                        viewModel.closeNextSeriesDialog()
-                                    },
-                                    content = {
-                                        Text(stringResource(R.string.next_in_series_dismiss))
-                                    }
-                                )
-                            }
-                        )
-                    }
             }
 
             ContentState.DOCUMENT_CANT_BE_OPENED -> {
@@ -601,6 +682,130 @@ fun DocumentView(
         isLoading = viewModel.comicInfoLoadState == ComicInfoLoadState.LOADING,
         onDismiss = { showDocumentInfo = false }
     )
+}
+
+@Composable
+private fun VerticalReaderPage(
+    viewModel: LLDocumentViewModel,
+    pageIndex: Int,
+    searchResults: List<SearchResult>,
+    links: List<LinkItem>,
+    onToggleBars: () -> Unit,
+    onLinkClick: (Link) -> Unit,
+) {
+    var bounds by remember(pageIndex) {
+        mutableStateOf(viewModel.getPageBounds(pageIndex).takeIf { it.second > 0 })
+    }
+    LaunchedEffect(pageIndex) {
+        val loaded = viewModel.getOrLoadPageBounds(pageIndex)
+        if (loaded.first > 0 && loaded.second > 0) {
+            bounds = loaded
+        }
+    }
+    val aspectRatio = bounds
+        ?.takeIf { it.first > 0 && it.second > 0 }
+        ?.let { it.first.toFloat() / it.second.toFloat() }
+        ?: 1f
+
+    ReaderPage(
+        viewModel = viewModel,
+        pageIndex = pageIndex,
+        searchResults = searchResults,
+        links = links,
+        onToggleBars = onToggleBars,
+        onLinkClick = onLinkClick,
+        pageScaleMode = PageScaleMode.FIT_WIDTH,
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(aspectRatio),
+    )
+}
+
+@Composable
+private fun ReaderPage(
+    viewModel: LLDocumentViewModel,
+    pageIndex: Int,
+    searchResults: List<SearchResult>,
+    links: List<LinkItem>,
+    onToggleBars: () -> Unit,
+    onLinkClick: (Link) -> Unit,
+    modifier: Modifier = Modifier,
+    pageScaleMode: PageScaleMode = PageScaleMode.FIT_SCREEN,
+) {
+    val zoomState = rememberZoomableState(
+        zoomSpec = ZoomSpec(maxZoomFactor = 3f)
+    )
+    var pageContainerSize by remember {
+        mutableStateOf(IntSize.Zero)
+    }
+    var pageReady by remember(pageIndex) {
+        mutableStateOf(false)
+    }
+
+    Box(
+        modifier = modifier
+            .clipToBounds()
+            .zoomable(
+                state = zoomState,
+                onClick = { onToggleBars() },
+            )
+            .onGloballyPositioned { coordinates ->
+                pageContainerSize = coordinates.size
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        PageTileCanvas(
+            viewModel = viewModel,
+            pageIndex = pageIndex,
+            zoomState = zoomState,
+            modifier = Modifier.fillMaxSize(),
+            scaleMode = pageScaleMode,
+            onPageReady = { pageReady = it },
+        )
+
+        if (pageReady) {
+            val pageBounds = viewModel.getPageBounds(pageIndex)
+
+            if (viewModel.showSearchResults) {
+                pageContainerSize.let { size ->
+                    val pageSize = IntSize(
+                        width = pageBounds.first,
+                        height = pageBounds.second
+                    )
+
+                    SearchHighlights(
+                        searchResults = searchResults.filter { it.pageNumber == pageIndex },
+                        originalPageSize = pageSize,
+                        containerSize = size,
+                        highlightColor = Color.Yellow.copy(
+                            alpha = 0.7f
+                        )
+                    )
+                }
+            }
+
+            if (viewModel.showLinks) {
+                val pageLinks = links.find { it.page == pageIndex }
+
+                pageContainerSize.let { size ->
+                    pageLinks?.links?.let { linkArray ->
+                        DocumentLinkOverlay(
+                            links = linkArray,
+                            originalPageSize = IntSize(
+                                width = pageBounds.first,
+                                height = pageBounds.second
+                            ),
+                            containerSize = size,
+                            onLinkClick = onLinkClick,
+                            onNonLinkClick = onToggleBars,
+                        )
+                    }
+                }
+            }
+        } else {
+            CircularProgressIndicator()
+        }
+    }
 }
 
 @Composable

@@ -12,6 +12,7 @@ import com.enoch02.resources.documents.ScanDeadline
 import com.enoch02.resources.documents.SeriesResolutionService
 import com.enoch02.resources.documents.scanDocuments
 import com.enoch02.resources.workers.PROGRESS_KEY
+import com.enoch02.settings.ReaderPreferencesRepository
 import com.enoch02.settings.SettingsRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -25,6 +26,7 @@ class FileScanWorker @AssistedInject constructor(
     @Assisted parameters: WorkerParameters,
     private val documentDao: DocumentDao,
     private val settingsRepository: SettingsRepository,
+    private val readerPreferencesRepository: ReaderPreferencesRepository,
     private val seriesResolutionService: SeriesResolutionService
 ) : CoroutineWorker(ctx, parameters) {
     override suspend fun doWork(): Result {
@@ -39,6 +41,7 @@ class FileScanWorker @AssistedInject constructor(
             val summary = scanDocuments(
                 context = applicationContext,
                 documentDao = documentDao,
+                readerPreferencesRepository = readerPreferencesRepository,
                 notificationId = FILE_SCAN_NOTIFICATION_ID,
                 convertCbrToCbz = false,
                 reportProgress = { progress ->

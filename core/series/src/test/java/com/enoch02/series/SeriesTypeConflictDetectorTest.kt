@@ -58,6 +58,24 @@ class SeriesTypeConflictDetectorTest {
     }
 
     @Test
+    fun concreteTypeConflictsWithAnyAndBlankSiblings() {
+        val conflict = SeriesTypeConflictDetector.find(
+            targetBookId = 1,
+            seriesName = "Saga",
+            bookType = BookType.MANGA.strName,
+            allBooks = listOf(
+                book(1, "Saga", BookType.MANGA.strName),
+                book(2, "Saga", BookType.ANY.strName),
+                book(3, "Saga", ""),
+                book(4, "Saga", BookType.MANGA.strName),
+                book(5, "Other", BookType.ANY.strName)
+            )
+        )!!
+
+        assertEquals(listOf(2, 3), conflict.conflictingBookIds)
+    }
+
+    @Test
     fun treatsAnyAsUnspecifiedAndDoesNotConflict() {
         val conflict = SeriesTypeConflictDetector.find(
             targetBookId = 1,

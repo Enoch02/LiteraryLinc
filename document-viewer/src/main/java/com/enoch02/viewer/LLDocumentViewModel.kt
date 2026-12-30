@@ -28,6 +28,7 @@ import com.enoch02.database.model.LLDocument
 import com.enoch02.database.model.chaptersTrackable
 import com.enoch02.database.model.isImageFolderDocument
 import com.enoch02.database.util.currentDateEpochMillis
+import com.enoch02.resources.archive.ComicInfoMetadata
 import com.enoch02.resources.archive.readComicInfoMetadata
 import com.enoch02.resources.documents.listImageFolderImageUris
 import com.enoch02.resources.mupdf.ContentInputStream
@@ -35,20 +36,35 @@ import com.enoch02.resources.mupdf.model.Item
 import com.enoch02.resources.mupdf.model.LinkItem
 import com.enoch02.resources.mupdf.model.SearchResult
 import com.enoch02.series.SeriesNavigation
+import com.enoch02.settings.ReaderFormatDefaults
+import com.enoch02.settings.ReaderPreferenceOverrides
+import com.enoch02.settings.ReaderPreferences
+import com.enoch02.settings.ReaderPreferencesRepository
+import com.enoch02.settings.ReadingDirection
+import com.enoch02.settings.ReadingMode
 import com.enoch02.settings.ReadingProgressManager
 import com.enoch02.settings.SettingsRepository
+import com.enoch02.settings.readerDocumentKey
+import com.enoch02.settings.resolveReaderPreferences
+import com.enoch02.settings.toSeriesOverrides
 import com.enoch02.viewer.model.ChapterProgress
 import com.enoch02.viewer.model.ComicInfoLoadState
 import com.enoch02.viewer.model.ContentState
+import com.enoch02.viewer.model.DocumentFormatCapabilities
 import com.enoch02.viewer.model.DocumentInfo
 import com.enoch02.viewer.model.DocumentInfoField
 import com.enoch02.viewer.model.comicInfoDocumentInfo
-import com.enoch02.viewer.model.isComicDocumentForMetadata
 import com.enoch02.viewer.model.pdfDocumentInfo
+import com.enoch02.viewer.model.readerFormatDefaultsFromComicInfo
+import com.enoch02.viewer.model.resolveDocumentFormatCapabilities
 import com.enoch02.viewer.model.shouldLoadComicInfo
 import com.enoch02.viewer.model.DocumentProgress
 import com.enoch02.viewer.model.PageImageExport
+import com.enoch02.viewer.model.PageWindow
+import com.enoch02.viewer.model.PageWindowPolicy
 import com.enoch02.viewer.model.RatingPromptPolicy
+import com.enoch02.viewer.model.evictablePages
+import com.enoch02.viewer.model.readerSeriesKey
 import com.enoch02.viewer.rendering.ImageFolderPageRenderer
 import com.enoch02.viewer.rendering.MuPdfPageTileRenderer
 import com.enoch02.viewer.rendering.PagePixelSize
@@ -58,12 +74,20 @@ import com.enoch02.viewer.rendering.PageTileKey
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -91,7 +115,9 @@ private data class LoadedDocumentContent(
     val hasOutline: Boolean,
     val chapterStartPages: List<Int>,
     val documentInfo: DocumentInfo,
-    val isComicDocument: Boolean,
+    val capabilities: DocumentFormatCapabilities,
+    val formatDefaults: ReaderFormatDefaults,
+    val comicMetadata: ComicInfoMetadata?,
 )
 
 data class PageTileRegion(
@@ -121,6 +147,7 @@ class LLDocumentViewModel @Inject constructor(
     private val bookDao: BookDao,
     private val documentDao: DocumentDao,
     private val settingsRepository: SettingsRepository,
+    private val readerPreferencesRepository: ReaderPreferencesRepository,
     val readingProgressManager: ReadingProgressManager
 ) : ViewModel() {
     var contentState by mutableStateOf(ContentState.LOADING)
@@ -162,10 +189,13 @@ class LLDocumentViewModel @Inject constructor(
     private var chapterStartPages: List<Int> = emptyList()
 
     private val pageLock = Any()
+    private val pageWindowLock = Any()
     private val loadedPages = mutableMapOf<Int, Page>()
     private val cachedPageBounds = ConcurrentHashMap<Int, Pair<Int, Int>>()
     private val pageTileRenderers = mutableMapOf<Int, MuPdfPageTileRenderer>()
     private val imageFolderRenderers = mutableMapOf<Int, ImageFolderPageRenderer>()
+    private var currentPageWindow: PageWindow? = null
+    private var preloadJob: Job? = null
     private var imageFolderPages: List<Uri> = emptyList()
     private var contentResolver: ContentResolver? = null
     private var appContext: Context? = null
@@ -184,7 +214,68 @@ class LLDocumentViewModel @Inject constructor(
     val alwaysDark = getPreference(key = SettingsRepository.BooleanPreferenceType.DARK_MODE)
     var showBarsInit = false
 
+    private val _readerDocumentKey = MutableStateFlow<String?>(null)
+    private val _readerSeriesKey = MutableStateFlow<String?>(null)
+    private val _readerFormatDefaults = MutableStateFlow(ReaderFormatDefaults())
+
+    var readerSeriesName by mutableStateOf<String?>(null)
+        private set
+
+    var documentFormatCapabilities by mutableStateOf(
+        resolveDocumentFormatCapabilities(null, null)
+    )
+        private set
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val readerPreferences: StateFlow<ReaderPreferences> = combine(
+        readerPreferencesRepository.globalPreferences,
+        _readerDocumentKey.flatMapLatest { key ->
+            if (key == null) {
+                flowOf(ReaderPreferenceOverrides())
+            } else {
+                readerPreferencesRepository.documentOverrides(key)
+            }
+        },
+        _readerSeriesKey.flatMapLatest { key ->
+            if (key == null) {
+                flowOf(ReaderPreferenceOverrides())
+            } else {
+                readerPreferencesRepository.seriesOverrides(key)
+            }
+        },
+        _readerFormatDefaults,
+    ) { global, overrides, seriesOverrides, formatDefaults ->
+        resolveReaderPreferences(
+            global = global,
+            overrides = overrides,
+            formatDefaults = formatDefaults,
+            seriesOverrides = seriesOverrides,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = ReaderPreferences(),
+    )
+
+    fun updateDocumentReaderPreferences(
+        transform: (ReaderPreferenceOverrides) -> ReaderPreferenceOverrides,
+    ) {
+        val key = readerDocumentKey(documentId = documentId, uri = docKey) ?: return
+        viewModelScope.launch {
+            readerPreferencesRepository.updateDocumentOverrides(key, transform)
+        }
+    }
+
+    fun applyReaderPreferencesToSeries() {
+        val seriesKey = _readerSeriesKey.value ?: return
+        val overrides = readerPreferences.value.toSeriesOverrides()
+        viewModelScope.launch {
+            readerPreferencesRepository.updateSeriesOverrides(seriesKey) { overrides }
+        }
+    }
+
     suspend fun initDocument(context: Context, uri: Uri, mimeType: String?, id: String?) {
+        clearPageWindow()
         docKey = uri.toString()
         documentId = id
         contentResolver = context.contentResolver
@@ -193,6 +284,11 @@ class LLDocumentViewModel @Inject constructor(
         currentMimeType = mimeType
         isComicDocument = false
         comicInfoLoadState = ComicInfoLoadState.IDLE
+        _readerDocumentKey.value = readerDocumentKey(documentId = id, uri = docKey)
+        _readerSeriesKey.value = null
+        readerSeriesName = null
+        _readerFormatDefaults.value = ReaderFormatDefaults()
+        documentFormatCapabilities = resolveDocumentFormatCapabilities(null, null)
         chapterStartPages = emptyList()
         deviceWidth = context.resources.displayMetrics.widthPixels
         linksJob?.cancel()
@@ -210,6 +306,11 @@ class LLDocumentViewModel @Inject constructor(
             }
 
             val storedDocument = id?.let { documentDao.getDocument(it) }
+            val storedSeriesName = storedDocument?.seriesName?.takeIf { it.isNotBlank() }
+            withContext(Dispatchers.Main.immediate) {
+                _readerSeriesKey.value = readerSeriesKey(storedSeriesName)
+                readerSeriesName = storedSeriesName
+            }
             if (storedDocument?.isImageFolderDocument() == true) {
                 loadImageFolder(context, uri, storedDocument)
                 return@withContext
@@ -270,6 +371,12 @@ class LLDocumentViewModel @Inject constructor(
             topLevelItems = emptyList(),
             pageCount = pages.size,
         )
+        val capabilities = resolveDocumentFormatCapabilities(
+            documentType = folderDocument.type,
+            mimeType = currentMimeType,
+            uri = docKey,
+            displayName = folderDocument.name,
+        )
         val info = DocumentInfo(
             listOf(
                 DocumentInfoField("Title", folderDocument.name),
@@ -292,6 +399,10 @@ class LLDocumentViewModel @Inject constructor(
             chapterStartPages = chapterStarts
             flatOutline.clear()
             _documentInfo.value = info
+            documentFormatCapabilities = capabilities
+            isComicDocument = capabilities.supportsComicInfoDefaults
+            comicInfoLoadState = ComicInfoLoadState.IDLE
+            _readerFormatDefaults.value = ReaderFormatDefaults()
             cachedDocumentTitle = folderDocument.name
             linksJob?.cancel()
             linksJob = null
@@ -414,12 +525,23 @@ class LLDocumentViewModel @Inject constructor(
                 pageCount = pageCount,
             )
             val info = readDocumentInfo(openedDocument)
-            val isComic = isComicDocumentForMetadata(
+            val capabilities = resolveDocumentFormatCapabilities(
                 documentType = documentType,
                 mimeType = currentMimeType,
                 uri = docKey,
                 displayName = docTitle,
             )
+            val comicMetadata = if (capabilities.supportsComicInfoDefaults) {
+                val context = appContext
+                val uri = documentUri
+                if (context != null && uri != null) {
+                    readComicInfoMetadataSafely(context, uri)
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
             LoadedDocumentContent(
                 pageCount = pageCount,
                 currentPage = initialPage,
@@ -427,7 +549,9 @@ class LLDocumentViewModel @Inject constructor(
                 hasOutline = outlineResult.hasOutline,
                 chapterStartPages = chapterStartPages,
                 documentInfo = info,
-                isComicDocument = isComic,
+                capabilities = capabilities,
+                formatDefaults = readerFormatDefaultsFromComicInfo(comicMetadata?.manga),
+                comicMetadata = comicMetadata,
             )
         }
 
@@ -439,9 +563,17 @@ class LLDocumentViewModel @Inject constructor(
             chapterStartPages = loaded.chapterStartPages
             flatOutline.clear()
             flatOutline.addAll(loaded.outline)
-            _documentInfo.value = loaded.documentInfo
-            isComicDocument = loaded.isComicDocument
-            comicInfoLoadState = ComicInfoLoadState.IDLE
+            _documentInfo.value = loaded.comicMetadata
+                ?.let(::comicInfoDocumentInfo)
+                ?: loaded.documentInfo
+            documentFormatCapabilities = loaded.capabilities
+            isComicDocument = loaded.capabilities.supportsComicInfoDefaults
+            comicInfoLoadState = if (isComicDocument) {
+                ComicInfoLoadState.LOADED
+            } else {
+                ComicInfoLoadState.IDLE
+            }
+            _readerFormatDefaults.value = loaded.formatDefaults
             cachedDocumentTitle = loaded.documentInfo.fields.firstOrNull { it.label == "Title" }?.value?.ifBlank { docTitle } ?: docTitle
             linksJob?.cancel()
             linksJob = null
@@ -505,19 +637,24 @@ class LLDocumentViewModel @Inject constructor(
         comicInfoLoadState = ComicInfoLoadState.LOADING
         viewModelScope.launch {
             val metadata = withContext(Dispatchers.IO) {
-                try {
-                    readComicInfoMetadata(context, uri)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w(TAG, "loadComicInfoIfNeeded: ${e.message}")
-                    null
-                }
+                readComicInfoMetadataSafely(context, uri)
             }
             if (metadata != null) {
                 _documentInfo.value = comicInfoDocumentInfo(metadata)
+                _readerFormatDefaults.value = readerFormatDefaultsFromComicInfo(metadata.manga)
             }
             comicInfoLoadState = ComicInfoLoadState.LOADED
+        }
+    }
+
+    private fun readComicInfoMetadataSafely(context: Context, uri: Uri): ComicInfoMetadata? {
+        return try {
+            readComicInfoMetadata(context, uri)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "readComicInfoMetadata: ${e.message}")
+            null
         }
     }
 
@@ -546,6 +683,87 @@ class LLDocumentViewModel @Inject constructor(
 
         val storedPage = doc?.currentPage ?: book?.pagesRead ?: 0
         return DocumentProgress.toPagerIndex(storedPage, pageCount)
+    }
+
+    fun updateVisiblePages(
+        visiblePages: List<Int>,
+        mode: ReadingMode,
+        direction: ReadingDirection,
+        keepCoverSingle: Boolean,
+    ) {
+        val window = PageWindowPolicy.compute(
+            pageCount = pageCount,
+            visiblePages = visiblePages,
+            mode = mode,
+            direction = direction,
+            keepCoverSingle = keepCoverSingle,
+        )
+        synchronized(pageWindowLock) {
+            if (window == currentPageWindow) return
+            currentPageWindow = window
+            preloadJob?.cancel()
+            preloadJob = if (window.retainedPages.isEmpty()) {
+                null
+            } else {
+                viewModelScope.launch(Dispatchers.IO) {
+                    runPageWindow(window)
+                }
+            }
+        }
+    }
+
+    private suspend fun runPageWindow(window: PageWindow) {
+        try {
+            evictPagesOutsideWindow(window)
+            for (pageIndex in window.preloadPages.sorted()) {
+                currentCoroutineContext().ensureActive()
+                if (!isPageWindowCurrent(window)) return
+                try {
+                    renderPageTiles(index = pageIndex, scale = 1)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Preload failed for page $pageIndex: ${e.message}")
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        }
+    }
+
+    private fun evictPagesOutsideWindow(window: PageWindow) {
+        val documentKey = synchronized(pageLock) {
+            if (!isPageWindowCurrent(window)) return
+            val knownPages = buildSet {
+                addAll(loadedPages.keys)
+                addAll(pageTileRenderers.keys)
+                addAll(imageFolderRenderers.keys)
+                addAll(cachedPageBounds.keys)
+            }
+            evictablePages(knownPages, window.retainedPages).forEach { pageIndex ->
+                pageTileRenderers.remove(pageIndex)?.let { renderer ->
+                    runCatching { renderer.close() }
+                }
+                imageFolderRenderers.remove(pageIndex)
+                loadedPages.remove(pageIndex)?.let { page ->
+                    runCatching { page.destroy() }
+                }
+                cachedPageBounds.remove(pageIndex)
+            }
+            docKey
+        }
+        pageTileCache.removePagesOutside(documentKey, window.retainedPages)
+    }
+
+    private fun isPageWindowCurrent(window: PageWindow): Boolean =
+        synchronized(pageWindowLock) { currentPageWindow == window }
+
+    private fun clearPageWindow() {
+        val job = synchronized(pageWindowLock) {
+            currentPageWindow = null
+            preloadJob.also { preloadJob = null }
+        }
+        job?.cancel()
     }
 
     suspend fun renderPageTiles(
@@ -729,10 +947,15 @@ class LLDocumentViewModel @Inject constructor(
     /**
      * Update stored document info
      */
-    suspend fun updateDocumentData() {
+    suspend fun updateDocumentData(atEnd: Boolean? = null) {
         val pagerIndex = currentPage
         val pageCount = documentPageCount
         if (pageCount <= 0) return
+        val progressPage = if (atEnd ?: DocumentProgress.isComplete(pagerIndex, pageCount)) {
+            pageCount - 1
+        } else {
+            pagerIndex
+        }
 
         // Persist even when the caller is cancelled, e.g. when leaving the screen on the last page.
         withContext(NonCancellable) {
@@ -748,15 +971,15 @@ class LLDocumentViewModel @Inject constructor(
 
                     val modifiedDocument = doc.copy(
                         pages = pageCount,
-                        currentPage = DocumentProgress.toStoredPage(pagerIndex, pageCount),
+                        currentPage = DocumentProgress.toStoredPage(progressPage, pageCount),
                         lastRead = lastRead,
-                        isRead = DocumentProgress.nextIsRead(doc.isRead, pagerIndex, pageCount),
+                        isRead = DocumentProgress.nextIsRead(doc.isRead, progressPage, pageCount),
                     )
 
                     documentDao.updateDocument(modifiedDocument)
 
                     if (doc.autoTrackable) {
-                        updateBookListEntry(modifiedDocument, pagerIndex)
+                        updateBookListEntry(modifiedDocument, progressPage)
                     }
 
                     if (!doc.isRead && modifiedDocument.isRead) {
@@ -927,6 +1150,39 @@ class LLDocumentViewModel @Inject constructor(
         return cachedPageBounds[index] ?: Pair(0, 0)
     }
 
+    suspend fun getOrLoadPageBounds(index: Int): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        cachedPageBounds[index]?.let { return@withContext it }
+
+        val bounds = synchronized(pageLock) {
+            cachedPageBounds[index] ?: run {
+                if (index !in 0 until documentPageCount) {
+                    null
+                } else if (imageFolderPages.isNotEmpty()) {
+                    val pageUri = imageFolderPages.getOrNull(index)
+                    val resolver = contentResolver
+                    if (pageUri != null && resolver != null) {
+                        val renderer = imageFolderRenderers.getOrPut(index) {
+                            ImageFolderPageRenderer(resolver, pageUri, deviceWidth)
+                        }
+                        renderer.getPixelSize(1)?.let { size ->
+                            Pair(size.width, size.height).also { cachedPageBounds[index] = it }
+                        }
+                    } else {
+                        null
+                    }
+                } else {
+                    getOrLoadPageLocked(index)?.let { page ->
+                        val pageBounds = page.bounds
+                        Pair(pageBounds.x1.toInt(), pageBounds.y1.toInt()).also {
+                            cachedPageBounds[index] = it
+                        }
+                    }
+                }
+            }
+        }
+        bounds ?: Pair(0, 0)
+    }
+
     private fun loadDocumentLinks() {
         if (imageFolderPages.isNotEmpty()) {
             linksLoaded = true
@@ -1078,18 +1334,19 @@ class LLDocumentViewModel @Inject constructor(
         }
     }
 
-    fun closeNextSeriesDialog() {
+    fun dismissNextSeriesEntryPrompt() {
         _nextSeriesDocument.value = null
     }
 
     suspend fun prepareNextSeriesDocument(): LLDocument? {
-        updateDocumentData()
+        updateDocumentData(atEnd = true)
         val nextDocument = _nextSeriesDocument.value
         _nextSeriesDocument.value = null
         return nextDocument
     }
 
     private fun releasePageTileResourcesLocked() {
+        clearPageWindow()
         pageTileRenderers.values.forEach { runCatching { it.close() } }
         pageTileRenderers.clear()
         imageFolderRenderers.clear()
